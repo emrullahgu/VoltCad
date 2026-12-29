@@ -24,6 +24,7 @@ import { isCardPin } from './plc/marks.js';
 import { collectFunctions, schemSymbol, insertMatrix, applyM, symbolSize } from './devices.js';
 import { settingsOf as crefSettings, addressOf as crefAddress } from './crossref.js';
 import { getTag } from './devtag.js';
+import { cellRange, coordTol } from './gridrange.js';
 import { sheetMeta, layoutRect, gridRect, gridCell, pageOfModelPoint, cellAddress, MODEL_SHEET, DEFAULT_GRID } from './projstruct.js';
 import { natural } from './refdes.js';
 import { t, tOut, N_, tc } from './i18n.js';
@@ -132,14 +133,22 @@ class UnionFind {
   find(i) { while (this.p[i] !== i) { this.p[i] = this.p[this.p[i]]; i = this.p[i]; } return i; }
   union(a, b) { const x = this.find(a), y = this.find(b); if (x !== y) this.p[Math.max(x, y)] = Math.min(x, y); }
 }
+/** Tel uçlarının ve sembol yerlerinin en büyük mutlak koordinatı */
+function spaceExtent(d, fns) {
+  let m = 0;
+  const put = ([x, y]) => { m = Math.max(m, Math.abs(x) || 0, Math.abs(y) || 0); };
+  for (const f of fns) put(insXY(f.e));
+  for (const id of d.order || []) { const e = d.items.get(id)?.e; if (e && (e.type === 'LINE' || e.vertices)) for (const p of wirePoints(e) || []) put(p); }
+  return m;
+}
 /** Nokta ızgarası (tol yarıçapı) */
 class PointGrid {
   constructor(tol) { this.tol = tol; this.q = tol > 0 ? tol : 1e-9; this.m = new Map(); }
   add(x, y, v) { const k = Math.round(x / this.q) + ',' + Math.round(y / this.q); let a = this.m.get(k); if (!a) this.m.set(k, (a = [])); a.push({ x, y, v }); }
   near(x, y) {
     const i0 = Math.round(x / this.q), j0 = Math.round(y / this.q), out = [];
-    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
-      for (const o of this.m.get(i + ',' + j) || []) if (Math.hypot(o.x - x, o.y - y) <= this.tol) out.push(o.v);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      for (const o of this.m.get((i0 + a) + ',' + (j0 + b)) || []) if (Math.hypot(o.x - x, o.y - y) <= this.tol) out.push(o.v);
     }
     return out;
   }
@@ -152,14 +161,14 @@ class SegGrid {
     const j0 = Math.floor(Math.min(a[1], b[1]) / this.c), j1 = Math.floor(Math.max(a[1], b[1]) / this.c);
     const s = { a, b, v };
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 256) { this.big.push(s); return; }
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i + ',' + j; let r = this.m.get(k); if (!r) this.m.set(k, (r = [])); r.push(s); }
+    for (const i of cellRange(i0, i1)) for (const j of cellRange(j0, j1)) { const k = i + ',' + j; let r = this.m.get(k); if (!r) this.m.set(k, (r = [])); r.push(s); }
   }
   near(x, y, tol) {
     const out = new Set();
     const test = (s) => { if (!out.has(s.v) && segDist(x, y, s.a, s.b) <= tol) out.add(s.v); };
     const i0 = Math.floor((x - tol) / this.c), i1 = Math.floor((x + tol) / this.c), j0 = Math.floor((y - tol) / this.c), j1 = Math.floor((y + tol) / this.c);
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 4096) { for (const a of this.m.values()) for (const s of a) test(s); }
-    else for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const s of this.m.get(i + ',' + j) || []) test(s);
+    else for (const i of cellRange(i0, i1)) for (const j of cellRange(j0, j1)) for (const s of this.m.get(i + ',' + j) || []) test(s);
     for (const s of this.big) test(s);
     return out;
   }
@@ -301,7 +310,7 @@ export function buildSchemNet(doc, opt = {}) {
     const d = sp.doc;
     const spFns = fns.filter((f) => f.doc === d);
     const sizes = spFns.map((f) => symbolSize(f.e)).sort((a, b) => a - b);
-    const tol = st.tol > 0 ? st.tol : sizes.length ? 0.05 * sizes[sizes.length >> 1] : 0.5;
+    const tol = Math.max(st.tol > 0 ? st.tol : sizes.length ? 0.05 * sizes[sizes.length >> 1] : 0.5, coordTol(spaceExtent(d, spFns)));
     const pg = new PointGrid(tol);
     const ends = []; // uç gibi davranan düğümler (tel uçları, işlev uçları, tanım noktaları): T bağlantısı aranır
     for (const f of spFns) {

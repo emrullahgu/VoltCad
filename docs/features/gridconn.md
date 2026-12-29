@@ -163,7 +163,7 @@ Biçim `voltcad-regs` sürüm 1: `{id, name, status, verify, date, sources[], no
 | `GEN.NONE` | bilgi | Ağ modelinde FV / depolama yok |
 | `GEN.INPUT` | kontrol edilemedi / uyarı / bilgi | Eksik veri (Sr, bara, S"kQ min, bilinmeyen PCC barası) |
 | `GEN.ISLAND` | hata | Evirici şebeke (gerilim kaynağı) ile aynı adada değil — ada işletmesi yok sayılır |
-| `GEN.LF` | hata | Yük akışı yakınsamadı / tekil |
+| `GEN.LF` | hata | Yük akışı yakınsamadı / tekil; bu durumda gerilim, ters güç ve ihraç denetimleri "kontrol edilemedi" olur |
 | `GEN.DU.PCC` | kural şiddeti | Bağlantı noktası gerilim yükselmesi sınırı aşıldı |
 | `GEN.U.MAX` / `GEN.U.MIN` | kural şiddeti | Bara gerilimi üst (üretim) / alt (şarj) sınır dışı |
 | `GEN.REV.TRAFO` | bilgi | Trafo / kaynak üzerinden ters güç |

@@ -21,6 +21,7 @@ import { entityFeatures, blockLabel } from './count.js';
 import { transformEntity } from './document.js';
 import { SYMBOLS } from './symbols.js';
 import { t, tn } from './i18n.js';
+import { cellRange } from './gridrange.js';
 
 const TAU = Math.PI * 2;
 /** Desteklenen nesne türleri → eşleştirme sınıfı (aynı sınıftan nesneler birbirine eşlenir) */
@@ -420,7 +421,7 @@ export function buildIndex(doc, o = {}) {
   const around = (x, y, t, cb) => {
     const i0 = Math.floor((x - t) / q), i1 = Math.floor((x + t) / q), j0 = Math.floor((y - t) / q), j1 = Math.floor((y + t) / q);
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 4096) { for (const rec of ents.values()) for (const f of rec.feats) { const p = keyPt(f); if (Math.abs(p[0] - x) <= t && Math.abs(p[1] - y) <= t) cb(f); } return; }
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const f of grid.get(cellKey(i, j)) || []) cb(f);
+    for (const i of cellRange(i0, i1)) for (const j of cellRange(j0, j1)) for (const f of grid.get(cellKey(i, j)) || []) cb(f);
   };
   // kiriş uçları ızgarası (birleşim ön süzgeci): ilk çağrıda kurulur
   let ends = null;
@@ -439,7 +440,7 @@ export function buildIndex(doc, o = {}) {
     }
     const i0 = Math.floor((x - t) / q), i1 = Math.floor((x + t) / q), j0 = Math.floor((y - t) / q), j1 = Math.floor((y + t) / q);
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 4096) { for (const c of ends.values()) for (const v of c) cb(v); return; }
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const v of ends.get(cellKey(i, j)) || []) cb(v);
+    for (const i of cellRange(i0, i1)) for (const j of cellRange(j0, j1)) for (const v of ends.get(cellKey(i, j)) || []) cb(v);
   };
   /** sıralı dizide [lo, hi] aralığı */
   const range = (arr, lo, hi) => {

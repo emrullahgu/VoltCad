@@ -19,6 +19,7 @@ import { voltageDrop } from '../calc.js';
 import { RHO20, ALPHA20 } from '../losses.js';
 import { shortCircuit, projectShortCircuit, buswayLen } from '../sc60909.js';
 import { ikMinText } from '../rules/panel-level.js';
+import { rowKey } from '../loadwords.js';
 import { overall, judge, given, cosGiven, lvVolt } from '../verdict.js';
 import { t, numLocale, localeNum } from '../i18n.js';
 
@@ -333,7 +334,7 @@ export function projectBusways(project, panels = null) {
       if (r?.virtual || !r?.busway) continue;
       const bw = refOf(r);
       const three = r.phase === '3F';
-      const check = buswayCheck({ bw, L: bw.L, Ib: r.I ?? null, In: res ? r.IrUsed ?? r.InUsed ?? null : undefined, ibMin: !!res?.incomplete?.includes(String(r.no)), cos: r.cos ?? 0.9, U: three ? pn.U ?? 400 : pn.U1 ?? 230, phase: three ? 3 : 1, Un: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, ...srcAt(pn.name) });
+      const check = buswayCheck({ bw, L: bw.L, Ib: r.I ?? null, In: res ? r.IrUsed ?? r.InUsed ?? null : undefined, ibMin: !!res?.incomplete?.includes(rowKey(r)), cos: r.cos ?? 0.9, U: three ? pn.U ?? 400 : pn.U1 ?? 230, phase: three ? 3 : 1, Un: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, ...srcAt(pn.name) });
       out.push({ where: 'circuit', panel: pn.name, circuit: String(r.no ?? ''), label: `${pn.name}/${r.no}${r.desc ? ' ' + r.desc : ''}`, bw, L: bw.L, check });
     }
   }

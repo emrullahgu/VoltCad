@@ -155,7 +155,7 @@ Her devre ucundaki gerilim düşümü (ΔU, %) üç yolla yan yana gösterilir: 
 
 ### Bulgular
 
-Bildirilenler: yakınsamama, çözülemeyen ağ, kaynaksız ada, düşük / yüksek bara gerilimi (varsayılan bant %90…%110), gerilim düşümü sınırı, kaynak aşırı yükü (S > Sr), evirici sınırı, kompanzasyon barası ve rezonansı, empedansı bilinmeyen kablo, varsayılan faz, eksik kaynak verisi; ayrıca modun paralel / kilit hataları.
+Bildirilenler: yakınsamama, çözülemeyen ağ, kaynaksız ada, düşük / yüksek bara gerilimi (varsayılan bant %90…%110), gerilim düşümü sınırı, kaynak aşırı yükü (S > Sr ya da en yüklü fazda I > Ir; yüklenme % en yüklü fazınkidir, dengeli yükte toplamla aynıdır), 0 ya da negatif kaynak gerilimi, evirici sınırı, kompanzasyon barası ve rezonansı, empedansı bilinmeyen kablo, varsayılan faz, eksik kaynak verisi; ayrıca modun paralel / kilit hataları.
 
 Boyu ya da kesiti girilmemiş kablo çözümde sıfır empedans alınır; arkasındaki yüklerde ΔU "≥" ile gösterilir ve aşım yoksa sonuç "kontrol edilemedi" olur. Yazılmış 0 m bilinen değerdir.
 Aynı kural kısa devrede (`cableMissing`, `circuitCableMissing`), BOYUTLANDIR ölçüt 3'te, motor kalkışında ve GESBAGLANTI'da geçerlidir
@@ -203,7 +203,7 @@ bir sağlayıcı kaydeder; boyutlandırma (2c-8) ve ağ şeması etiketleri sonu
    ileride pandapower / OpenDSS ile çapraz test (tools/validate) önerilir.<!-- /geliştirici -->
 7. Sabit güç / akım / empedans modellerinin gerilim düşükken sıralaması (Pz < Pi < Pp), sabit akımda açı.
 8. <!-- geliştirici -->ks'nin bara girişine uygulanması (panel.js ile aynı), kapatıldığında KCL.<!-- /geliştirici -->
-9. Yakınsamama bulgusu (güç aktarım sınırının üstünde yük).
+9. Yakınsamama bulgusu (güç aktarım sınırının üstünde yük). Yakınsamayan ya da kaynak gerilimi 0 / negatif çıkan çözümde gerilim ve yüklenme yargısı verilmez; pencere ve CSV "kontrol edilemedi" yazar.
 10. Kurgusal bina (tests/netmodel-fixtures.js): normal mod, kuplaj modu (TR2 devre dışı), paralel trafolar (göz),
     kademe / Uop / θ etkisi, kompanzasyon (cos φ yükselir, akım ve kayıp azalır, Q ∝ U²), ΔU sınırı ve kaynak aşırı yükü
     bulguları, KAYIPRAPOR bağlantısı.

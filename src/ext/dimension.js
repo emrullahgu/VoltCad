@@ -13,6 +13,7 @@ import { setSizingEngine, setPanelNet, setPanelSc } from '../panel.js';
 import { buildNetGraph, powerMismatches } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
 import { analyze, modesOf } from '../net/opmodes.js';
+import { rowKey } from '../loadwords.js';
 import { scAnalyze, normalizeSc, panelNetSc } from '../net/shortcircuit.js';
 import {
   dimensionProject, applyDimension, sizePanelCircuits, dimensionCsv, dimensionPack, normalizeDimSettings, serializeDimSettings,
@@ -90,7 +91,7 @@ function ibProvider(graph, work = null) {
     }
   }
   if (!map.size && !work) return null;
-  return Object.assign((pn, row) => map.get(`B:${pn.name}/${row.no}`) ?? null, { refresh: (proj) => ibProvider(() => buildNetGraph(mdoc() && typeof mdoc().items === 'object' ? mdoc() : null, proj), proj) });
+  return Object.assign((pn, row) => map.get(`B:${pn.name}/${rowKey(row)}`) ?? null, { refresh: (proj) => ibProvider(() => buildNetGraph(mdoc() && typeof mdoc().items === 'object' ? mdoc() : null, proj), proj) });
 }
 /**
  * Harmonik profillerinden devre THDi3 [%]: anahtar "circuit:<pano>/<devre>" ya da etiket "<pano>/<devre>" (birden çoksa en büyüğü);

@@ -176,6 +176,7 @@ Pano besleme ağacı cetvelden kurulur. <!-- geliştirici -->`src/panel.js` `com
 |---|---|---|
 | `loop` | hata | Pano besleme döngüsü (A → B → A, kendini besleyen pano). Döngüdekiler enerjisizdir. |
 | Üst pano yok | hata | Panonun üst panosu projede yok. |
+| Numarasız devre | uyarı | Cetvel satırında devre numarası yok; satır düşmez, `PANO/?n` adıyla (n: satır sırası) hesaplara girer. |
 | Yinelenen ad | hata | Aynı adlı iki pano / cetvelde aynı numaralı iki devre var. |
 | Pano yok | hata | Yük sembolü projede olmayan panoya bağlı. Enerjisizdir. |
 | Çakışma | hata | Aynı nette iki devre / iki pano var. |

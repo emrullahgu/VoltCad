@@ -34,6 +34,7 @@ import {
   solveLoadFlow, summarize, buildLfNetwork, normalizeLfSettings, pickMode, busSk, LF_SOLVERS, PHASES, addCapLoad,
 } from './loadflow.js';
 import { ETA_DEFAULT, KST_DEFAULT } from '../panel.js';
+import { findRow } from '../loadwords.js';
 import { CODE_LETTERS, codeLetterSlr } from './kst.js';
 import { t, tOut, numLocale, localeNum, getOutLang, decimalSep, tcOut } from '../i18n.js';
 import { csvRow, csvValue } from '../csvout.js';
@@ -275,6 +276,8 @@ export function nodeVolt(Snode, conn, Unom) {
 }
 export const busVolt = (Snode) => (Snode?.energized ? { U: Math.min(...Snode.mag), pct: Math.min(...Snode.Uop) } : null);
 export const dipOf = (a, b) => (a && b && a.U > 0 ? (100 * (a.U - b.U)) / a.U : null);
+/** Çökme yargısı: gerilim bulunamadıysa (yakınsamadı, kalkıştan önceki gerilim 0) sonuç yoktur, "uygun" değildir */
+const dipJudge = (dip, b, lim, uMin) => (Number.isFinite(dip) && Number.isFinite(b?.pct) ? dip <= lim + 1e-9 && b.pct >= uMin - 1e-9 : null);
 
 // ---------------------------------------------------------------- ağ modelinde etüt
 /** Ağdaki motor yükleri (yük akışı girdisindeki kind = motor) ve kalkış verileri */
@@ -288,7 +291,7 @@ export function motorsOf(M, net, st = normalizeMsSettings()) {
     const vfd = n?.kind === 'load' && n.loadClass === 'vfd' ? n.vfd : null;
     if (ld.meta?.kind !== 'motor' && !vfd) continue;
     const pn = byName.get(ld.meta.pano);
-    const row = pn?.circuits?.find((c) => String(c.no) === String(ld.meta.devre)) || null;
+    const row = findRow(pn?.circuits, ld.meta.devre) || null;
     const key = ld.meta.pano != null && ld.meta.devre != null ? `${ld.meta.pano}/${ld.meta.devre}` : ld.id;
     // cos φ: pano satırındaki değer; yük akışının 0,9 varsayılanı (meta.cos) motor verisine taşınmaz — motorData 0,85 kabul eder ve işaretler
     const src = { ...(row || {}), P: n?.P ?? row?.P, cos: row ? row.cos : ld.meta.cos };
@@ -386,18 +389,18 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
     const buses = busIds.map((id) => {
       const a = vPre(() => busVolt(Sp.nodes.get(id))), b = vSt(() => busVolt(Ss.nodes.get(id)));
       const dip = dipOf(a, b);
-      const ok = dip == null || (dip <= st.dipOther + 1e-9 && b.pct >= st.uMinOther - 1e-9);
-      return { id, name: M.nodes.get(id)?.name || id, Upre: a?.pct ?? null, Ust: b?.pct ?? null, dip, ok: tri(ok && stOk && preOk, id), Sk: busSk(r.start.R, id) };
+      const ok = dipJudge(dip, b, st.dipOther, st.uMinOther);
+      return { id, name: M.nodes.get(id)?.name || id, Upre: a?.pct ?? null, Ust: b?.pct ?? null, dip, ok: tri(ok, id), Sk: busSk(r.start.R, id) };
     });
     const motorsAt = [...newMs, ...prevMs].map((m) => {
       const a = vPre(() => nodeVolt(Sp.nodes.get(m.node), m.base.conn, m.base.Unom)), b = vSt(() => nodeVolt(Ss.nodes.get(m.node), m.base.conn, m.base.Unom));
       const dip = dipOf(a, b);
-      const ok = dip == null || (dip <= st.dipMotor + 1e-9 && b.pct >= st.uMinMotor - 1e-9);
+      const ok = dipJudge(dip, b, st.dipMotor, st.uMinMotor);
       const ld = stOk ? Ss.loads.get(m.id) : null;
       const Sk = busSk(r.start.R, m.node);
       // sabit empedans (DOL/YD/AT): Tst ∝ (U/Un)²; sabit akım (SS): hat akımı k·In'de tutulur, kT = (k·In/I_LR)² motor gerilim oranını zaten içerir
       const torque = m.md.tlr && m.md.kT != null && b ? m.md.tlr * m.md.kT * (m.md.model === 'I' ? 1 : (b.pct / 100) ** 2) : null;
-      return { key: m.key, id: m.id, name: m.name, method: m.md.method, isNew: newMs.includes(m), Upre: a?.pct ?? null, Ust: b?.pct ?? null, dip, ok: tri(ok && stOk && preOk, m.node), I: ld?.energized ? Math.max(...ld.mag) : null, S: ld?.energized ? Math.hypot(ld.P, ld.Q) : null, Sk, approx: approxDipZ(theveninZ(r.start.R, m.node), m.md.Sline, m.base.Unom, m.md.cosLine), torque, uRatio2: b ? (b.pct / 100) ** 2 : null };
+      return { key: m.key, id: m.id, name: m.name, method: m.md.method, isNew: newMs.includes(m), Upre: a?.pct ?? null, Ust: b?.pct ?? null, dip, ok: tri(ok, m.node), I: ld?.energized ? Math.max(...ld.mag) : null, S: ld?.energized ? Math.hypot(ld.P, ld.Q) : null, Sk, approx: approxDipZ(theveninZ(r.start.R, m.node), m.md.Sline, m.base.Unom, m.md.cosLine), torque, uRatio2: b ? (b.pct / 100) ** 2 : null };
     });
     const others = [];
     if (preOk && stOk) for (const l of Ss.loads.values()) {
@@ -412,7 +415,7 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
     }
     others.sort((x, y) => y.dip - x.dip);
     const bad = others.filter((x) => x.ok === false);
-    const sources = [...Ss.sources.values()].map((s) => ({ id: s.id, name: s.name, kVApre: Sp.sources.get(s.id)?.kVA ?? null, kVA: s.kVA, Imax: Math.max(...s.mag), Sr: s.Sr, loading: s.loading, transient: gen.has(s.id) }));
+    const sources = [...Ss.sources.values()].map((s) => ({ id: s.id, name: s.name, kVApre: Sp.sources.get(s.id)?.kVA ?? null, kVA: s.kVA, Imax: Math.max(...s.mag), Sr: s.Sr, loading: s.loading, loadingMax: s.loadingMax, loadPhase: s.loadPhase, transient: gen.has(s.id) }));
     const worstBus = buses.reduce((w, b) => (b.dip != null && (w == null || b.dip > w.dip) ? b : w), null);
     return { label, ...extra, starting: newMs.map((m) => m.key), still: prevMs.map((m) => m.key), off: [...offIds], converged: r.converged, buses, motorsAt, others: others.slice(0, OTHERS_MAX), othersBad: { n: bad.length, worst: bad[0] || null, ids: bad.slice(0, 50).map((x) => x.id) }, sources, worstBus, ok: !r.converged ? false : overall([...buses, ...motorsAt, ...others].map((x) => x.ok)) };
   };

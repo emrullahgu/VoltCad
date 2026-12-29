@@ -400,7 +400,7 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
   for (const [id, s] of G.S.sources) {
     const n = M.nodes.get(id);
     const nrm = Nm?.S.sources.get(id);
-    A.reverse.sources.push({ id, name: n?.name || id, kind: n?.srcKind, P: s.P, Q: s.Q, kVA: s.kVA, Sr: s.Sr, loading: s.loading, reverse: s.P < -EPS_P, Pnormal: nrm?.P ?? null, Pcharge: Ch?.S.sources.get(id)?.P ?? null, loadingCharge: Ch?.S.sources.get(id)?.loading ?? null });
+    A.reverse.sources.push({ id, name: n?.name || id, kind: n?.srcKind, P: s.P, Q: s.Q, kVA: s.kVA, Sr: s.Sr, loading: s.loadingMax, reverse: s.P < -EPS_P, Pnormal: nrm?.P ?? null, Pcharge: Ch?.S.sources.get(id)?.P ?? null, loadingCharge: Ch?.S.sources.get(id)?.loadingMax ?? null });
   }
   const dgDown = downstreamDg(G.R, A.dg.filter((d) => d.on));
   for (const [bid, b] of G.S.branches) {
@@ -413,7 +413,7 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
     const In = pn ? (pos(pn.feeder?.In) ?? pos(panelRes?.get?.(pn.name)?.main) ?? null) : null;
     const down = dgDown.get(bid) || [];
     // cetvel korumayı yalnız yükten seçer: üretimde ters, şarjda düz yönde akan akım ondan büyük olabilir
-    const Inc = In ?? (mb.kind === 'incomer' ? pos(panelRes?.get?.(M.nodes.get(mb.b)?.panel)?.main) : null), Iof = (c) => { const x = c?.S.branches.get(bid); return x && !x.deenergized ? maxOf(x.mag.slice(0, 3)) : 0; };
+    const Inc = In ?? (mb.kind === 'incomer' ? pos(panelRes?.get?.(M.nodes.get(mb.b)?.panel)?.main) : null), Iof = (c) => { const x = c?.converged && c.S.branches.get(bid); return x && !x.deenergized ? maxOf(x.mag.slice(0, 3)) : 0; };
     const [Iw, kw] = Iof(Ch) > Iof(G) ? [Iof(Ch), 'charge'] : [Iof(G), 'maxgen'];
     if (Inc && down.length && Iw > Inc + 1e-9 && Iw > Iof(Nm)) issue('GEN.FEED', t('{name}: {durum} — akım {I} A > koruma In = {In} A', { name: b.name, durum: CASES[kw], I: nf(Iw, 1), In: nf(Inc, 0) }), [bid, mb.b], { data: { I: Iw, In: Inc } });
     const sumIlim = down.reduce((s, d) => s + (d.Ilim || 0), 0);
@@ -442,8 +442,8 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
   A.unknown = cab ? cab.unknown.map((u) => u.label) : [];
   A.unknownSrc = [...G.S.sources.keys()].map((id) => M.nodes.get(id)).filter((n) => n && !DG_KINDS.has(n.srcKind) && n.srcKind !== 'gen' && sourceZUnknown(n, sourceModel(n).Z)).map((n) => n.name);
   for (const i of cab?.cableIssues || []) issue('GEN.INPUT', i.text, i.ids);
-  for (const s of A.reverse.sources) if (s.reverse) issue('GEN.REV.TRAFO', t('{name}: en yüksek üretim / en düşük yükte ters güç akışı P = {v1} kW şebekeye{v2}', { name: s.name, v1: nf(-s.P, 1), v2: s.loading != null ? t(' (yüklenme %{loading})', { loading: nf(s.loading, 0) }) : '' }), [s.id], { data: { P: s.P, loading: s.loading } });
-  for (const b of A.reverse.branches) if (b.reverse) issue('GEN.REV.FEEDER', t('{name}: güç yönü dönüyor (normal {Pnormal} kW → üretimde {Pgen} kW)', { name: b.name, Pnormal: nf(b.Pnormal, 1), Pgen: nf(b.Pgen, 1) }), [b.id], { data: { Pgen: b.Pgen, Pnormal: b.Pnormal } });
+  if (G.converged) for (const s of A.reverse.sources) if (s.reverse) issue('GEN.REV.TRAFO', t('{name}: en yüksek üretim / en düşük yükte ters güç akışı P = {v1} kW şebekeye{v2}', { name: s.name, v1: nf(-s.P, 1), v2: s.loading != null ? t(' (yüklenme %{loading})', { loading: nf(s.loading, 0) }) : '' }), [s.id], { data: { P: s.P, loading: s.loading } });
+  if (G.converged && Nm?.converged !== false) for (const b of A.reverse.branches) if (b.reverse) issue('GEN.REV.FEEDER', t('{name}: güç yönü dönüyor (normal {Pnormal} kW → üretimde {Pgen} kW)', { name: b.name, Pnormal: nf(b.Pnormal, 1), Pgen: nf(b.Pgen, 1) }), [b.id], { data: { Pgen: b.Pgen, Pnormal: b.Pnormal } });
   for (const p of A.protection) if (p.risk) issue('GEN.SYMP', t('{name}: aşağıdaki eviricilerin ({down}) Σ Ik sınırı {sumIlim} A > besleme korumasının ani açma eşiği {Ipick} A ({pickFrom}) — başka fiderde arızada ters yönde ani açma olabilir', { name: p.name, down: p.down.join(', '), sumIlim: nf(p.sumIlim, 0), Ipick: nf(p.Ipick, 0), pickFrom: p.pickFrom }), [p.id], { data: { sumIlim: p.sumIlim, In: p.In, Ipick: p.Ipick } });
   return finish(A, regs, issue);
 }
@@ -548,6 +548,7 @@ function finish(A, regs, addIssue) {
     const s = A.reverse.sources.find((x) => x.kind === 'mvtrafo' || x.kind === 'trafo');
     return s?.Sr ?? null;
   };
+  const lfOpen = Object.values(A.cases || {}).some((c) => !c.converged), LF_KIND = new Set(['voltageRise', 'busUmax', 'busUmin', 'reverseTrafo', 'exportLimit']);
   for (const c of regs.checks) {
     const out = { id: c.id, kind: c.kind, label: c.label, unit: c.unit, value: c.value, enabled: c.enabled, severity: c.severity, durum: c.durum, overridden: !!c.overridden, clause: regClause(c), clauseOut: regClause(c, { out: true }), level: c.level, actual: null, ok: null, note: '' };
     // CSV ve rapor kural kümesinin kendi metnini taşır; arayüz diline çevrilmiş ad / dayanak yalnız ekrandadır (textOut)
@@ -555,6 +556,7 @@ function finish(A, regs, addIssue) {
     const issue = (code, text, ids, extra) => addIssue(code, text, ids, { ...extra, textOut: text.replace(`${c.id} ${label}`, () => `${c.id} ${c.label}`).replace(out.clause, () => out.clauseOut) });
     A.checks.push(out);
     if (!c.enabled) { out.note = t('kapalı'); continue; }
+    if (lfOpen && LF_KIND.has(c.kind)) { out.note = t('yük akışı yakınsamadı — kontrol edilemedi'); continue; } // bulgu: GEN.LF
     const needValue = c.kind !== 'exportLimit';
     if (needValue && c.value == null) { out.note = t('değer girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş ({v1}) — kontrol edilemedi', { id: c.id, label: label, v1: DURUM_TR[c.durum] || c.durum }), [], { rule: c.id, optional: `${c.id} ${c.label}` }); continue; }
     const fail = (text, ids = []) => { out.ok = false; issue('GEN.REG', `${c.id} ${label}: ${text} [${out.clause}]`, ids, { severity: c.severity, rule: c.id, clause: out.clause }); };
@@ -650,7 +652,7 @@ function finish(A, regs, addIssue) {
   }
   // GESBAGLANTI ihracat sınırı ayarı kural satırından bağımsızdır: satır kapalıysa ya da kullanıcı kümesinde exportLimit
   // satırı yoksa da denetlenir (ayar sessizce yok sayılmaz)
-  if (A.export && A.export.checkedBy == null && A.settings?.exportLimit != null) {
+  if (!lfOpen && A.export && A.export.checkedBy == null && A.settings?.exportLimit != null) {
     const lim = A.settings.exportLimit;
     A.export.limit = lim; A.export.from = 'ayar';
     A.export.ok = (A.export.P ?? 0) <= lim + 1e-9;
