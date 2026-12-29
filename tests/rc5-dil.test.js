@@ -88,7 +88,7 @@ test('rapor penceresi: çıktı dili yalnız arayüz dilinden farklıysa görün
 });
 test('main.js: rapor penceresi satırı ve yeni çizim bağlı', async () => {
   const src = (await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(src, /inp\('date'\), \.\.\.outLangRow\(h, doc\)/);
+  assert.match(src, /dateIn, \.\.\.outLangRow\(h, doc\)/);
   assert.match(src, /followUiLang\(doc, tpl\?\.native\)/);
   assert.match(src, /let doc = new CadDocument\(\);[^\n]*\nfollowUiLang\(doc\);/, 'açılıştaki boş çizim');
 });
