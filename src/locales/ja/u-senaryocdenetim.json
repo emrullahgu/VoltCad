@@ -1,0 +1,6 @@
+{
+  "{name}: çizimdeki yerleşim eski modül kaydıyla kuruldu, STRING tasarımındaki modül {b} — GESYERLES ile yeniden yerleştirin": "{name}: 図面内のレイアウトは以前のモジュールレコードで作成されています。STRING設計のモジュールは {b} です — GESYERLESで再配置してください",
+  "Yakalanan noktanın kotu (0 nesnenin Z değeri, 1 geçerli yükseklik)": "スナップした点の高度（0 オブジェクトのZ値、1 現在の高度）",
+  "Yakalanan noktanın kotu alındı: Z = {z} (geçerli yükseklikte çizmek için OSNAPZ = 1)": "スナップした点の高度を使用しました: Z = {z}（現在の高度で作図するには OSNAPZ = 1）",
+  "ΔZ {dz}   eğik uzunluk {len}": "ΔZ {dz}   斜距離 {len}"
+}

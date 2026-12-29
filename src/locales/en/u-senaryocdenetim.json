@@ -1,0 +1,6 @@
+{
+  "{name}: çizimdeki yerleşim eski modül kaydıyla kuruldu, STRING tasarımındaki modül {b} — GESYERLES ile yeniden yerleştirin": "{name}: the layout in the drawing was built with a previous module record; the module in the STRING design is {b} — re-place with GESYERLES",
+  "Yakalanan noktanın kotu (0 nesnenin Z değeri, 1 geçerli yükseklik)": "Elevation of the snapped point (0 Z value of the object, 1 current elevation)",
+  "Yakalanan noktanın kotu alındı: Z = {z} (geçerli yükseklikte çizmek için OSNAPZ = 1)": "Elevation taken from the snapped point: Z = {z} (set OSNAPZ = 1 to draw at the current elevation)",
+  "ΔZ {dz}   eğik uzunluk {len}": "ΔZ {dz}   slope length {len}"
+}

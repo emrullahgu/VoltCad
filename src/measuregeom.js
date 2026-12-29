@@ -30,6 +30,8 @@ export function distanceInfo(a, b, rot = 0) {
   return { d: Math.hypot(wx, wy), dx, dy, angle: norm360(toDeg(Math.atan2(dy, dx))) };
 }
 
+/** Uçların kotu farklı: plandaki uzunluğun yanına yazılır (metraj ve ÖZELLİKLER eğik uzunluğu sayar) */
+export const slopeText = (dz, len, f) => t('ΔZ {dz}   eğik uzunluk {len}', { dz: f(dz), len: f(len) });
 /** Nokta dizisinin toplam uzunluğu (çoklu nokta) */
 export function pathLength(pts, closed = false) {
   let s = 0;

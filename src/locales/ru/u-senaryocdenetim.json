@@ -1,0 +1,6 @@
+{
+  "{name}: çizimdeki yerleşim eski modül kaydıyla kuruldu, STRING tasarımındaki modül {b} — GESYERLES ile yeniden yerleştirin": "{name}: размещение на чертеже выполнено с прежней записью модуля; модуль в проекте STRING — {b}; повторите размещение с помощью GESYERLES",
+  "Yakalanan noktanın kotu (0 nesnenin Z değeri, 1 geçerli yükseklik)": "Уровень точки привязки (0 — значение Z объекта, 1 — текущий уровень)",
+  "Yakalanan noktanın kotu alındı: Z = {z} (geçerli yükseklikte çizmek için OSNAPZ = 1)": "Принят уровень точки привязки: Z = {z} (OSNAPZ = 1, чтобы чертить на текущем уровне)",
+  "ΔZ {dz}   eğik uzunluk {len}": "ΔZ {dz}   наклонная длина {len}"
+}

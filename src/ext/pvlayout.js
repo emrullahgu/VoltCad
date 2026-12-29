@@ -80,14 +80,25 @@ function nextLayoutNo(s) {
 }
 
 const sameRing = (a, b) => a?.length === b?.length && a.every((p, i) => Math.abs(p[0] - b[i][0]) <= 1e-6 * Math.max(1, Math.abs(p[0])) && Math.abs(p[1] - b[i][1]) <= 1e-6 * Math.max(1, Math.abs(p[1])));
+let scanNow = null;
+/** Aynı işte (bir hesap, bir kural denetimi, bir pencere yenilemesi) çizim bir kez taranır; iş bitince sonuç bırakılır, arada işlenen adım da yeniden taratır */
+function once(doc, k, fn) {
+  const iz = [doc, doc.undoStack?.at(-1), doc.redoStack?.length, doc.items.size, doc.grid?.ver];
+  if (!scanNow || iz.some((v, i) => v !== scanNow.iz[i])) { scanNow = { iz, m: new Map() }; queueMicrotask(() => { scanNow = null; }); }
+  if (!scanNow.m.has(k)) scanNow.m.set(k, fn());
+  return scanNow.m.get(k);
+}
+/** Kalıcı kimlik → nesne */
+const byUid = (doc) => once(doc, 'uid', () => { const m = new Map(); for (const it of doc.items.values()) if (it.e?.uid) m.set(it.e.uid, it.e); return m; });
+/** Aynı noktalar mı: DXF 15 anlamlı hane yazar; kaydedip açmanın bu yuvarlaması sınırı (ve hesabın izini) değiştirmez. Pay 4 400 000 m'de 0,0004 mm */
+const samePts = (a, b) => Array.isArray(b) && a.length === b.length && a.every((p, i) => p.length === b[i].length && p.every((v, k) => v === b[i][k] || Math.abs(v - b[i][k]) <= 1e-13 * Math.max(Math.abs(p[0]), Math.abs(p[1]))));
 /** Kaydın geometrisi, kaynak nesnelerin (geom.src UID'leri) şimdiki biçimiyle: taşınan sınır / engel izlenir, silinen engel ve yol düşer */
 export function liveGeom(L, doc = getHost()?.modelDoc || getHost()?.doc) {
   const g = L.geom || {}, src = g.src;
   if (!src || !doc?.items) return g;
-  const by = new Map();
-  for (const it of doc.items.values()) if (it.e?.uid) by.set(it.e.uid, it.e);
+  const by = byUid(doc);
   const closedNow = (uid) => !!uid && !!curveOf(by.get(uid), doc.blocks)?.closed;
-  const now = (uid, old) => { if (!uid) return old; const e = by.get(uid); if (!e) return null; const x = curveOf(e, doc.blocks); return x ? x.pts : old; };
+  const now = (uid, old) => { if (!uid) return old; const e = by.get(uid); if (!e) return null; const x = curveOf(e, doc.blocks); return x ? (samePts(x.pts, old) ? old : x.pts) : old; };
   const keep = (list, uids, get, put) => {
     const out = [], ids = [];
     (list || []).forEach((v, i) => { const r = now(uids?.[i], get(v)); if (r) { out.push(put(v, r)); ids.push(uids?.[i] || null); } });
@@ -103,8 +114,7 @@ export function liveGeom(L, doc = getHost()?.modelDoc || getHost()?.doc) {
 export function boundaryGone(L, doc = getHost()?.modelDoc || getHost()?.doc) {
   const uid = L?.geom?.src?.b;
   if (!uid || !doc?.items) return false;
-  for (const it of doc.items.values()) if (it.e?.uid === uid) return false;
-  return true;
+  return !byUid(doc).has(uid);
 }
 /** Çizimdeki FV modülleri: yerleşim kimliği ('' = kimliksiz) → {n, str: string adı → modül sayısı}; metraj, verim ve string ataması aynı sayımı kullanır */
 export function drawnModules(doc = getHost()?.modelDoc || getHost()?.doc) {
@@ -434,17 +444,20 @@ const SIG_PARTS = { g: N_('çatı sınırı ya da engel'), m: N_('modül'), s: N
  */
 function placeKey(L0, doc = getHost()?.modelDoc || getHost()?.doc, k = toM()) {
   const L = syncDesign(clone({ ...L0, last: null })), m = L.module || {}, { src, ...g } = liveGeom(L, doc);
-  const parts = { g: [+k.toPrecision(9), g, ...(boundaryGone(L, doc) ? ['silindi'] : [])], m: [fin(m.length), fin(m.width), fin(m.Pmax_W), m.label || ''], s: stringSlots(stringPlan(L)).slots, l: L.prm, t: L.targets || [], c: [L.cab, L.struct] };
+  const parts = { g: [+k.toPrecision(9), g, ...(boundaryGone(L, doc) ? ['silindi'] : [])], m: modPart(m), s: stringSlots(stringPlan(L)).slots, l: L.prm, t: L.targets || [], c: [L.cab, L.struct] };
   if (L.terrain) { const iz = (id) => { const st = terrainState(id, doc, k); return st ? [st.key || 'yok', st.state] : ['yok']; }; parts.a = [...iz(L.terrain.id), L.terrain.baseId ? iz(L.terrain.baseId) : null, L.terrain]; }
   return Object.keys(SIG_PARTS).filter((p) => p in parts).map((p) => `${p}:${hashStr(JSON.stringify(parts[p]))}`).join('.');
 }
 export { placeKey as layoutKey };
+const modPart = (m) => [fin(m.length), fin(m.width), fin(m.Pmax_W), m.label || ''];
+/** Çizimdeki yerleşim, kaydın (ve bağlı tasarımın) şimdikinden başka bir modülle mi kuruldu; gücü aynı olan başka modül de yakalanır */
+const otherModule = (L) => hasKey(L.last) && L.last.key.split('.')[1] !== `m:${hashStr(JSON.stringify(modPart(syncDesign(clone({ ...L, last: null })).module || {})))}`;
 /** Çizilen çıktının türleri: modül, masa, string ve kablo hattı. Yazılar ve boş yer işaretleri sayılmaz (hiçbir sayıya girmezler) */
 const OUT_PARTS = { m: N_('modül'), t: N_('masa'), s: N_('string hattı'), c: N_('kablo hattı') };
 const outPart = (e, terrain) => (e.type === 'INSERT' ? (e.name === MOD_BLOCK ? 'm' : null)
   : !e.vertices ? null : e.pvString ? (/[+−]$/.test(e.pvString) ? 'c' : 's') : (e.type === 'POLYLINE3D') === terrain ? 't' : null); // arazide LWPOLYLINE boş bırakılan yerdir
 /**
- * Yerleşim nesnelerinin özeti: tür → [adet, Σx, Σy, Σz, Σx², Σy², Σxy, Σboy (modülde boyut ve dönüş)], o noktasına göre. Adlar, katman, renk ve
+ * Yerleşim nesnelerinin özeti: tür → [adet, Σx, Σy, Σz, Σx², Σy², Σxy, Σboy (modülde boyut ve dönüş), köşe sayısı], o noktasına göre. Adlar, katman, renk ve
  * sıra girmez; toplamlar payla karşılaştırıldığından dosyaya yazıp okumanın yuvarlaması "değişti" saydırmaz (kesme özeti saydırırdı).
  */
 function outSums(ents, id, terrain, o) {
@@ -453,7 +466,7 @@ function outSums(ents, id, terrain, o) {
     if (e?.pvLayout !== id) continue;
     const p = outPart(e, terrain);
     if (!p) continue;
-    const q = (S[p] ||= [0, 0, 0, 0, 0, 0, 0, 0]), add = (v, z) => { const x = v.x - o[0], y = v.y - o[1]; q[1] += x; q[2] += y; q[3] += z || 0; q[4] += x * x; q[5] += y * y; q[6] += x * y; };
+    const q = (S[p] ||= [0, 0, 0, 0, 0, 0, 0, 0, 0]), add = (v, z) => { const x = v.x - o[0], y = v.y - o[1]; q[8]++; q[1] += x; q[2] += y; q[3] += z || 0; q[4] += x * x; q[5] += y * y; q[6] += x * y; };
     if (p === 'm') {
       const X = e.extrusionDirection, r = e.rotation || 0;
       q[0] += Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1); add(e.insertionPoint, e.insertionPoint.z);
@@ -468,15 +481,9 @@ function outSums(ents, id, terrain, o) {
 }
 /** Yerleştirme anındaki özet, kaydın yanında ayrı durur (last'ın biçimi ve metraj satırları değişmez); başka bir yerleştirmenin özeti kullanılmaz */
 const outOf = (L) => { const O = pvlStore().out?.[L.id]; return O && O.key === L.last.key ? O : null; };
-let sumsNow = null;
-/** Aynı işte (bir hesap, bir pencere yenilemesi) çizim bir kez taranır; iş bitince özet bırakılır, arada işlenen adım da yeniden saydırır */
-function drawnSums(L, doc, o) {
-  const iz = [doc, doc.undoStack?.at(-1), doc.redoStack?.length, doc.items.size];
-  if (!sumsNow || iz.some((v, i) => v !== sumsNow.iz[i])) { sumsNow = { iz, m: new Map() }; queueMicrotask(() => { sumsNow = null; }); }
-  const k = JSON.stringify([L.id, !!L.last.terrain, o]);
-  if (!sumsNow.m.has(k)) sumsNow.m.set(k, outSums(docEnts(doc), L.id, !!L.last.terrain, o));
-  return sumsNow.m.get(k);
-}
+/** v büyüklüğündeki koordinatın DXF'e 15 anlamlı haneyle yazılınca alabileceği en büyük yuvarlama (UTM'de mm çiziminde 0,000005 mm; binlerce köşede birikir) */
+const roundErr = (v) => (v > 0 ? 0.5 * 10 ** (Math.floor(Math.log10(v)) - 14) : 0);
+const drawnSums = (L, doc, o) => once(doc, JSON.stringify([L.id, !!L.last.terrain, o]), () => outSums(docEnts(doc), L.id, !!L.last.terrain, o));
 function* docEnts(doc) { for (const id of doc.order) yield doc.items.get(id)?.e; }
 /**
  * Yerleştirilen çıktı sonradan silinmiş, taşınmış ya da çoğaltılmışsa {text, run}, yoksa null; run — kablo boyları artık bu çizimin değil. Karşılaştırma
@@ -492,9 +499,9 @@ export function outputDiff(L, doc = getHost()?.modelDoc || getHost()?.doc, tr = 
   const count = (p, n, n0) => { if (n > n0) more = true; say(p, tr(N_('{v}: çizimde {a}, yerleştirmede {b}'), { v: tr(OUT_PARTS[p]), a: n, b: n0 })); };
   const moved = (p) => say(p, tr(N_('{v}: yeri ya da biçimi değişmiş'), { v: tr(OUT_PARTS[p]) }));
   if (O) for (const p of Object.keys(OUT_PARTS)) {
-    const a = O[p] || Z, b = now[p] || Z, e1 = O.tol || 1e-3, e2 = e1 + 1e-11 * (a[4] + a[5]);
+    const a = O[p] || Z, b = now[p] || Z, n = b[8] || 1, S2 = a[4] + a[5], q = roundErr(Math.max(Math.abs(O.o[0]), Math.abs(O.o[1])) + 3 * Math.sqrt(S2 / n)), e1 = (O.tol || 1e-3) + n * q, e2 = e1 + 1e-11 * S2 + 2 * q * Math.sqrt(2 * n * S2);
     if (a[0] !== b[0]) count(p, b[0], a[0]);
-    else if (a.some((v, i) => !(Math.abs(v - b[i]) <= (i > 3 && i < 7 ? e2 : e1)))) moved(p);
+    else if (a.some((v, i) => i < 8 && !(Math.abs(v - b[i]) <= (i > 3 && i < 7 ? e2 : e1)))) moved(p);
   } else {
     const n = now.m?.[0] || 0, need = 2 * (S0.strings?.strings || 0), c = now.c?.[0] || 0;
     if (n !== S0.modules) count('m', n, S0.modules);
@@ -564,6 +571,7 @@ export function designDiffs(designId, tr = t, doc = getHost()?.modelDoc || getHo
     if (c) out.push({ kind: c.kept ? 'k' : 'c', text: `${L.name}: ${c.text}`, open: c.elec && !c.kept });
     // tasarım yerleştirmeden sonra değişti: çizimdeki yerleşim eski modülün
     else if (drawn.get(L.id)?.n && W0 != null && W1 > 0 && Math.abs(W0 - W1) >= 0.01) out.push({ kind: 'p', id: L.id, open: false, text: tr(N_('{name}: çizimdeki yerleşim {a} W modülle kuruldu, STRING tasarımında modül gücü {b} W — GESYERLES ile yeniden yerleştirin'), { name: L.name, a: fmtNum(W0, 1), b: fmtNum(+W1, 1) }) });
+    else if (drawn.get(L.id)?.n && otherModule(L)) out.push({ kind: 'p', id: L.id, open: false, text: tr(N_('{name}: çizimdeki yerleşim eski modül kaydıyla kuruldu, STRING tasarımındaki modül {b} — GESYERLES ile yeniden yerleştirin'), { name: L.name, b: d.moduleLabel || d.moduleId || '?' }) });
   }
   const g = layoutGap(designId, doc), names = (a) => (a.length ? a.slice(0, 8).join(', ') + (a.length > 8 ? ' …' : '') : '—');
   if (g) out.push({ kind: 'g', open: false, gap: true, text: tr(g.have !== g.need ? N_('{name}: çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür — tasarımı ya da yerleşimi düzeltin') : N_('{name}: çizimdeki stringler tasarımla eşleşmiyor — yinelenen: {dup}; eksik: {miss}. GESYERLES ile yeniden yerleştirin'), { name: d.name || d.id, have: g.have, need: g.need, dup: names(g.dup), miss: names(g.miss) }) });
