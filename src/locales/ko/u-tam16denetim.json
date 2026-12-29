@@ -1,0 +1,6 @@
+{
+  "; cos φ temel bileşenin değeri sayılır: toplam güç katsayısı girildiyse harmonik akım iki kez sayılmıştır (güvenli taraf)": "; cos φ는 기본파 값으로 간주합니다. 종합 역률을 입력했다면 고조파 전류가 두 번 계산된 것입니다(안전측)",
+  "Alt panodaki devrelerin harmoniği bu beslemede toplanırsa (THDi = %{thd}, THDi3 = %{thd3}) Ö1 sağlanmaz — kontrol edilemedi. Beslemeye kendi HARMONIK satırını girin (ör. {example})": "하위 분전반 회로의 고조파가 이 간선에서 합산되면(THDi = {thd}%, THDi3 = {thd3}%) 기준 1을 충족하지 않습니다 — 확인할 수 없음. 간선에 별도의 HARMONIK 행을 입력하십시오(예: {example})",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 en çok {ik} kA, Icn değerini aşabilir": "차단용량 검증 불가: Ik3은 최대 {ik} kA이며 Icn을 초과할 수 있음",
+  "trafo gücü Sr girilmemiş: {list}": "변압기 용량 Sr이 입력되지 않음: {list}"
+}

@@ -497,6 +497,8 @@ export function computeProject(list, src = null) {
     if (!ik3Auto && !ikNet && res.Ik3 > 0 && sc?.Ik3 / 1000 > (1 + 1e-6) * res.Ik3 && ikChainOk(pn)) res.ik3Net = sc.Ik3 / 1000;
     if (ikUnk) res.IkUnk = true;
     if (ik3Auto && !ikNet && ikUp(pn)) res.ik3Upper = ikUp(pn);
+    // ağdan gelen akım da yolundaki kablonun boyu eksikse üst sınırdır; bilinen Ik3 (girilen ya da eksiksiz zincir) tek başına Icn'i aşıyorsa uygunsuzluk kesindir
+    else if (ikNet && nk.missing?.length && icnStatus(pn, { ...res, Ik3: ik3Auto ? (ikUp(pn) ? null : sc.Ik3 / 1000) : +pn.Ik3 }).ok !== false) res.ik3Upper = 'L';
     if (miss) { res.srcMiss = miss; res.IkMin = eff.IkMin ?? null; if (ikUnk && +pn.Ik3 > 0) res.ik3Typed = +pn.Ik3; }
     if (nk?.unk) res.netSrcUnk = true; // panoya Ik3 girmek yetmez: ağ zarfı proje kaynağının verisini ister (icnWhy)
     if (alt.length) { res.altSrc = alt.map((s) => s.name); res.altMiss = alt; for (const r of res.rows) if (r.loopMiss === 'SRC') r.altMiss = alt; }
@@ -980,7 +982,7 @@ export function panelStatus(pn, res, out = false) {
   const pick = (k) => st.filter((x) => x[1] === k).map((x) => x[0]);
   const T = out ? tOut : t, n = out ? f : nf;
   const level = panelLevelIssues(pn, res, n, T, (c) => (out ? inOutLang(() => cableConflictText(c)) : cableConflictText(c)))
-    .filter((q) => PANEL_LEVEL[q.code].severity !== 'warning').map((q) => ({ ...q, bad: PANEL_LEVEL[q.code].severity === 'error' }));
+    .filter((q) => PANEL_LEVEL[q.code].severity !== 'warning').map((q) => ({ ...q, bad: PANEL_LEVEL[q.code].severity === 'error', ...(q.code === 'PNL.ICNUNK' && icnStatus(pn, res).why === 'upper' ? { code: 'PNL.ICN' } : {}) })); // üst sınır akım Icn'i aşıyor: aynı denetim, sonucu "kontrol edilemedi"
   if (icnStatus(pn, res).ok === false) level.push({ code: 'PNL.ICN', bad: true, text: icnBadText(pn, res, n, T) });
   if (res.feedAmp?.okIz === false) level.push({ code: 'PNL.FEEDIZ', bad: true, text: feedBwText(pn, res, n, T) ?? T(N_('Besleme kablosu Iz′ {iz} A < ana şalter {main} A'), { iz: n(res.feedAmp.IzC, 1), main: mainAmp(res, n) }) });
   if (st.length) for (const q of panelProtErrors(pn, { sys: res.sys, root: res.itRoot ?? res.rootFeed !== false, down: res.rcdDown, up: res.upSys ?? (res.rootFeed ?? !pn.parent ? '' : null) })) level.push({ code: q.code, bad: !q.unk, text: out ? toOut(q.text) : q.text });

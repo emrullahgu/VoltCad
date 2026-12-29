@@ -98,6 +98,7 @@ function ibProvider(graph, work = null) {
  * Harmonik profillerinden devre THDi3 [%]: anahtar "circuit:<pano>/<devre>" ya da etiket "<pano>/<devre>" (birden çoksa en büyüğü);
  * etiket yalnız tek bir devrenin açıklamasıyla birebir aynıysa o devre.
  * thd.total(pn, row): aynı satırların THDi'si [%] (bütün mertebeler; en büyüğü), satır yoksa null.
+ * thd.child(pn, row): kendi satırı olmayan tali pano beslemesinde alt devrelerin toplam harmoniği {THDi, THDi3n} (rowHarmonics) ya da null.
  * thd.missing(pn, row, own): bu devreyi ilgilendirebilecek eksik satırların adları — adı başka bir devreyi göstermeyen her eksik satır (own: yalnız adı bu devreyi gösterenler).
  * thd.unassigned: tam girilmiş ama hiçbir devreye bağlanamayan, harmonikli HARMONIK satırları (saf doğrusal satır sayılmaz).
  */
@@ -123,6 +124,11 @@ function thdProvider() {
   const gaps = prof.filter((x) => x.incomplete);
   thd.missing = (pn, row, own = false) => gaps.filter((x) => mine(x, `${pn.name}/${row.no}`) || (!own && !known.some((k) => mine(x, k)))).map((x) => x.label);
   thd.unassigned = [...via].filter(([x, k]) => k == null && !x.incomplete && (x.THDi > 0 || x.THDi3n > 0)).map(([x]) => ({ label: String(x.label || '').trim() || '—', THDi: x.THDi, THDi3n: x.THDi3n }));
+  const alt = new Map(); // alt pano hesabı pano başına bir kez
+  thd.child = (pn, row) => {
+    if (!alt.has(pn.name)) { const p = list.find((x) => x.name === pn.name); alt.set(pn.name, (p && rowHarmonics(p)) || (() => null)); }
+    return alt.get(pn.name)(row);
+  };
   return thd;
 }
 /**
@@ -138,7 +144,7 @@ function rowHarmonics(pn) {
   const of = (p, row, d = 0) => {
     const child = row.virtual ? list.find((x) => x.name === String(row.no).replace(/^→/, '')) : null;
     const hand = +(child ? child.feeder?.thd3 : row.thd3) > 0 ? +(child ? child.feeder.thd3 : row.thd3) : null, T = thd?.total(p, row) ?? null;
-    if (hand != null || T != null) return { THDi: T ?? 0, THDi3n: hand ?? thd(p, row) ?? 0 };
+    if (hand != null || T != null) { const h3 = hand ?? thd(p, row) ?? 0; return { THDi: T == null ? 0 /* yalnız elle THDi3: Ib faz akımının kendisi sayılır (BOYUTLANDIR ile aynı) */ : Math.max(T, h3), THDi3n: h3 }; }
     if (!child || d > 50) return null;
     try { res ||= computeProject(list, P.source); } catch { return null; }
     let w = 0, a = 0, b = 0;

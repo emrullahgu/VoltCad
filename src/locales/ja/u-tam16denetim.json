@@ -1,0 +1,6 @@
+{
+  "; cos φ temel bileşenin değeri sayılır: toplam güç katsayısı girildiyse harmonik akım iki kez sayılmıştır (güvenli taraf)": "。cos φ は基本波の値とみなします。総合力率を入力した場合、高調波電流は二重に計上されています（安全側）",
+  "Alt panodaki devrelerin harmoniği bu beslemede toplanırsa (THDi = %{thd}, THDi3 = %{thd3}) Ö1 sağlanmaz — kontrol edilemedi. Beslemeye kendi HARMONIK satırını girin (ör. {example})": "子分電盤の回路の高調波がこの幹線で加算される場合（THDi = {thd}%、THDi3 = {thd3}%）、基準1を満たしません — 確認できません。幹線専用の HARMONIK 行を入力してください（例: {example}）",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 en çok {ik} kA, Icn değerini aşabilir": "遮断容量を検証できませんでした: Ik3 は最大 {ik} kA で、Icn を超える可能性があります",
+  "trafo gücü Sr girilmemiş: {list}": "変圧器容量 Sr が未入力です: {list}"
+}

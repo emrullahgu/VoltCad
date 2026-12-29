@@ -1,0 +1,6 @@
+{
+  "; cos φ temel bileşenin değeri sayılır: toplam güç katsayısı girildiyse harmonik akım iki kez sayılmıştır (güvenli taraf)": "؛ تُعد قيمة cos φ للمركبة الأساسية: إذا أُدخل معامل القدرة الكلي فقد حُسب تيار التوافقيات مرتين (جانب الأمان)",
+  "Alt panodaki devrelerin harmoniği bu beslemede toplanırsa (THDi = %{thd}, THDi3 = %{thd3}) Ö1 sağlanmaz — kontrol edilemedi. Beslemeye kendi HARMONIK satırını girin (ör. {example})": "إذا اجتمعت توافقيات دارات اللوحة الفرعية في خط التغذية هذا (THDi = {thd}%، THDi3 = {thd3}%) فلن يتحقق المعيار 1 — تعذّر التحقق. أدخل صف HARMONIK خاصًا بخط التغذية (مثل {example})",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 en çok {ik} kA, Icn değerini aşabilir": "تعذّر التحقق من قدرة القطع: قيمة Ik3 لا تتجاوز {ik} kA وقد تزيد على Icn",
+  "trafo gücü Sr girilmemiş: {list}": "لم تُدخَل قدرة المحول Sr: {list}"
+}

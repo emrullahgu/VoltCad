@@ -36,7 +36,7 @@ export function panelTotals(pn, r) {
   const Ik = Math.max(panelIk(pn, r.ZeIk ?? r.Ze ?? (pn.Ze === '' || pn.Ze == null ? null : +pn.Ze)) ?? 0, r.sc?.Ik3 ?? 0, (+r.Ik3 || 0) * 1000) || null;
   const Icn = +pn.Icn > 0 ? Math.min(+pn.Icn, r.icnDev?.icn ?? Infinity) : null; // kaydı daha düşük cihaz varsa o
   // yalnız Ze'den gelen Ik1, üç faz akımından küçük olabilir: aşıyorsa kesin uygunsuz, aşmıyorsa Ik3 bilinmeden "uygun" denemez
-  const icn = icnStatus(pn, r), icnOk = icn.why === 'unit' || Icn == null ? null : Ik == null ? icn.ok : Ik / 1000 > Icn + 1e-9 ? false : icn.ok;
+  const icn = icnStatus(pn, r), icnOk = icn.why === 'unit' || icn.why === 'upper' || Icn == null ? null : Ik == null ? icn.ok : Ik / 1000 > Icn + 1e-9 ? false : icn.ok;
   return {
     name: pn.name, parent: pn.parent || null, supply: r.supply || pn.supply || null, circuits: (pn.circuits || []).length,
     Pk_kW: rd(r.Pk, 3), Pt_kW: rd(r.Pt, 3), demand_factor: r.demand ? rd(r.demand.k, 3) : rd(r.ks, 3), cos_phi: rd(r.cos, 3),
@@ -97,7 +97,7 @@ export function panelSchedule(project, input = {}, doc = null) {
   const totalsOf = (pn) => {
     const tot = panelTotals(pn, res.get(pn.name)), q = panelStatus(pn, res.get(pn.name)), note = driftNote(driftFor(drift, list, pn), t);
     tot.status = q.status === 'ok' && note ? 'unchecked' : q.status; // PANO penceresindeki genel sonuç
-    for (const x of q.level) if (x.code !== 'PNL.ICN') warnings.push(`${pn.name}: ${x.bad ? '' : `(${t('kontrol edilemedi')}) `}${x.text}`);
+    for (const x of q.level) if (x.code !== 'PNL.ICN' || !x.bad) warnings.push(`${pn.name}: ${x.bad ? '' : `(${t('kontrol edilemedi')}) `}${x.text}`);
     if (note) warnings.push(`${pn.name}: (${t('kontrol edilemedi')}) ${note}`);
     for (const s of [withstandNote(res.get(pn.name), t), loadFlowNote(res.get(pn.name), t)]) if (s) warnings.push(`${pn.name}: ${s}`);
     if (tot.icn_ok === false) warnings.push(t('{name}: baradaki kısa devre akımı {Ik} kA > koruma elemanı kesme kapasitesi {Icn} kA', { name: pn.name, Ik: rd((tot.Ik_max_A ?? tot.Ik_low_A) / 1000, 2), Icn: tot.Icn_kA }));

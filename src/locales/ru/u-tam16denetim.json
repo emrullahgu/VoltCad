@@ -1,0 +1,6 @@
+{
+  "; cos φ temel bileşenin değeri sayılır: toplam güç katsayısı girildiyse harmonik akım iki kez sayılmıştır (güvenli taraf)": "; cos φ считается значением основной гармоники: если введён полный коэффициент мощности, ток гармоник учтён дважды (в запас)",
+  "Alt panodaki devrelerin harmoniği bu beslemede toplanırsa (THDi = %{thd}, THDi3 = %{thd3}) Ö1 sağlanmaz — kontrol edilemedi. Beslemeye kendi HARMONIK satırını girin (ör. {example})": "Если гармоники групп распределительного щита суммируются в этой питающей линии (THDi = {thd}%, THDi3 = {thd3}%), критерий 1 не выполняется — не удалось проверить. Введите для питающей линии отдельную строку HARMONIK (например, {example})",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 en çok {ik} kA, Icn değerini aşabilir": "Отключающую способность не удалось проверить: Ik3 не более {ik} кА и может превысить Icn",
+  "trafo gücü Sr girilmemiş: {list}": "мощность трансформатора Sr не введена: {list}"
+}

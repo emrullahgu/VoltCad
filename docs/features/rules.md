@@ -205,7 +205,7 @@ Facet modeli buildingSMART IDS / IfcOpenShell ifctester `facet.py` yapısından 
 | `PNL.MAIN` | error | ana şalter In < talep akımı ya da en büyük tek devre akımı | IEC 60364-4-43 433.1 |
 | `PNL.MAINCB` | warning | ana şalter In < en büyük çıkış korumasının In değeri | IEC 60364-4-43 433.1 |
 | `PNL.FEEDIZ` | error | besleme kablosu Iz′ < ana şalter In (bildirime dayalı) | IEC 60364-4-43 433.1 |
-| `PNL.ICN` | error | Ik3 > Icn; yalnız Ze biliniyorsa U0/Ze > Icn (Ik için alt sınırdır: uygunsuzluğu gösterir, uygunluğu göstermez → kontrol edilemedi) | IEC 60364-4-43 434.5.1 |
+| `PNL.ICN` | error | Ik3 > Icn; yalnız Ze biliniyorsa U0/Ze > Icn (Ik için alt sınırdır: uygunsuzluğu gösterir, uygunluğu göstermez → kontrol edilemedi). Besleme boyu eksikse Ik3 üst sınırdır, aşım `PNL.ICNUNK` olur | IEC 60364-4-43 434.5.1 |
 | `PNL.MAINSEL`, `PNL.SEL` | info | üst cihazla seçicilik yok (ani açma bantları örtüşüyor) | IEC 60364-5-53 seçicilik; IEC 60898-1 / 60947-2 bantları |
 | `PNL.RECORD` | warning | katalog kaydı kullanılmadı: tür ya da eğri kayıtla uyuşmuyor ya da kayıt bu katalogda yok | — |
 | `PNL.DEVFIT` | error | satıra bağlı katalog kaydı devreye uymuyor: 3 fazda 3 kutuptan az, tek fazda tek kutuplu KAK ya da anma akımı devre korumasından / yük akımından küçük KAK | IEC 60364-4-43 431.1 |

@@ -421,11 +421,12 @@ export function simulateCase(ctx, node, kase, o = {}) {
   if (last && !last.model) {
     out.findings.push(finding('ARIZA.VERI', M, node, kase, t('{v1}: arızaya en yakın şalter ({label}) için cihaz verisi yok — en yakın modelli cihaz {label2} esas alındı{v2}', { v1: netLabel(M, node), label: last.label, label2: nearest.label, v2: last.devNote ? ` (${last.devNote})` : '' })));
   }
+  let unclearedOn = null; // çok yönlü beslemede arızayı kesin açan koruması olmayan yolun cihazları
   // verisi olmayan her seri cihaz adıyla bildirilir (yalnız arızaya en yakın şalter eksikse yukarıdaki bulgu yeter): onun da açıp açmayacağı bilinmez
   const noData = () => {
-    const L = out.devices.filter((d) => !d.model);
+    const L = out.devices.filter((d) => !d.model && !unclearedOn?.includes(d)); // unclearedOn: "arıza temizlenmiyor" bulgusunda adıyla yazılır
     if (!L.some((d) => d !== last) && !bound && !lost.length) return;
-    if (L.length) out.findings.push(finding('ARIZA.VERI', M, node, kase, t('Açma verisi olmayan koruma cihazı: {list} — açıp açmayacağı bilinmiyor, beslediği yolda seçicilik kontrol edilemedi', { list: L.map((d) => (d.devNote ? `${d.label} (${d.devNote})` : d.label)).join(', ') }), { devices: L.map((d) => d.id) }, `cihaz|${L.map((d) => d.id).sort().join(',')}`)); // aynı cihazlar ağ taramasında bir kez yazılır
+    if (L.length) out.findings.push(noDataFinding(M, node, kase, L));
   };
   // ilk açan: en küçük tmax (eşitlikte arızaya en yakın)
   let first = null;
@@ -468,7 +469,6 @@ export function simulateCase(ctx, node, kase, o = {}) {
   // Çok yönlü besleme (paralel kaynak, kapalı kuplaj, gözlü işletme): ilk yolun cihazları açtıktan sonra arıza noktası başka bir
   // yoldan hâlâ enerjiliyse o yolun cihazları da değerlendirilir (aynı radyal akım kabulüyle: yoldan arıza akımının tamamı geçer).
   // Yeni yolda açan cihaz yoksa arıza temizlenmez (ARIZA.ACMAYOK).
-  let unclearedOn = null;
   while (E.fed(node) && out.feeds < 32) {
     out.feeds++;
     const T2 = E.T || topology(M, withOpen(ctx.mode, out.trips));
@@ -572,6 +572,14 @@ function finding(code, M, node, kase, message, data = undefined, key = `${node}|
   return { code, severity: FAULT_CODES[code].severity, message, key, refs, clause: FAULT_CODES[code].clause, fix: FAULT_CODES[code].fix, mode: null, ...(data ? { data } : {}) };
 }
 
+/** Açma verisi olmayan cihazlar (devs: {id, label, devNote}); aynı nedenli cihazlar birlikte yazılır */
+function noDataFinding(M, node, kase, devs) {
+  const by = new Map();
+  for (const d of devs) by.set(d.devNote || '', [...(by.get(d.devNote || '') || []), d.label]);
+  const list = [...by].map(([note, l]) => l.join(', ') + (note ? ` (${note})` : '')).join('; ');
+  return finding('ARIZA.VERI', M, node, kase, t('Açma verisi olmayan koruma cihazı: {list} — açıp açmayacağı bilinmiyor, beslediği yolda seçicilik kontrol edilemedi', { list }), { devices: devs.map((d) => d.id), noData: devs.map(({ id, label, devNote }) => ({ id, label, devNote })) }, `cihaz|${devs.map((d) => d.id).sort().join(',')}`);
+}
+
 // ---------------------------------------------------------------- düğüm ve ağ
 /**
  * Düğümde arıza simülasyonu (ayarlardaki tüm durumlar ya da elle akım).
@@ -604,12 +612,14 @@ export function faultNodes(M, T, { buses = true } = {}) {
 export function scanFaults(M, o = {}) {
   const ctx = o.ctx || prepareFaultSim(M, o);
   const nodes = o.nodes || faultNodes(M, ctx.T, { buses: o.buses ?? ctx.settings.scanBuses });
-  const rows = [], findings = [], seen = new Set();
+  const rows = [], findings = [], seen = new Set(), noData = new Map(); // noData: açma verisi olmayan cihazlar; ağ taramasında hepsi tek bulgudur
+  let first = null;
   for (const k of nodes) {
     const r = simulateFault(M, k, { ctx, cases: o.cases });
     rows.push({ node: k, label: r.label, kind: r.kind, cases: r.cases });
-    for (const f of r.findings) { const id = f.code + '|' + f.key; if (seen.has(id)) continue; seen.add(id); findings.push(f); }
+    for (const f of r.findings) { if (f.data?.noData) { first ||= { f, i: findings.length }; for (const d of f.data.noData) noData.set(d.id, d); continue; } const id = f.code + '|' + f.key; if (seen.has(id)) continue; seen.add(id); findings.push(f); }
   }
+  if (first) findings.splice(first.i, 0, { ...first.f, ...(({ message, data, key }) => ({ message, data, key }))(noDataFinding(M, '', '', [...noData.values()])) });
   const counts = {
     nodes: rows.length,
     nonSelective: rows.filter((r) => r.cases.some((c) => c.selective === false)).length,
