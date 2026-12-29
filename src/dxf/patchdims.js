@@ -20,6 +20,8 @@ export function staleDimBlocks({ S, F, sB, refs, containers, snap, cur, blocks, 
     const e = cur.get(key);
     if (!e || (fg.has(key) && fingerprint(e) !== snap.ents.get(key))) gone.add(g[0]);
   }
+  // silinen paftanın bloğuyla birlikte çıkan ölçüler: görünüm bloğu kalsaydı yay uzunluğu ölçüsü modelde geri kurulurdu
+  for (const b of skip) if (/^\*paper_space/i.test(b.name)) for (const g of b.groups) if (DIMS.has(S.recs[g[0]].type)) gone.add(g[0]);
   if (!gone.size) return [];
   const fresh = new Set();
   for (const r of F.recs) if (DIMS.has(r.type) || r.type === 'INSERT') fresh.add(up(recVal(F, r, 2) ?? ''));

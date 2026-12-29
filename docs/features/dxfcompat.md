@@ -34,7 +34,7 @@ DXF 2004 (AC1018) kaydında VoltCAD'e özgü veriyi taşır ve dosya LibreDWG il
 - <!-- geliştirici -->Başka yazıcıların ham 8 bitlik (kod sayfası) XDATA karakterleri libredwg'den U+FFFD olarak gelir.<!-- /geliştirici --> VoltCAD ASCII dışı her karakteri `\U+XXXX` olarak yazar.
 - Özel dinamik bloklarda yalnız çizimde kullanılan durumlar geri gelir.
 - XDATA yalnız model alanı ve pafta varlıklarından geri yüklenir; blok tanımlarının içindeki nesnelere yazılan XDATA (ör. iç içe dinamik blok eklemesi) okunur ama uygulanmaz.
-- Paftadaki yay uzunluğu ölçüsü pafta adıyla eşlenir; pafta başka CAD'de yeniden adlandırılırsa ölçü model alanına (pafta koordinatlarıyla) geri kurulur.
+- Paftadaki yay uzunluğu ölçüsü DXF'te bulunduğu paftayla eşlenir: pafta yeniden adlandırılsa da ölçü paftasında kalır. DWG'de pafta adıyla eşlenir; pafta başka CAD'de yeniden adlandırılırsa ölçü model alanına (pafta koordinatlarıyla) geri kurulur.
 - ARC_DIMENSION 40/41 (yay başı/sonu parametresi) değerleri AutoCAD ile doğrulanmadı (bkz. (b)); ezdxf ölçümü 13/14/15 noktalarından hesaplar.
 - Diğer uygulamaların XDATA'sı okunur ama yeniden yazılmaz. R12 yazımında (`dxfwriter.js`) XDATA yoktur.
 - DXF'ten okunan ACAD_TABLE'da libredwg'nin vermediği konum, yön ve blok adı ham metinden tamamlanır (`src/dxf/tablefill.js`); tablo modelini <!-- geliştirici -->`src/table/dxf.js` <!-- /geliştirici -->kaydın kendisinden çözer ve tablo düzenlenebilir gelir. Kayıt kuralları: [tablo.md](tablo.md).
