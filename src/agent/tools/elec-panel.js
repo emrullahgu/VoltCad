@@ -9,6 +9,7 @@
 // Kesme kapasitesi denetimi (Icn ≥ Ik, IEC 60364-4-43 434.5.1): pano alanındaki Icn [kA] ile baradaki en büyük kısa devre akımı
 // (girilen Ik3 ya da IEC 60909 kaynak zincirinden I"k3) karşılaştırılır; yalnız Ze varsa U0/Ze alt sınırdır (Ik_low_A): uygunsuzluğu gösterebilir, "uygun" kanıtı olamaz. Pano gövdesinin anma kısa devre dayanımı (IEC 61439 Icw / Icc)
 // üretici tasarım doğrulamasıdır; VoltCAD bunu hesaplamaz, yalnız hatırlatır.
+import { rowKey } from '../../loadwords.js';
 import { selDeviceText } from '../../selectivity.js';
 import { icnStatus, loopMissText, withstandNote, loadFlowNote } from '../../rules/panel-level.js';
 import { scheduleDrift, driftFor, driftNote } from '../../autocircuit.js';
@@ -68,7 +69,7 @@ export function panelSuggestions(pn, kinds = []) {
   if (kinds.includes('size')) {
     const c = structuredClone(pn);
     const ch = sizeCircuits(c, true);
-    out.size = ch.map((x) => ({ no: String(x.no), S_from_mm2: x.from, S_to_mm2: x.to, cable: c.circuits.find((r) => String(r.no) === String(x.no))?.cable || '' }));
+    out.size = ch.map((x) => ({ no: String(x.no), S_from_mm2: x.from, S_to_mm2: x.to, cable: c.circuits.find((r, i) => rowKey(r, i) === String(x.no))?.cable || '' }));
   }
   if (kinds.includes('balance')) {
     const c = structuredClone(pn);

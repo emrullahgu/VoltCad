@@ -1,0 +1,4 @@
+{
+  "Alınmayan satır: {n}; {why}": "Niezaimportowane wiersze: {n}; {why}",
+  "Faz adıyla yazılan %e ve Σ%e, en yüklü fazın nötr akımıyla birlikte düşümüdür; sınır bu değerle de denetlenir. Faz adı yoksa yük dengelidir": "%e i Σ%e zapisane z nazwą fazy to spadek w najbardziej obciążonej fazie, z uwzględnieniem prądu w przewodzie neutralnym; limit sprawdza się także tą wartością. Bez nazwy fazy obciążenie jest symetryczne"
+}

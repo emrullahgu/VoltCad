@@ -339,12 +339,11 @@ export function priceConflicts(lines, lists, id = null) {
 export function useList(st, id, conflicts, keys) {
   const i = st.lists.findIndex((l) => l.id === id);
   if (i < 0) return;
-  for (const [key, m] of Object.entries(st.map)) { // liste adı yazılmamış eşleme sıraya göre çözülür: sıra değişince kaymasın
-    const hit = m.poz && !m.list ? resolvePrice(st.lists, m) : null;
-    if (hit) st.map[key] = { ...m, list: hit.list.id };
-  }
+  const was = Object.entries(st.map).map(([key, m]) => [key, m, resolvePrice(st.lists, m)]);
   const [up] = st.lists.splice(i, 1);
   st.lists.unshift(up);
+  // liste adı yazılmamış ya da listesi kaldırılmış eşleme sıraya göre çözülür: sıra değişince kaymasın
+  for (const [key, m, hit] of was) if (hit && (!m.list || resolvePrice(st.lists, m)?.item !== hit.item)) st.map[key] = { ...m, list: hit.list.id };
   const pick = new Set(keys);
   for (const c of conflicts) if (c.otherList.id === id && pick.has(c.key)) st.map[c.key] = { ...(st.map[c.key] || c.ref || {}), poz: c.other.poz, list: id };
 }

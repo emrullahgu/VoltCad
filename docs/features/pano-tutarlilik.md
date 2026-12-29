@@ -18,7 +18,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Tali panonun faz payları üst panoya taşınır. Altı dairenin tümü L1'e bağlıysa ana şalter L1'de toplanan akımla seçilir.
 - En yüklü faz akımı, fazın kendi görünür gücünden (Σ P/cosφ) bulunur; panonun ortalama cosφ değeri kullanılmaz. Fazdaki akımlar aritmetik toplanır (güvenli taraf).
 - Besleme satırındaki **%e** dengeli yük içindir; en yüklü fazdaki değer ayrıca yazılır ve sınır onunla da denetlenir (PANO ve BOYUTLANDIR). Σ%e sınırı da **en yüklü fazda**, nötr akımının düşümüyle birlikte denetlenir (`PNL.VDUNB`). Her fazın düşümü o fazdaki devrelerin kendi P ve Q toplamından hesaplanır (farklı cos φ'ler tek cos φ'ye indirgenmez). Nötr kesiti faz kesitine eşit alınır.
-- CSV, hesap raporu ve pencerede Σ%e sütunu sınırla karşılaştırılan (en yüklü faz) değerdir; raporda faz adı ve dengeli yükteki değer ayrıca yazılır.
+- CSV, hesap raporu ve pencerede Σ%e sütunu sınırla karşılaştırılan (en yüklü faz) değerdir; raporda faz adı ve dengeli yükteki değer ayrıca yazılır. Raporun ve çizimin besleme satırında %e ile Σ%e en yüklü fazın değeridir ve faz adıyla yazılır (ör. 0,22 L1); faz adı yoksa yük dengelidir.
 - Tali panonun yükü eksikken şalteri kendiliğinden seçiliyorsa besleme satırında otomatik kesme ve kısa devre dayanımı "kontrol edilemedi" olur: seçilen anma akımı yalnız alt sınırdır.
 - Üst panodaki "→" satırı ile tali panonun beslemesi aynı kablodur; iki yerde aynı %e ve düşük olan Iz′ kullanılır. Kayıp, pano ısıl hesabı, pano yerleşimi ve kablo listesi de en yüklü faz akımını kullanır.
 

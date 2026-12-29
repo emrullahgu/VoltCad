@@ -20,12 +20,12 @@ function formatters(f) {
 const circuit = (i) => ({ no: String(i), desc: 'Priz ' + i, kind: 'priz', phase: 'L' + (1 + (i % 3)), P: 1.2, cos: 0.95, L: 20 + (i % 9), cable: 'NYM 3x2,5', S: 2.5, curve: 'B', In: 16, rcd: true, rcdIdn: 30, rcdType: 'A' });
 const panels = (np, nc) => Array.from({ length: np }, (_, p) => ({ ...newPanel(), name: 'TP-' + p, supply: 'trafo', method: 'C', Icn: 10, mainRcd: null, Ze: '', feeder: { cable: 'NYY 5x25', L: 25, S: 25, mat: 'Cu' }, circuits: Array.from({ length: nc }, (_, i) => circuit(i + 1)) }));
 
-test('localeNum: seçenekli toLocaleString ile aynı yazı (bütün diller, gruplama kipleri)', () => {
+test('localeNum: seçenekli toLocaleString ile aynı yazı (bütün diller, gruplama kipleri); yalnız "-0" yerine "0" yazar', () => {
   const r = rng(5), vals = [0, -0, 1, -1.005, 0.0004, 999.9995, 1234, 1234.5, 12345.678, 999999, 1e21, 1e-9];
   for (let i = 0; i < 60; i++) vals.push((r() - 0.5) * 10 ** (r() * 9 - 2));
   for (const loc of ['tr-TR', 'en-US', 'de-DE', 'fr-FR', 'es-ES', 'pl-PL', 'pt-PT', 'ru-RU', 'ar-EG', 'it-IT', 'nl-NL', 'de-CH']) for (const d of [0, 1, 2, 3, 4]) for (const g of [undefined, true, false]) for (const v of vals) {
-    assert.equal(localeNum(v, loc, d, g), v.toLocaleString(loc, { maximumFractionDigits: d, useGrouping: g }), `${loc} ${d} ${g} ${v}`);
-    if (g === undefined) assert.equal(localeNum(v, loc, d), v.toLocaleString(loc, { minimumFractionDigits: 0, maximumFractionDigits: d }));
+    assert.equal(localeNum(v, loc, d, g), v.toLocaleString(loc, { maximumFractionDigits: d, useGrouping: g, signDisplay: 'negative' }), `${loc} ${d} ${g} ${v}`);
+    if (g === undefined) assert.equal(localeNum(v, loc, d), v.toLocaleString(loc, { minimumFractionDigits: 0, maximumFractionDigits: d, signDisplay: 'negative' }));
   }
 });
 

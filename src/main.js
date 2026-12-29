@@ -32,6 +32,7 @@ import { Lisp, show as lispShow } from './lisp.js';
 import { installDcl } from './dcl.js';
 import { CommandEngine, parseScript } from './cmdengine.js';
 import { importPdf, importPoints, loadPdfjs } from './pdfimport.js';
+import { groupedWhy } from './pv/numgroup.js';
 import { SAMPLE_LISP, SAMPLE_LISP_NAME } from './lisp-samples.js';
 import { HATCH_PATTERNS } from './editor.js';
 import { installStaleGuard } from './ui/stale.js';
@@ -703,10 +704,11 @@ async function importCoords(name, text) {
   if (!res0) return;
   ensureDrawing();
   const r = importPoints(text, res0);
-  if (!r.count) { toast(t('Koordinat satırı bulunamadı'), true); return; }
+  const lost = r.bad ? t('Alınmayan satır: {n}; {why}', { n: r.bad, why: groupedWhy() }) : '';
+  if (!r.count) { toast(lost || t('Koordinat satırı bulunamadı'), true); return; }
   doc.addEntities(t('Koordinat: {name}', { name }), r.entities);
   renderLayers(); renderer.zoomExtents();
-  toast(t('{count} nokta eklendi', { count: r.count }));
+  toast([t('{count} nokta eklendi', { count: r.count }), lost].filter(Boolean).join('. '), !!lost);
 }
 
 async function openDialog() {

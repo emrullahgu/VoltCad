@@ -2,6 +2,7 @@
 // pdf.js operatör listesinden geometri çıkarılır; ölçek: PDF punto -> mm -> çizim birimi.
 import { unitToMeter } from './calc.js';
 import { importPdf2 } from './pdfimport2.js';
+import { grouped } from './pv/numgroup.js';
 
 let pdfjsPromise = null;
 export function loadPdfjs() {
@@ -135,7 +136,7 @@ export async function importPdf(data, o = {}, lib = null) {
 export function importPoints(text, { swapXY = false, labels = true, h = 1, layer = 'NOKTALAR' } = {}) {
   const ents = [];
   const lines = text.split(/\r\n|\r|\n/).map((l) => l.trim()).filter(Boolean);
-  let n = 0;
+  let n = 0, bad = 0; // bad: binlik ayraçlı sayı yüzünden alınmayan satır (sütun kayar ya da kot 0 olurdu)
   for (const ln of lines) {
     // ayraç: ; veya sekme > boşluk > virgül (ondalık virgül ; / sekme / boşluk ayraçlarında desteklenir)
     let parts;
@@ -143,6 +144,7 @@ export function importPoints(text, { swapXY = false, labels = true, h = 1, layer
     else if (/\s/.test(ln)) parts = ln.split(/\s+/);
     else parts = ln.split(',');
     parts = parts.map((s) => s.trim()).filter((s) => s !== '');
+    if (parts.some(grouped)) { bad++; continue; }
     const nums = parts.map((s) => s.replace(',', '.')).map((s) => (/^[-+]?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(s) ? +s : null));
     const idx = nums.map((v, i) => (v != null ? i : -1)).filter((i) => i >= 0);
     if (idx.length < 2) continue; // başlık satırı vb.
@@ -159,5 +161,5 @@ export function importPoints(text, { swapXY = false, labels = true, h = 1, layer
     if (labels && (id || desc)) ents.push({ type: 'TEXT', layer: layer + '-NO', colorIndex: 256, text: [id, desc].filter(Boolean).join(' '), startPoint: { x: x + h * 0.5, y: y + h * 0.3 }, endPoint: { x: 0, y: 0 }, textHeight: h, rotation: 0, xScale: 1 });
     n++;
   }
-  return { entities: ents, count: n };
+  return { entities: ents, count: n, bad };
 }

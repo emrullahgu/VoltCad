@@ -1,0 +1,4 @@
+{
+  "Alınmayan satır: {n}; {why}": "가져오지 않은 행: {n}; {why}",
+  "Faz adıyla yazılan %e ve Σ%e, en yüklü fazın nötr akımıyla birlikte düşümüdür; sınır bu değerle de denetlenir. Faz adı yoksa yük dengelidir": "상 이름과 함께 표시된 %e와 Σ%e는 중성선 전류를 포함한 최대 부하 상의 전압 강하이며, 한계도 이 값으로 확인합니다. 상 이름이 없으면 부하가 평형입니다"
+}

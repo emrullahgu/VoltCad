@@ -6,7 +6,7 @@ import { dcArc, DC_ARC_METHODS } from '../arcflash/dcarc.js';
 import { sizeBattery, cellCount, CHEMS, CHEM_KEYS } from './battery.js';
 import { upsAutonomy, upsRequired } from './ups.js';
 import { ventilation } from './ventilation.js';
-import { t, numIn } from '../i18n.js';
+import { t, N_, numIn } from '../i18n.js';
 import { alanDenetimi } from '../karar.js';
 
 export const DC_STATE_VERSION = 2; // 1: pencerenin açılması örnek hesabı kaydediyor ve rapora ekliyordu
@@ -50,6 +50,9 @@ const isExample = (st, part) => { const d = defaultState(); return part.every((k
 /** Kısa devre / akü alanlarının hepsi programın örnek değerinde: projeye ait veri girilmemiştir */
 export const scIsExample = (st) => isExample(st, SC_PART);
 export const battIsExample = (st) => isExample(st, BATT_PART);
+// eski kayıtta kullanıcının değiştirdiği ad da veridir; program adları arayüz dilinde ya da kaynak dilinde yazılıdır
+const OWN_NAMES = [N_('Akü'), N_('Doğrultucu'), N_('Kesici açma + sürekli yük'), N_('Sürekli yük'), N_('Sürekli + kapama')].flatMap((s) => [s, t(s)]);
+const unnamed = (list) => list.every((x) => OWN_NAMES.includes(x.name ?? x.label));
 
 /** Kalıcı durumu tamamlar/düzeltir (yerinde değil; yeni nesne) */
 export function normalizeState(raw) {
@@ -73,8 +76,8 @@ export function normalizeState(raw) {
   if (!CHEM_KEYS.includes(out.ups.chem)) out.ups.chem = 'PbA-VRLA';
   out.vent = { ...d.vent, ...obj(r.vent) };
   if (!(r.version >= 2)) { // eski kayıtta "used" yalnız pencerenin açıldığını söyler: örnekte kalan çalışma kullanıcının değildir
-    out.usedSc &&= r.report !== false && !scIsExample(out);
-    out.usedBatt &&= r.report !== false && !battIsExample(out);
+    out.usedSc &&= r.report !== false && !(scIsExample(out) && unnamed(out.sc.sources));
+    out.usedBatt &&= r.report !== false && !(battIsExample(out) && unnamed(out.batt.periods));
   }
   out.report = out.usedSc || out.usedBatt;
   return out;
