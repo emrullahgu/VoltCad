@@ -1,0 +1,9 @@
+{
+  "Ek E ({edition}): THDi3 = %{thd3}, √((faz akımı {Ibase} A / k = {k})² + (öbür harmonikler {I} A)²) = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)": "Annex E ({edition}): THDi3 = {thd3}%, √((phase current {Ibase} A / k = {k})² + (other harmonics {I} A)²) = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)",
+  "HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi = %{thd}, THDi3 = %{thd3} ile Ö1 sağlanmaz — kontrol edilemedi. Satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "A HARMONIK row could not be assigned to any circuit ({list}); if it belongs to this circuit, criterion 1 is not met with THDi = {thd}%, THDi3 = {thd3}% — could not be checked. Write the row name as \"panel/circuit no\" (e.g. {example})",
+  "HARMONIK: THDi = %{thd}, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO yalnız temel bileşeni (Ib = {Ib} A) denetler": "HARMONIK: THDi = {thd}%, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO checks only the fundamental (Ib = {Ib} A)",
+  "Irms = {Ib} A > In = {In} A — koruma cihazını büyütün{v1}": "Irms = {Ib} A > In = {In} A — increase the protective device rating{v1}",
+  "Irms = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Irms = {Ib} A > Ir = {Ir} A — raise the overload setting (Ir) of the circuit-breaker",
+  "harmonik enjeksiyonu girdisi eksik: {list}": "harmonic injection input missing: {list}",
+  "kondansatör / filtre girdisi eksik: {list}": "capacitor / filter input missing: {list}"
+}

@@ -1,0 +1,9 @@
+{
+  "Ek E ({edition}): THDi3 = %{thd3}, √((faz akımı {Ibase} A / k = {k})² + (öbür harmonikler {I} A)²) = {Isize} A {v2} Iz = {IzTot} A (IN = 3·I3 = {IN} A)": "附录 E（{edition}）：THDi3 = {thd3}%，√((相电流 {Ibase} A / k = {k})² + (其他谐波 {I} A)²) = {Isize} A {v2} Iz = {IzTot} A（IN = 3·I3 = {IN} A）",
+  "HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi = %{thd}, THDi3 = %{thd3} ile Ö1 sağlanmaz — kontrol edilemedi. Satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "HARMONIK 行无法对应到任何回路（{list}）；如果它属于此回路，则在 THDi = {thd}%、THDi3 = {thd3}% 时不满足准则 1 — 无法校核。请按“配电箱/回路号”的形式填写行名称（例如 {example}）",
+  "HARMONIK: THDi = %{thd}, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO yalnız temel bileşeni (Ib = {Ib} A) denetler": "HARMONIK：THDi = {thd}%，Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A；PANO 仅校核基波（Ib = {Ib} A）",
+  "Irms = {Ib} A > In = {In} A — koruma cihazını büyütün{v1}": "Irms = {Ib} A > In = {In} A —— 请增大保护电器额定值{v1}",
+  "Irms = {Ib} A > Ir = {Ir} A — şalterin aşırı yük ayarını (Ir) yükseltin": "Irms = {Ib} A > Ir = {Ir} A — 请提高断路器的过载整定值 (Ir)",
+  "harmonik enjeksiyonu girdisi eksik: {list}": "谐波注入输入缺失：{list}",
+  "kondansatör / filtre girdisi eksik: {list}": "电容器 / 滤波器输入缺失：{list}"
+}

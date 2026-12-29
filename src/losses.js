@@ -256,7 +256,7 @@ function ambientOf(pn, row = null) {
  * @param {Map} resMap computeProject sonucu (pano adı → sonuç)
  * @param {object} st kayıp durumu (fillDefaults)
  * @param {object} opts {source: {Sr, Pk, P0, Ur}, currentOf(kind, pn, row) → number | number[] | null,
- *   busbars: {[pano]: {S|size, n, L, kac, theta}}, transformerKVA: number (yük akışından trafo yükü),
+ *   busbars: {[pano]: {S|size, n, L, kac, theta}}, transformerKVA: number (yük akışından trafo yükü; 0 yüksüz trafo, null / verilmemiş: Ib toplamı),
  *   transformers: [{name, S: kVA, Sr, Pk, P0, backup}] (yük akışından, proje trafosu dışındakiler)}
  */
 export function networkLosses(list, resMap, st = {}, opts = {}) {
@@ -379,7 +379,8 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
   const Sload = roots.reduce((s, p) => { const r = resMap?.get?.(p.name); return s + (r ? (+r.Pt || 0) / Math.max(0.05, +r.cos || 1) : 0); }, 0);
   const kT = num(st.trafoKs, 1) > 0 ? num(st.trafoKs, 1) : 1;
   if (st.includeTrafo !== false && pos(src.Sr)) {
-    const S = pos(opts.transformerKVA) ?? Sload * kT;
+    const lfS = opts.transformerKVA != null && num(opts.transformerKVA, NaN) >= 0 ? +opts.transformerKVA : null; // 0: yük akışında trafo yüksüz (ör. jeneratör modu), "yok" değil
+    const S = lfS ?? Sload * kT;
     const P0 = pos(st.P0) ?? pos(src.P0) ?? 0;
     varsay([st.P0, t('Boşta kayıp P0 [kW]'), 0, 1e4, { bos: true }], fmtU(P0, 3));
     varsay([st.trafoKs, t('Trafo yükü eşzamanlılık katsayısı'), 0, 1, { acik: true }], fmtU(kT, 2));
@@ -390,7 +391,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
     const E0 = (tl.P0 * 1000 * Ten) / 1000, Ek = energy(tl.Pload * 1000);
     trafo = { Sr: +src.Sr, P0: tl.P0, Pk, S, beta: tl.beta, Pload: tl.Pload, P: tl.P, E0, Ek, E: E0 + Ek, Ten,
       eta: transformerEfficiency({ Sr: +src.Sr, P0: tl.P0, Pk, beta: tl.beta, cos: Sload > 0 ? roots.reduce((s, p) => s + (+resMap.get(p.name)?.Pt || 0), 0) / Sload : 1 }),
-      betaOpt: optimalLoading({ P0: tl.P0, Pk }), cost: isFinite(price) ? (E0 + Ek) * price : null, src: pos(opts.transformerKVA) ? 'loadflow' : 'Ib' };
+      betaOpt: optimalLoading({ P0: tl.P0, Pk }), cost: isFinite(price) ? (E0 + Ek) * price : null, src: lfS != null ? 'loadflow' : 'Ib' };
     if (!(P0 > 0)) warnings.push(t('Trafo boşta kaybı P0 girilmedi — yalnız yük kayıpları hesaplandı'));
     if (!(Pk > 0)) warnings.push(t('Trafo yük kaybı Pk (kaynak tanımı) girilmedi'));
     // ağ modelindeki öbür trafolar: her biri kendi yüküyle P0 + Pk·(S/Sr)²
