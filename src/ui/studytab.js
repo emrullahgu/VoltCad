@@ -1,6 +1,7 @@
 // Ağ etüdü sekmelerinin (yük akışı, dengesiz akış, harmonik ağ) büyük projede ortak işleri: uzun tabloyu parça parça kurma,
 // başka çizim açılınca eski sonucu bırakma. Belge: docs/features/perf.md "Büyük proje"
 import { registerInit, onActiveDoc, getHost } from '../ext-api.js';
+import { resultWatch } from '../resultwatch.js';
 import { t, tn, getLang, getOutLang } from '../i18n.js';
 
 const docIds = new WeakMap();
@@ -29,6 +30,24 @@ export function lazyRows(h, items, row, { step = ROW_STEP } = {}) {
   const body = h('tbody', {}, ...next());
   const more = () => { tail?.remove(); body.append(...next()); };
   return { body, scroll: (e) => { const s = e.currentTarget; if (tail && s.scrollTop + s.clientHeight > s.scrollHeight - 300) more(); } };
+}
+
+const hasInsert = (op) => (op?.changes || []).some((c) => (c.before || c.after)?.type === 'INSERT') || (op?.ops || []).some(hasInsert);
+/**
+ * Açık sekmedeki sonucun hesaplandığı ağ, cetvel ya da ayar değişince (geri al / yinele dahil) sekmenin başına "eski" uyarısı koyar. Etüt
+ * kendiliğinden yinelenmez: büyük projede uzun sürer. Çizim adımı yalnız yük sembolüne dokunursa sayılır.
+ * @param {() => object[]} settings etüdün okuduğu, varsayılanla tamamlanmış ayarlar: ilk kez açılan başka bir sekmenin yazdığı varsayılanlar ve
+ *   "rapora ekle" seçimi (report) sonucu değiştirmez
+ * @returns {(el: HTMLElement) => void} sekme çizildikten sonra çağrılır
+ */
+export function staleMark(settings) {
+  let el = null;
+  const doc = () => getHost()?.modelDoc || getHost()?.doc || null;
+  const sig = () => { const P = getHost()?.project?.(); try { return JSON.stringify([P?.list, P?.source, doc()?.net ?? null, settings(), P?.ext?.demand ?? null, P?.ext?.catalog?.items ?? null], (k, v) => (k === 'report' ? undefined : v)); } catch { return ''; } };
+  const watch = resultWatch(() => {
+    if (el?.firstChild) el.prepend(getHost().h('div', { class: 'bad', style: 'font-weight:700;margin-bottom:6px', 'data-stale': '1' }, t('Bu sonuç eski: ağ modeli, pano cetveli ya da ayarlar hesaptan sonra değişti. "{button}" düğmesine basın.', { button: t('Yeniden hesapla') })));
+  }, () => null, { uses: hasInsert, sig });
+  return (x) => { el = x; watch.arm(doc()); };
 }
 
 /**

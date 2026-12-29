@@ -19,12 +19,13 @@ import {
   runDynamicStart, normalizeMdSettings, motorDynCsv, decimate, MD_DEFAULTS, MD_RULES, MD_STATUS, mdResultOut, endPct, endPctRange, LOAD_TYPES, MOTOR_MODELS, REFS as MD_REFS,
 } from '../net/motordyn.js';
 import { runFlicker, normalizeFlkSettings, flickerCsv, dParams, FLK_LIMITS, FLK_RULES, ALPHAS, REFS as FLK_REFS } from '../net/flicker.js';
-import { computeLoadFlow, cableLookup } from './loadflow.js';
+import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { msRead } from './motorstart.js';
 import { t, tOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
 import { ayarYaz } from '../karar.js';
 import { toOut, pctOut } from '../i18nout.js';
-import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
+import { releaseOnLoad, staleMark } from '../ui/studytab.js';
+import { sectionErrors, sectionFailed, sectionVerdict } from '../rules/calcfind.js';
 
 const KEY = 'motordyn', FKEY = 'flicker';
 let fbD = null, fbF = null;
@@ -81,6 +82,9 @@ export function computeMotorDyn(ctx = {}) {
 }
 const clearMemo = () => { memo = { lf: null, key: null, val: null }; };
 registerCommitHook(clearMemo);
+releaseOnLoad({ key: KEY, panel: () => panelD, clear: clearMemo, render: (el) => renderDyn(el) });
+releaseOnLoad({ key: FKEY, panel: () => panelF, clear: clearMemo, render: (el) => renderFlicker(el) });
+const watchD = staleMark(() => [lfRead(), msRead(), mdRead()]), watchF = staleMark(() => [lfRead(), msRead(), mdRead(), flkRead()]);
 
 /** Dinamik sonuçtan ODN (PCC) barası: ayar ya da en büyük Sk'lı bara (kaynağa en yakın) */
 export function pccOf(r, pcc = null) {
@@ -306,6 +310,7 @@ export function renderDyn(el) {
   if (D) kids.push(...dynResultNodes(D, { h, f, tbl, td, title }));
   kids.push(h('p', { class: 'note' }, t(NOTE_D)));
   el.replaceChildren(...kids.filter(Boolean));
+  watchD(el);
 }
 
 function dynResultNodes(D, { h, f, tbl, td, title }) {
@@ -383,6 +388,7 @@ export function renderFlicker(el) {
   }
   kids.push(h('p', { class: 'note' }, t(NOTE_F)));
   el.replaceChildren(...kids.filter(Boolean));
+  watchF(el);
 }
 
 // ---------------- elektrik hesap raporu ----------------
@@ -396,7 +402,8 @@ registerReportSection((Dd, ctx = {}) => {
   if (rawF && rawF.report !== false) {
     try {
       const r = computeFlicker({ list: ctx.list, source: ctx.src });
-      flkReport(Dd, r.F);
+      flkReport(Dd, r.F); sectionErrors(ctx, tOut('Gerilim dalgalanması / flicker'), r.dynError && r.F.missing.length === 1 ? r.F.issues.filter((i) => i.code !== 'flkMissing') : r.F.issues, toOut); // hesaplanamayan kalkış sonuca bir kez yazılır
+      if (r.F.ok === null && !r.dynError && !r.F.issues.some((i) => i.severity === 'unchecked')) sectionVerdict(ctx, tOut('Gerilim dalgalanması / flicker'), { unk: ['Pst, Plt'] }); // dalgalı yük yok: bölüm "kontrol edilemedi" yazar
       if (r.dynError && !dynFailed) { const msg = tOut('Dinamik kalkış hesaplanamadı: {message}', { message: r.dynError.message }); Dd.para(msg, 9); sectionFailed(ctx, msg); }
     } catch (err) { const msg = tOut('Flicker hesaplanamadı: {message}', { message: err.message }); Dd.para(msg, 9); sectionFailed(ctx, msg); }
   }

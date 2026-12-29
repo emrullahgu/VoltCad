@@ -31,7 +31,7 @@ import { t, tn, tc, tOut } from '../i18n.js';
 import { ayarYaz } from '../karar.js';
 import { tData } from '../i18n-data.js';
 import { toOut } from '../i18nout.js';
-import { releaseOnLoad, studyStamp } from '../ui/studytab.js';
+import { releaseOnLoad, staleMark, studyStamp } from '../ui/studytab.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'harmflow';
@@ -116,6 +116,7 @@ export function computeHarmFlow(ctx = {}) {
 }
 registerCommitHook(() => { memo.clear(); });
 releaseOnLoad({ key: KEY, panel: () => panelEl, clear: () => memo.clear(), render: (el) => render(el) });
+const watch = staleMark(() => [lfRead(), hfRead()]);
 // kural paketi (KURALDENETIM / MESAJLAR) sekmeyle aynı girdiler ve önbellekle hesaplar: kablo kataloğu (cableLookup),
 // HARMONIK 'ext' spektrumları, YUKAKISI sonucu (computeLoadFlow); bağlamlar arasında tek hesap (memo)
 setHarmflowStudyProvider((o) => computeHarmFlow({ project: o.project, list: o.list, source: o.source, doc: o.doc, settings: o.settings })?.S || null);
@@ -304,6 +305,7 @@ export function render(el) {
   kids.push(h('p', { class: 'note' }, NOTE));
   kids.push(h('details', {}, h('summary', {}, t('Kabuller')), ...HF_ASSUMPTIONS.map((a) => h('p', { class: 'note' }, a))));
   el.replaceChildren(...kids.filter(Boolean));
+  watch(el);
 }
 
 /** Üç sonuçlu yargı işareti (null: kontrol edilemedi) */

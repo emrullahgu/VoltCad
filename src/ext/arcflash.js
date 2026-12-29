@@ -340,10 +340,10 @@ registerReportSection((D, ctx = {}) => {
   for (const i of R.issues) {
     if (i.severity === 'info') continue;
     D.para(`${i.code}: ${i.textOut ?? i.text}`, 7.4, { color: i.severity === 'error' ? '0.78 0.1 0.1' : '0.55 0.4 0.05', gap: 0.4 });
-    if (i.severity === 'error') yaz(i);
-    else if (i.severity === 'unchecked') bos.set(i.code, [...(bos.get(i.code) || []), i]);
+    if (i.severity === 'error' || (i.severity === 'warning' && ['ARC.THRESH', 'ARC.DGUV', 'ARC.IAC.T'].includes(i.code))) yaz(i); // aşılan eşik / yetersiz sınıf
+    else if (i.severity === 'unchecked' || i.code === 'ARC.RANGE') bos.set(i.code, [...(bos.get(i.code) || []), i]);
   }
-  for (const L of bos.values()) yaz(L[0], L.length > 1 ? ` (+${L.length - 1})` : ''); // her bara × mod ayrı satır olmasın: ayrıntı bölümde
+  for (const L of bos.values()) yaz({ ...L[0], severity: 'unchecked' }, L.length > 1 ? ` (+${L.length - 1})` : ''); // her bara × mod ayrı satır olmasın: ayrıntı bölümde
   D.para(tOut('Kabuller ve sınırlamalar: {note}', { note: NOTE(tOut) }), 7.4, { color: '0.3 0.3 0.35' });
 });
 

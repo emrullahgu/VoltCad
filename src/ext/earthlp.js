@@ -16,6 +16,7 @@ import {
 import { registerEarthLpPack, EARTHLP_PACK } from '../rules/earthlp.js';
 import { DEFAULTS as LPS_DEFAULTS } from './lightning.js';
 import { calcInputChanged } from './findings.js';
+import { reportUnchecked, sectionVerdict } from '../rules/calcfind.js';
 import { t, tn, tOut, N_, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import { toOut, todayIso } from '../i18nout.js';
@@ -364,7 +365,7 @@ registerReportSection((D, ctx = {}) => {
   if (rs.input.sample) D.para(tOut('Uyarı: girdiler KURGUSAL örnek veridir — proje sonucu değildir.'), 8.5, { color: WARNC, gap: 0.6 });
   if (!sel.ok) {
     D.para(tOut('Hesap yapılamadı: ') + (sel.errors || []).join('; '), 9, { color: BADC });
-    ctx.issues?.push(tOut('Yıldırım risk analizi: girdiler eksik/hatalı'));
+    reportUnchecked(ctx, tOut('Yıldırım risk analizi: girdiler eksik/hatalı'));
     return;
   }
   const r = sel.base, s = rs.input.structure || {};
@@ -386,6 +387,7 @@ registerReportSection((D, ctx = {}) => {
   D.para(tOut('Önlem: {text}{v}', { text: sel.text, v: sel.trials.length ? tOut(' — denemeler: ') + sel.trials.map((tl) => `YKS ${tl.cls}: R1 = ${E(tl.R1)}`).join('; ') : '' }), 8.5, { color: sel.achieved ? OKC : BADC, gap: 0.6 });
   const lt = getHost()?.project?.()?.ext?.[LKEY];
   if (sel.required && sel.cls && lt?.cls) D.para(tOut('YK penceresindeki YKS sınıfı: {cls} (risk analizi önerisi: {cls2})', { cls: lt.cls, cls2: sel.cls }), 8.5, { gap: 0.6 });
+  if (rs.input.sample) sectionVerdict(ctx, tOut('Yıldırım risk analizi — IEC 62305-2:2010 (insan hayatı kaybı R1)'), { unk: [tOut('girdiler KURGUSAL örnek veridir — proje sonucu değildir')] });
   if (!r.tolerable) ctx.issues?.push(tOut('Yıldırım risk analizi: R1 = {v} > RT = {v2} (mevcut önlemlerle)', { v: E(r.R1), v2: E(r.RT) }));
   for (const w of r.warnings) D.para(tOut('Uyarı: ') + toOut(w), 8, { color: WARNC, gap: 0.4 });
   D.para(tOut(NOTE_SRC), 7.6, { color: '0.3 0.3 0.35' });

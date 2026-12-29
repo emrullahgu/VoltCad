@@ -1,0 +1,10 @@
+{
+  "{title}: uygun değil — {list}": "{title}：不合格 — {list}",
+  "{title}: kontrol edilemedi — {list}": "{title}：无法检查 — {list}",
+  "{title}: sonuç güncel değil, yeniden hesaplayın — {list}": "{title}：结果已过时，请重新计算 — {list}",
+  "Bu sonuç eski: ağ modeli, pano cetveli ya da ayarlar hesaptan sonra değişti. \"{button}\" düğmesine basın.": "此结果已过时：计算之后电网模型、配电箱系统表或设置已更改。请按“{button}”。",
+  "Çizim değiştirilemedi (salt okunur ya da işlem reddedildi): yerleşim çizime işlenmedi": "无法更改图形（只读或操作被拒绝）：布置未写入图形",
+  "arazi ve taşıyıcı denetimleri": "地形和支架检查",
+  "girdiler KURGUSAL örnek veridir — proje sonucu değildir": "输入为虚构示例数据 —— 不是项目结果",
+  "yük listesi panolardan alındıktan sonra değişti": "从配电箱获取后负荷列表已更改"
+}

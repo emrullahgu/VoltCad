@@ -81,16 +81,41 @@ export function sectionFailed(ctx, text) {
 
 /**
  * Bölümde "Hata" ya da "kontrol edilemedi" olarak yazılan hesap bulgularını (yakınsamayan akış, aşılan sınır, eksik girdi) sonuç
- * listesine ekler; uyarı ve bilgiler yalnız bölümde kalır. Kullanıcının sınır girmediği isteğe bağlı koşul (optional: adı) eksik
+ * listesine ekler; sınır aşımı uyarıları (LIMIT_CODES) kod başına tek satırdır, öbür uyarı ve bilgiler yalnız bölümde kalır. Kullanıcının sınır girmediği isteğe bağlı koşul (optional: adı) eksik
  * girdi sayılmaz: sonuçta tek satırda adıyla yazılır (ctx.optional, src/elreport.js).
  * @param {string} title çalışmanın adı (belge dilinde)
  * @param {{severity: string, text: string}[]} issues hesap çekirdeğinin bulguları
  * @param {(s: string) => string} out iletiyi belge diline çevirir (toOut)
  */
 export function sectionErrors(ctx, title, issues, out = (s) => s) {
+  const over = new Map();
   for (const i of issues || []) if (i?.severity === 'unchecked' && i.optional && Array.isArray(ctx?.optional)) ctx.optional.push(out(i.optional));
-    else if (i?.severity === 'error' || i?.severity === 'unchecked') reportFinding(ctx, { code: 'RPT.CALC', severity: i.severity, message: `${title}: ${out(i.text)}`, clause: '', fix: null });
+    else if (i?.severity === 'error' || i?.severity === 'unchecked' || (OPEN_CODES.has(i?.code) && i.severity !== 'info')) reportFinding(ctx, { code: 'RPT.CALC', severity: i.severity === 'error' ? 'error' : 'unchecked', message: `${title}: ${out(i.text)}`, clause: '', fix: null });
+    else if (LIMIT_CODES.has(i?.code) && i.severity !== 'info') over.set(i.code, [...(over.get(i.code) || []), i]);
+  for (const L of over.values()) reportFinding(ctx, { code: 'RPT.CALC', severity: 'warning', message: `${title}: ${out(L[0].textOut ?? L[0].text)}${L.length > 1 ? ` (+${L.length - 1})` : ''}`, clause: '', fix: null }); // ayrıntı bölümde
 }
+
+/**
+ * Bölümde yazılan yargıları (adıyla) sonuç listesine ekler: bad uygunsuzluk, unk denetlenemeyen, stale güncelliğini yitirmiş sonuç;
+ * notes: kendi başına cümle olan denetlenemeyen koşullar (başka bölümün zaten yazdığı cümle yinelenmez).
+ * @param {string} title çalışmanın adı (belge dilinde)
+ * @param {{bad?: string[], unk?: string[], stale?: string[], notes?: string[]}} o belge dilindeki adlar
+ */
+export function sectionVerdict(ctx, title, { bad = [], unk = [], stale = [], notes = [] } = {}) {
+  const add = (list, severity, text) => { const l = [...new Set(list.filter(Boolean))]; if (l.length) reportFinding(ctx, { code: 'RPT.CALC', severity, message: text(l.join('; ')), clause: '', fix: null }); };
+  add(bad, 'error', (list) => tOut('{title}: uygun değil — {list}', { title, list }));
+  add(unk, 'unchecked', (list) => tOut('{title}: kontrol edilemedi — {list}', { title, list }));
+  add(stale, 'unchecked', (list) => tOut('{title}: sonuç güncel değil, yeniden hesaplayın — {list}', { title, list }));
+  add(notes.filter((x) => x && !ctx?.issues?.some((m) => m.includes(x))), 'unchecked', (list) => `${title}: ${list}`);
+}
+/** Yalnız metni olan denetlenemeyen koşul (eksik girdi, eskimiş sonuç): düz metin sonuçta uygunsuzluk sayılırdı */
+export const reportUnchecked = (ctx, message) => reportFinding(ctx, { code: 'RPT.CALC', severity: 'unchecked', message, clause: '', fix: null });
+
+/** Kural denetiminde uyarı olan, raporda "aşıldı" yazılan sınırlar: YUKAKISI, DENGESIZAKIS, MOTORKALKIS, DINAMIKKALKIS, FLICKER, HARMONIKAG, GESBAGLANTI, DC sistem */
+export const LIMIT_CODES = new Set(['underVoltage', 'overVoltage', 'vdLimit', 'sourceOverload', 'vuf', 'msMotorDip', 'msBusDip', 'msLoadDip', 'mdThermal', 'mdTimeout',
+  'flkPst', 'flkPlt', 'flkDmax', 'flkDc', 'flkTmax', 'flkTotalPst', 'flkTotalPlt', 'flkPlanPst', 'flkPlanPlt', 'plan', 'GEN.DU.PCC', 'GEN.U.MAX', 'GEN.U.MIN', 'GEN.REV.LOAD', 'GEN.EXPORT', 'GEN.ICN.PRE', 'GEN.REG', 'DC.SC.IP', 'DC.ARC.THRESH']);
+/** Çalışmada uyarı olan ama denetimin yapılamadığını bildiren kodlar (KISADEVRE, DC sistem): sonuçta "kontrol edilemedi" */
+const OPEN_CODES = new Set(['noIk1', 'DC.SC.ICU', 'DC.ARC.INPUT', 'DC.UPS.INPUT', 'DC.VENT.INPUT']);
 
 /** Kod tanımından ham bulgu */
 function mk(code, message, key, extra = {}) {

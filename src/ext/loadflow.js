@@ -19,7 +19,7 @@ import * as CAT from './catalog.js';
 import { t, tnOut, tn, tOut, N_, numLocale, getOutLang, tc } from '../i18n.js';
 import { ayarYaz } from '../karar.js';
 import { toOut } from '../i18nout.js';
-import { lazyRows, releaseOnLoad, studyStamp } from '../ui/studytab.js';
+import { lazyRows, releaseOnLoad, staleMark, studyStamp } from '../ui/studytab.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'loadflow';
@@ -124,6 +124,7 @@ setPanelLoad((list, src, panelRes) => {
 // çizim değişince (yük sembolleri ΣGUC) önbellek geçersiz
 registerCommitHook(() => { memo.clear(); });
 releaseOnLoad({ key: KEY, panel: () => panelEl, clear: () => memo.clear(), render: (el) => render(el) });
+const watch = staleMark(() => [lfRead()]);
 
 // ---------------- kayıtlar ----------------
 registerCommand(['YUKAKISI', 'YÜKAKIŞI', 'YUKAKIS', 'YÜKAKIŞ', 'LOADFLOW', 'POWERFLOW'], 'loadflow');
@@ -243,6 +244,7 @@ export function render(el) {
   if (L) kids.push(...resultNodes(L, M, { h, f }));
   kids.push(h('p', { class: 'note' }, NOTE()));
   el.replaceChildren(...kids.filter(Boolean));
+  watch(el);
 }
 
 function resultNodes(L, M, { h, f }) {

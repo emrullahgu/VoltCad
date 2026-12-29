@@ -31,7 +31,7 @@ import { t, tn, tOut, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { ayarYaz, geriAl, alanDenetimi } from '../karar.js';
 import { tData, tName } from '../i18n-data.js';
 import { pctOut, toOut, pctUi } from '../i18nout.js';
-import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
+import { sectionFailed, sectionErrors, sectionVerdict } from '../rules/calcfind.js';
 
 const KEY = 'gridconn';
 let fallback = null;
@@ -347,7 +347,8 @@ registerReportSection((D, ctx = {}) => {
   if (!raw || raw.report === false) return;
   let r;
   try { r = computeGridConn(ctx.list ? { project: { ...H.project(), list: ctx.list, source: ctx.src ?? H.project().source } } : {}); } catch (err) { const msg = tOut('GES bağlantı değerlendirmesi yapılamadı: {message}', { message: err.message }); D.para(msg, 9); sectionFailed(ctx, msg); return; }
-  if (r?.A?.dg?.length) { dgReport(D, r.A); sectionErrors(ctx, tOut('Bağlantı Görüşü Ön Değerlendirmesi (GES / BESS)'), r.A.issues, toOut); }
+  if (r?.A?.dg?.length) { dgReport(D, r.A); sectionErrors(ctx, tOut('Bağlantı Görüşü Ön Değerlendirmesi (GES / BESS)'), r.A.issues, toOut);
+    sectionVerdict(ctx, tOut('Bağlantı Görüşü Ön Değerlendirmesi (GES / BESS)'), { unk: r.A.checks.filter((c) => c.ok == null && c.miss).map((c) => `${c.id} ${toOut(c.label)} (${toOut(c.note)})`) }); } // bulgusu olmayan, tabloda "kaynak verisi girilmemiş" yazan denetim
 });
 
 /** Rapor bölümü (PdfDoc) — test edilebilir */

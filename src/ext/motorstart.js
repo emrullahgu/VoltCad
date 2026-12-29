@@ -16,10 +16,11 @@ import { kindOf } from '../panel.js';
 import { vfdOfRow } from '../net/model.js'; // d3c/vfdload
 import { startMethodOf, setStartMethod } from '../net/vfdload.js'; // d3c/vfdload-fix
 import { runMotorStart, normalizeMsSettings, motorStartCsv, MS_METHODS, MS_DEFAULTS, MS_RULES, CODE_LETTERS, REFS } from '../net/motorstart.js';
-import { computeLoadFlow, cableLookup } from './loadflow.js';
+import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 import { girilen, ayarYaz, geriAl, alanDenetimi } from '../karar.js';
 import { toOut } from '../i18nout.js';
+import { releaseOnLoad, staleMark } from '../ui/studytab.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'motorstart';
@@ -66,7 +67,10 @@ export function computeMotorStart(ctx = {}) {
   if (key) memo = { lf, key, val };
   return val;
 }
-registerCommitHook(() => { memo = { lf: null, key: null, val: null }; });
+const forget = () => { memo = { lf: null, key: null, val: null }; };
+registerCommitHook(forget);
+releaseOnLoad({ key: KEY, panel: () => panelEl, clear: forget, render: (el) => render(el) });
+const watch = staleMark(() => [lfRead(), msRead()]);
 
 // ---------------- kayıtlar ----------------
 registerCommand(['MOTORKALKIS', 'MOTORKALKIŞ', 'MOTORKALKISI', 'MOTORKALKIŞI', 'MOTORSTART'], 'motorstart');
@@ -229,6 +233,7 @@ export function render(el) {
   if (R) kids.push(...resultNodes(R, { h, f, tbl, td, title }));
   kids.push(h('p', { class: 'note' }, NOTE()));
   el.replaceChildren(...kids.filter(Boolean));
+  watch(el);
 }
 
 function caseRow(c, { h, f, td }) {

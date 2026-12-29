@@ -849,7 +849,7 @@ registerReportSection((D, ctx = {}) => {
   }
   if (!r.ok && !(st.dist === '' || st.dist == null)) D.para(tOut('Yıldırımdan korunma: ayırma mesafesi hesaplanamadı — {v}', { v: r.errors.map((e) => toOut(e)).join('; ') }), 8.5, { gap: 1, color: BADC });
   // uygunsuzluklar (plan, kesit, ağ, iniş, ayırma — eski sıra ve metin): bulgu şemasıyla (src/rules/calcfind.js)
-  for (const x of lpsFindings(st, r, { f, report: true, stale })) if (x.data?.why !== 'none') reportFinding(ctx, x); // izsiz eski kayıt yalnız bölümde yazılır
+  for (const x of lpsFindings(st, r, { f, report: true, stale })) reportFinding(ctx, x); // izsiz eski kayıt da denetlenemeyen koşuldur
   const b = lpsBoq(H.modelDoc || H.doc, { toM: toM(), defaultL: st.Hb });
   if (b.rows.length) D.table([{ t: tOut('Metraj kalemi'), w: 60 }, { t: tOut('Miktar'), w: 15, align: 'right' }, { t: tOut('Birim'), w: 10 }, { t: tOut('Not'), w: 15 }], b.rows.map((x) => [x.item, f(x.qty, 1), x.unit, x.note || '']), { pt: 7.5 });
   D.para(tOut('Kabuller: tüm uçlar düz çatı referans düzleminde; yükseklikler bu düzlemden. ') + tOut(LIMITS), 7.6, { color: '0.3 0.3 0.35' });

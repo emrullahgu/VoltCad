@@ -24,6 +24,7 @@ import { typesFromLibrary } from './phfile.js';
 import { luminousFlux } from '../photometry.js';
 import { skippedNote } from './runfp.js';
 import { DEFAULT_RULES_JSON } from './calcsurf.js';
+import { sectionVerdict } from '../rules/calcfind.js';
 import { N_, t, tOut, numLocale, getOutLang, tcOut } from '../i18n.js';
 import { toOut, nameOut, autoNameOut, savedOut, clauseOut, pctOut, dateOut, dateTimeOut } from '../i18nout.js';
 
@@ -758,7 +759,7 @@ export function buildLightReport(model, opts = {}) {
 export async function lightReportPdf(model, opts = {}) { return buildLightReport(model, opts).build(); }
 
 /** Elektrik hesap raporu bölümü (registerReportSection): kısa uygunluk özeti */
-export function reportSection(D, model, f = fmt) {
+export function reportSection(D, model, f = fmt, ctx = null) {
   const rooms = model?.rooms || [];
   if (!rooms.length) return false;
   D.heading(tOut('Aydınlatma — mahal uygunluk özeti (TS EN 12464-1 gereksinim tablosuna göre)'), 2);
@@ -771,6 +772,11 @@ export function reportSection(D, model, f = fmt) {
     return { cells: [roomOut(R.name), f(R.stats?.Em, 0), f(R.req?.Em, 0), f(R.stats?.Uo, 2), f(R.req?.Uo, 2), `${R.ugr?.below10 ? '<10' : f(R.ugr?.value, 1)} / ${f(R.req?.UGRL, 0)}`, R.lpd == null ? f(null) : `${f(R.lpd, 2)}${R.lpdBasis === 'calc' ? '*' : ''}`, mark(roomResult(R))], colors };
   }), { pt: 7.5 });
   staleNote(D, rooms);
+  // YUZEYHESAP, FOTOMETRİ ve UGR bölümlerinin sonuca adıyla yazdığı yüzey, bayat ya da eksik armatürlü sonuç burada yinelenmez
+  const olc = (R, ok) => (R.checks || []).filter((c) => c.ok === ok && !((c.key === 'Em' || c.key === 'Uo') && ok === false && R.surfaces?.some((s) => s.main && s.ok === false))
+    && !(ok == null && (R.stale || R.skipped || (c.key === 'UGR' && (R.ugr?.stale || R.ugr?.skipped))))).map((c) => c.key);
+  const say = (ok) => rooms.map((R) => [R, [...olc(R, ok), ...(ok == null && R.checks?.length && !R.stale && (R.req?.missingProfile || !fin(R.req?.Em)) ? [tOut('Gerekli Em')] : [])]]).filter((x) => x[1].length).map(([R, k]) => `${roomOut(R.name)} (${[...new Set(k)].join(', ')})`);
+  if (ctx) sectionVerdict(ctx, tOut('Aydınlatma — mahal uygunluk özeti (TS EN 12464-1 gereksinim tablosuna göre)'), { bad: say(false), unk: say(null) });
   if (rooms.some((R) => R.lpd != null && R.lpdBasis === 'calc')) D.para(tOut(LPD_CALC_NOTE), 8, { color: GREY });
   if (model.engine === 'direct') D.para(tOut(DIRECT_NOTE), 8, { color: GREY });
   return true;

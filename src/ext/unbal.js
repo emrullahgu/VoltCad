@@ -20,7 +20,7 @@ import { commitNet } from './netmodel.js';
 import { t, tOut, tnOut, numLocale, getOutLang, tc } from '../i18n.js';
 import { ayarYaz } from '../karar.js';
 import { toOut } from '../i18nout.js';
-import { lazyRows, releaseOnLoad } from '../ui/studytab.js';
+import { lazyRows, releaseOnLoad, staleMark } from '../ui/studytab.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'unbal';
@@ -69,6 +69,7 @@ export function computeUnbal(ctx = {}) {
 const forget = () => { memo = { lf: null, key: null, val: null }; };
 registerCommitHook(forget);
 releaseOnLoad({ key: KEY, panel: () => panelEl, clear: forget, render: (el) => render(el) });
+const watch = staleMark(() => [lfRead(), ubRead()]);
 
 // ---------------- ağ verisi yazımı (doc.net, tek geri alma adımı) ----------------
 const mdoc = () => getHost()?.modelDoc || getHost()?.doc;
@@ -206,6 +207,7 @@ export function render(el) {
   if (M) kids.push(...editNodes(M, { h, rerender: () => render(el) }));
   kids.push(h('p', { class: 'note' }, NOTE));
   el.replaceChildren(...kids.filter(Boolean));
+  watch(el);
 }
 
 /** VUF hücresi; empedansı bilinmeyen daldan beslenen barada değer kesin değildir */

@@ -177,6 +177,7 @@ akım kaynağını "yük akışı (mod, θ, ks) — RDF ve trafo eşzamanlılık
   alanların etkili olması için YUKAKISI sekmesinde "KAYIPRAPOR akımlarını yük akışından al" kapatılır.
 - **Eski proje uyumu**: YUKAKISI hiç kullanılmamışsa ve KAYIPRAPOR'da RDF ya da trafo ks
   1'den farklı girilmişse, seçenek kapalı başlar (mevcut kayıp toplamları değişmez); sekme ilk açıldığında seçenek kapalı olarak kaydedilir ve kullanıcı isterse açar.
+- Sekme açıkken ağ modeli, pano cetveli, yük sembolü ya da ayar değişirse (geri al / yinele dahil) sonucun üstünde "Bu sonuç eski" yazar; "Yeniden hesapla" düğmesi yeniler. Motor kalkışı, dinamik kalkış, flicker, dengesiz akış ve ağ harmoniği sekmelerinde de aynıdır.
 - Yük akışı verisi yalnız YUKAKISI sekmesi açıldığında oluşturulur. Elektrik hesap raporundaki "Yük akışı" bölümü de yalnız bu durumda (ve "Elektrik hesap
   raporuna ekle" açıkken) eklenir.
 

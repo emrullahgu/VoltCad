@@ -25,7 +25,7 @@ import { protectionPack, normalizeProtSettings, PROT_CLAUSE, SYSTEMS, SPD_TYPES,
 import * as CAT from './catalog.js';
 import { commitCables, lostRouteNote } from '../autocircuit.js';
 import { labelReport } from '../routelabel.js';
-import { reportFinding } from '../rules/calcfind.js';
+import { reportFinding, sectionVerdict } from '../rules/calcfind.js';
 import { t, tOut, getLang, getOutLang, numLocale, localeNum, tcOut, tc } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 import { isolateLtr } from '../ui/bidi.js';
@@ -380,6 +380,7 @@ registerReportSection((D, ctx = {}) => {
     [tOut('Sonuç'), toOut(summaryText(R))],
   ], 8.2, 38);
   for (const i of R.issues) if (['zeMismatch', 'powerMismatch', 'harmUnassigned', 'record', 'lostRoute'].includes(i.code)) D.para(tOut('Not: {n}', { n: i.out ?? toOut(i.text) }), 8, { color: '0.45 0.3 0.1' });
+  sectionVerdict(ctx, tOut('Boyutlandırma'), { notes: R.issues.filter((i) => i.severity === 'unchecked' && (i.code === 'harmUnassigned' || i.code === 'lostRoute')).map((i) => i.out ?? toOut(i.text)) });
   const ol = getOutLang();
   const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(ol), { maximumFractionDigits: d }));
   D.table([{ t: tOut('Pano/devre'), w: 15 }, { t: 'Ib A', w: 7, align: 'right' }, { t: 'In A', w: 7, align: 'right' }, { t: 'Iz A', w: 8, align: 'right' }, { t: 'kθ·kg', w: 8, align: 'right' }, { t: tOut('Kesit'), w: 13 }, { t: '%e', w: 7, align: 'right' }, { t: tOut('Ik1min kA'), w: 9, align: 'right' }, { t: tOut('Ö1'), w: 6 }, { t: tOut('Ö2'), w: 6 }, { t: tOut('Ö3'), w: 6 }, { t: tOut('Ö4'), w: 6 }, { t: tOut('Belirleyici'), w: 14 }],

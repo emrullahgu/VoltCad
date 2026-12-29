@@ -16,6 +16,7 @@ import { scanFaults } from '../src/net/faultsim.js';
 import { panelNetSc } from '../src/net/shortcircuit.js';
 import { icnStatus } from '../src/rules/panel-level.js';
 import { resultWatch } from '../src/resultwatch.js';
+import '../src/ext/rules.js'; // registry.rulesProject proje kaydını bildirir
 
 const yakin = (a, b, tol = 1e-3) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} ≠ ${b}`);
 const pano = (name, circuits = [], o = {}) => ({ ...newPanel(), name, ks: 1, method: 'C', ambient: 30, group: 1, Ze: 0.05, Ik3: 6, Icn: 10, supply: 'trafo', feeder: { cable: '', L: 5, S: 50, mat: 'Cu' }, circuits, ...o });

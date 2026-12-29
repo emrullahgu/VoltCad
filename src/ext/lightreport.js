@@ -208,7 +208,7 @@ registerReportSection((D, ctx = {}) => {
   if (store().options.elreport === false) return;
   const M = currentModel();
   if (!M.rooms.some((R) => R.checks?.length)) return; // gereksinim atanmamışsa diğer aydınlatma bölümleri yeterli
-  reportSection(D, M, ctx.f);
+  reportSection(D, M, ctx.f, ctx);
 });
 
 registerReportSource('aydinlatma_uygunluk', {

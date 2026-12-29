@@ -19,7 +19,7 @@ import { uncheckedText } from '../verdict.js';
 import { geriAl } from '../karar.js';
 import { t, tOut, getOutLang, numLocale } from '../i18n.js';
 import { toOut } from '../i18nout.js';
-import { reportFinding, sectionFailed } from '../rules/calcfind.js';
+import { reportFinding, reportUnchecked, sectionFailed } from '../rules/calcfind.js';
 import { dict, own } from '../safeobj.js'; // Ü7 O-1: pano adı anahtarları
 
 setPanelBusway(() => normalizeBuswayStore(getHost()?.project?.()?.ext?.[BUSWAY_KEY]).settings); // pano ve boyutlandırma aynı kT, kH, kM ile
@@ -402,7 +402,7 @@ export function reportSection(D, ctx = {}) {
     const r = busbarForces(input);
     D.heading(tOut('Bara kısa devre kuvvetleri — {name} (IEC 60865-1)', { name }), 2);
     for (const n of notes) D.para(toOut(n), 7.8, { color: '0.3 0.3 0.35', gap: 0.3 });
-    if (!r.ok) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('Bara kuvvet hesabı ({name}): girdiler eksik', { name })); continue; }
+    if (!r.ok) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }), 9, { color: BAD }); reportUnchecked(ctx, tOut('Bara kuvvet hesabı ({name}): girdiler eksik', { name })); continue; }
     D.table([{ t: tOut('Büyüklük'), w: 16 }, { t: tOut('Bağıntı / kaynak'), w: 62 }, { t: tOut('Değer'), w: 22, align: 'right' }], r.steps.map((x) => [x.sym, x.formula, `${f(x.v, x.dg)}${x.unit ? ' ' + x.unit : ''}`]), { pt: 7.2, zebra: false });
     const summary = summaryText(r, tOut), unk = r.pass == null ? uncheckedText(r.missing.map((x) => toOut(x)), tOut) : '';
     D.para(unk ? `${unk} · ${summary}` : r.pass ? tOut('UYGUN — {summary}', { summary }) : tOut('UYGUN DEĞİL — {summary}', { summary }), 8.6, { bold: true, color: unk ? WARNP : r.pass ? OK : BAD, gap: 0.6 });

@@ -59,7 +59,7 @@
 - Havalandırmalı yöntem yalnız Ae > 1,25 m² için tanımlıdır; daha küçük panoda havalandırmasız hesaplanır (güvenli taraf, uyarılı).
 - Çok hücreli sıra panolarda her hücre kendi kayıplarıyla ayrı hesaplanmalıdır (kurulum düzeni ile baş/son/orta hücre seçilir); bu sürüm bir pano kaydını tek gövde olarak ele alır.
 - Kurulum türü düzenden otomatik atanır (serbest tek pano 1; duvara monte tek pano / serbest sıranın baş-son hücresi 2; duvar önü baş-son / serbest orta hücre 3; duvar önü orta hücre 4; üstü örtülü olunca bir üst tür, en çok 5). Farklıysa elle seçilir.
-- IEC 61439-1 md. 10.10.4.3.1'deki "devre akımı ≤ %80 In" koşulu cihaz satırlarında denetlenir ve uyarı olarak verilir.
+- IEC 61439-1 md. 10.10.4.3.1'deki "devre akımı ≤ %80 In" koşulu cihaz satırlarında denetlenir ve uyarı olarak verilir. Anma akımı 1600 A'i aşan pano hesapla doğrulamanın kapsamı dışındadır: raporun sonucunda "kontrol edilemedi" sayılır.
 - Cihaz çevre sıcaklığı sınırı (55 °C) ve izin verilen bara sıcaklığı (85 °C) **proje kabulüdür**; cihaz üreticisinin sıcaklık azaltma (derating) tabloları ve IEC 61439-1 md. 9.2 / Tablo 6 sıcaklık artışı sınırları (terminaller, mesnet malzemeleri) esas alınmalıdır.
 - Güneş ışınımı, rakım (> 2000 m), cebri havalandırmalı/klimalı panoların ayrıntılı hesabı, harmonik akımların ek kayıpları ve yalnız bakır dışı bara malzemeleri kapsam dışıdır. AC direnç katsayısı kac varsayılanı 1'dir (geniş baralarda deri/yakınlık etkisi için büyütün).
 
