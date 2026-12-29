@@ -95,7 +95,7 @@ export const ROW_RULES = [
   {
     kind: 'nono', code: 'PNL.NONO', severity: 'warning', clause: 'IEC 60364-5-51 514.1',
     fix: t('Pano içinde her devreye farklı bir numara verin'),
-    when: (x) => !x.row.virtual && !String(x.row.no ?? '').trim(),
+    when: (x) => !x.row.virtual && (!!x.row.noKey || (x.row.no != null && !String(x.row.no).trim())), // noKey: computePanel numarasız satıra yazar
     text: () => t('Devre numarası yok'),
   },
   {
