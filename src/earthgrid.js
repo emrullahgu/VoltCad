@@ -83,7 +83,8 @@ export function gridLayout(o) {
   if (!(Lx > 0) || !(Ly > 0)) return { error: t('Ağ boyutları Lx, Ly > 0 olmalı') };
   let nX, nY;
   if (o.mode === 'N') {
-    nX = Math.round(num(o.nX)); nY = Math.round(num(o.nY));
+    nX = num(o.nX); nY = num(o.nY);
+    for (const [alan, v] of [['nX', nX], ['nY', nY]]) if (Number.isFinite(v) && !Number.isInteger(v)) return { error: t('{alan}: tam sayı olmalı (girilen "{v}")', { alan, v: String(v) }) };
     if (!(nX >= 2) || !(nY >= 2)) return { error: t('Her yönde en az 2 iletken olmalı') };
   } else {
     const D = num(o.D);

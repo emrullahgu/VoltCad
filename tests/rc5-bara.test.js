@@ -55,8 +55,8 @@ test('paralel bara: sınırlar her boyutta tutarlı; tek bara ve üretici akım�
   assert.equal(busbarCheck({ ...P3, Ta: 70, I: 0 }).pass, false);
 });
 
-const PN = { name: 'ADP', ks: 1, mainKind: 'MCCB', feeder: {}, circuits: [] };
-const RES = { main: 1600, rows: [{ no: '1', desc: 'M', phase: '3F', I: 900, InUsed: 1000, curve: 'C', S: 0 }] };
+const PN = { name: 'ADP', ks: 1, mainKind: 'MCCB', feeder: { S: 240, n: 4 }, circuits: [] };
+const RES = { main: 1600, rows: [{ no: '1', desc: 'M', phase: '3F', I: 900, InUsed: 1000, curve: 'C', S: 600 }] };
 const busSt = (o) => fillDefaults({ W: 1000, H: 2200, D: 800, vent: true, Tlim: 200, report: true, bus: { on: true, size: '100x10', n: 2, thetaMax: 105, ...o } });
 test('paralel bara: ısıl analiz, rapor ve pano denetimi aynı yargıyı verir', async () => {
   const a = thermalAnalysis(PN, RES, busSt({}));

@@ -19,6 +19,7 @@ export function compInputError({ P, c1, c2, n = 1, p = 0, Un = 400 } = {}) {
   if (+P >= HUGE) return t('{v} olanaksız büyük — değeri ve birimini denetleyin', { v: t('Aktif güç P [kW]') });
   for (const c of [c1, c2]) if (!(+c > 0 && +c <= 1)) return t('cos φ 0 ile 1 arasında olmalı (ör. 0,85)');
   if (!(+n >= 1)) return t('Kademe sayısı en az 1 olmalı');
+  if (!Number.isInteger(+n)) return t('{alan}: tam sayı olmalı (girilen "{v}")', { alan: t('Kademe sayısı'), v: String(n) });
   if (+n > STEP_MAX) return t('Kademe sayısı en çok {n} olabilir', { n: STEP_MAX }); // plan dizisi kademe sayısı kadar büyür
   if (!(+p >= 0 && +p < 100)) return t('Reaktör oranı p %0 ile %100 arasında olmalı');
   // reaktörlü kademede kondansatör gerilimi Un'den gelir: boş Un 400 V sayılıp Uc ≤ Ur onaylanmaz

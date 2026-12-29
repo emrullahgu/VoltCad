@@ -22,16 +22,17 @@ export function pozitif(v) { const n = sayi(v); return n != null && n > 0 ? n : 
  * Hesap alanlarının ortak girdi denetimi: boş, okunamayan ya da aralık dışı değer varsayılana çevrilmez, alanın adıyla bildirilir.
  * Yalnız hesaba giren (görünen) alanlar verilir. undefined: çağıran alanı hiç vermemiş, belgelenmiş varsayılan geçerlidir.
  * alt / ust olabilirlik sınırıdır (birim / yazım hatası yakalar), standart değeri değildir.
- * @param {[*, string, number, number, {acik?: boolean, bos?: boolean}?][]} alanlar [değer, ad, alt, ust, {acik: alt sınırın kendisi geçersiz, bos: boş bırakılabilir}]
+ * @param {[*, string, number, number, {acik?: boolean, bos?: boolean, tam?: boolean}?][]} alanlar [değer, ad, alt, ust, {acik: alt sınırın kendisi geçersiz, bos: boş bırakılabilir, tam: adet, kesirli olamaz}]
  * @param {Function} [T] çevirmen (arayüz: t, çıktı: tOut) @returns {string[]} iletiler
  */
 export function alanDenetimi(alanlar, T = t) {
   const out = [], f = (x) => localeNum(x, T === tOut ? numLocale(getOutLang()) : numLocale(), 6, true);
-  for (const [v, alan, alt, ust, { acik = false, bos = false } = {}] of alanlar) {
+  for (const [v, alan, alt, ust, { acik = false, bos = false, tam = false } = {}] of alanlar) {
     if (v === undefined) continue;
     if (v === null || String(v).trim() === '') { if (!bos) out.push(T(N_('{alan}: değer girilmedi'), { alan })); continue; }
     const n = sayi(v);
     if (n == null || !(acik ? n > alt : n >= alt) || n > ust) out.push(T(N_('{alan}: {alt} … {ust} aralığında olmalı (girilen "{v}")'), { alan, alt: `${acik ? '> ' : ''}${f(alt)}`, ust: f(ust), v: String(v) }));
+    else if (tam && !Number.isInteger(n)) out.push(T(N_('{alan}: tam sayı olmalı (girilen "{v}")'), { alan, v: String(v) }));
   }
   return out;
 }

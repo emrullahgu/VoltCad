@@ -496,7 +496,7 @@ export function openLeniDialog() {
           h('td', {}, h('input', { value: S.typeP[ty.id] ?? '', placeholder: fw > 0 ? t('dosya') : t('gerekli'), style: 'width:60px', onchange: (e) => { const v = num(e.target.value); if (String(e.target.value).trim() && !(v !== '' && v >= 0 && v <= 1e5)) { geriAl(e.target, S.typeP[ty.id], H.toast, 'P [W]'); return; } if (v === '') delete S.typeP[ty.id]; else S.typeP[ty.id] = v; save(); } })),
           h('td', {}, h('select', { onchange: (e) => { const v = e.target.value; if (!v) delete S.typeDrv[ty.id]; else S.typeDrv[ty.id] = { d: v, n: d.n || 1 }; save(); } },
             h('option', { value: '', selected: !d.d }, t('(yok)')), ...S.drivers.map((x) => h('option', { value: x.id, selected: d.d === x.id }, x.id)))),
-          h('td', {}, h('input', { value: d.n ?? 1, style: 'width:40px', onchange: (e) => { const v = Math.max(1, Math.min(64, Math.round(+num(e.target.value) || 1))); if (S.typeDrv[ty.id]) { S.typeDrv[ty.id].n = v; save(); } } })));
+          h('td', {}, h('input', { value: d.n ?? 1, style: 'width:40px', onchange: (e) => { const v = num(e.target.value); if (!(Number.isInteger(v) && v >= 1 && v <= 64)) { geriAl(e.target, d.n ?? 1, H.toast, 'n'); return; } if (S.typeDrv[ty.id]) { S.typeDrv[ty.id].n = v; save(); } } })));
       });
       typesBox.replaceChildren(h('h3', {}, t('Armatür tipleri — güç ve sürücü')),
         types.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[t('Tip'), t('Armatür'), t('Dosya gücü W'), t('Güç W (kullanıcı)'), tc('aydınlatma', 'Sürücü'), t('Sürücü/armatür')].map((x) => h('th', {}, x))), ...rows)

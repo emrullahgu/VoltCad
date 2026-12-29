@@ -36,7 +36,7 @@ export function estimateIO(items, opt = {}) {
   const cardSizes = { ...(set.cardSizes || { DI: 16, DO: 16, AI: 8, AO: 4 }), ...(opt.cardSizes || {}) };
   const need = { DI: 0, DO: 0, AI: 0, AO: 0 }, rows = [], unknown = [];
   for (const it of items || []) {
-    const qty = Math.max(0, Math.floor(+it.qty || 0));
+    const qty = Math.max(0, Math.ceil(+it.qty || 0));
     if (!qty) continue;
     const t = it.id ? typicalById(it.id, set) : null;
     if (it.id && !t && !it.counts) { unknown.push(it.id); continue; }

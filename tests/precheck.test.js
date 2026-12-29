@@ -113,7 +113,8 @@ test('antet ölçeği: çok pencereli paftada yazan her ölçek bir pencerede ol
   };
   assert.equal(tb('1/50'), 1);
   assert.equal(tb('1/100, 1/50'), 1);
-  assert.equal(tb('1/100'), 0);
+  assert.equal(tb('1/100'), 1); // 1:20 pencere antette yazmıyor (tam18 bulgu 17)
+  assert.equal(tb('1/100, detaylar belirtilen ölçekte'), 0);
   assert.equal(tb('1/100, 1/20'), 0);
   assert.equal(tb('Belirtildiği gibi'), 0);
 });

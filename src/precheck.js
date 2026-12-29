@@ -138,6 +138,8 @@ export function statedScales(text) {
   if (!out.length && /^\d+([.,]\d+)?$/.test(s) && num(s) > 0) out.push(num(s));
   return [...new Set(out)];
 }
+/** Antet ölçeği pencerelerin tek tek okunacağını söylüyor mu ("diğerleri belirtilen ölçekte", "ölçeksiz", "as noted", "NTS"): yazılmayan pencere ölçeği hata değildir */
+export const scaleNoted = (text) => /belirt|göster|üzerinde|altında|detay|muhtelif|çeşitli|değişken|ölçeksiz|\bnts\b|not to scale|noted|shown|indicated|varies|various|detail|angegeben|maßstabslos|indiqu|indicad|indicat/.test(String(text ?? '').toLowerCase().replace(/\u0307/g, ''));
 const ref = (sheet, it) => ({ sheet, id: it.id ?? null, uid: validUid(it.e?.uid) ? it.e.uid : null });
 
 /**
@@ -508,8 +510,10 @@ export const CHECKS = [
         if (ant) titled = true;
         if (ant && !ol) out.push({ severity: 'info', key: `${lay.name}|yok`, message: tOut('Pafta "{s}": antette ölçek yazmıyor, pencere ölçeğiyle karşılaştırılamadı', { s: lay.name }) });
         if (ant && ol && Ns.length) {
-          // antette yazan her ölçek paftadaki bir pencerede bulunmalı
-          if (statedScales(ol).some((N) => !Ns.some((v) => Math.abs(N - v) <= 1e-3 * Math.max(1, N)))) out.push({ key: `${lay.name}|tb`, message: tOut('Pafta "{s}": antette ölçek {tb}, pencere {vp}', { s: lay.name, tb: String(ol), vp: scaleText(seen(lay), um) }), refs: { ents: [ref(lay.name, ant)] } });
+          // antette yazan her ölçek paftadaki bir pencerede bulunmalı; her pencerenin ölçeği de antette yazmalı
+          const yazan = statedScales(ol), ayni = (N, v) => Math.abs(N - v) <= 1e-3 * Math.max(1, N);
+          const eksik = yazan.length && !scaleNoted(ol) ? Ns.filter((v) => !yazan.some((N) => ayni(N, v))) : [];
+          if (yazan.some((N) => !Ns.some((v) => ayni(N, v))) || eksik.length) out.push({ key: `${lay.name}|tb`, message: tOut('Pafta "{s}": antette ölçek {tb}, pencere {vp}', { s: lay.name, tb: String(ol), vp: scaleText(seen(lay), um) }), refs: { ents: [ref(lay.name, ant)] } });
         }
       }
       return orSkip(out, titled); // antet yoksa ölçek hiçbir şeyle karşılaştırılmadı

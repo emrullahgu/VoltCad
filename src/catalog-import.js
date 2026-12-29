@@ -207,7 +207,10 @@ export function mapRows(rows, o = {}) {
         v = parseNumber(raw, decs[i]);
         if (v == null) { warnings.push({ row: rowNo, msg: t('{field}: sayı değil ("{raw}")', { field: f.label, raw }) }); return; }
         v *= m.scale || 1;
-        if (f.type === 'int') v = Math.round(v);
+        if (f.type === 'int') {
+          if (Math.abs(v - Math.round(v)) > 1e-6) { warnings.push({ row: rowNo, msg: t('{alan}: tam sayı olmalı (girilen "{v}")', { alan: f.label, v: String(raw) }) }); return; }
+          v = Math.round(v);
+        }
       } else if (f.type === 'list') {
         v = typeof raw === 'number' ? [raw] : decs[i] === '.' ? toNumList(String(raw).replace(/,/g, '/')) : toNumList(decs[i] === ',' ? ungroup(raw) : raw);
         if (!v.length) { warnings.push({ row: rowNo, msg: t('{field}: sayı listesi değil ("{raw}")', { field: f.label, raw }) }); return; }

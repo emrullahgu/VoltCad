@@ -134,7 +134,7 @@ export function acSide(inv = {}, nInv = 1, ac = ELEC_DEFAULTS.ac, sit = {}) {
   const bad = ph === 3 && VacRec == null && pozitif(ac.U) == null ? t('evirici AC gerilimi girilmemiş') : Vac < VAC_MIN || Vac > VAC_MAX ? t('evirici AC gerilimi {v} V olanaksız — birimi (V / kV) denetleyin', { v: f(Vac) })
     : Irec != null && Ip != null && Irec < 0.9 * Ip ? t('evirici en büyük AC akımı {v} A, {P} kW ve {U} V ile bağdaşmıyor (en az {v2} A olmalı) — değerleri ve birimlerini denetleyin', { v: f(Irec), P: f(Pnom / 1000), U: f(Vac, 0), v2: f(Ip, 1) }) : null;
   // boş ortam sıcaklığı / devre sayısı varsayılanla doldurulmaz
-  const gap = [numv(ac.Tamb) == null && t('ortam sıcaklığı'), !(numv(ac.group) >= 1) && t('gruplanan devre sayısı'), groupBeyondTable(numv(ac.group)) && t('kg (demette > 20 devre)'),
+  const gap = [numv(ac.Tamb) == null && t('ortam sıcaklığı'), !(numv(ac.group) >= 1 && Number.isInteger(numv(ac.group))) && t('gruplanan devre sayısı'), groupBeyondTable(numv(ac.group)) && t('kg (demette > 20 devre)'),
     numv(ac.cosphi) != null && !(numv(ac.cosphi) > 0 && numv(ac.cosphi) <= 1) && 'cos φ'].filter(Boolean); // küçük cos φ ΔU'yu olduğundan küçük gösterir
   if (Irec == null && Iac != null) notes.push(t('Evirici en büyük AC akımı verisi yok: I = P/({v}·cosφ) = {Iac} A alındı', { v: ph === 1 ? 'U0' : '√3·U', Iac: f(Iac) }));
   const In = numv(ac.In) ?? (Iac != null ? AC_RATINGS.find((x) => x >= Iac - EPS) ?? null : null);
@@ -406,7 +406,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
   const SEC = { acik: true, bos: true }, kutu = groups.some((g) => g.combinerUsed);
   for (const [code, ...a] of [
     ['PVE.STR.IZ', c.string.Tamb, t('Ortam sıcaklığı [°C]'), -60, 120, SEC], ['PVE.FUSE.WIN', cfg?.fuse?.In, t('Sigorta In [A]'), 0, 1e4, SEC], ['PVE.FUSE.UN', cfg?.fuse?.Un, t('Sigorta anma gerilimi [V]'), 0, 1e5, SEC],
-    ...(kutu ? [['PVE.MAIN.IZ', c.main.Tamb, t('Ana DC ortam [°C]'), -60, 120, SEC], ['PVE.BOX.NEED', cfg?.nSub, t('MPPT başına kutu (alt dizi) sayısı'), 1, 1000], ['PVE.SUB.WIN', cfg?.sub?.In, t('Alt dizi In [A]'), 0, 1e4, SEC]] : []),
+    ...(kutu ? [['PVE.MAIN.IZ', c.main.Tamb, t('Ana DC ortam [°C]'), -60, 120, SEC], ['PVE.BOX.NEED', cfg?.nSub, t('MPPT başına kutu (alt dizi) sayısı'), 1, 1000, { tam: true }], ['PVE.SUB.WIN', cfg?.sub?.In, t('Alt dizi In [A]'), 0, 1e4, SEC]] : []),
     ['PVE.SPD.UP', cfg?.spd?.UwInv, t('Evirici DC Uw [kV]'), 0, 1e6, SEC], ['PVE.SPD.UP', cfg?.spd?.UwMod, t('Modül Uw [kV]'), 0, 1e6, SEC], ['PVE.SPD.NEAR', cfg?.spd?.Lcable, t('SPD – modül kablo boyu [m]'), 0, 1e5, SEC],
     ['PVE.AC.SPD.NEAR', cfg?.ac?.Lspd, t('Evirici – pano SPD arası [m]'), 0, 1e5, SEC], ...(c.ac.connection === 'OG' ? [['PVE.AC.TRAFO', cfg?.ac?.trafo_kVA ?? null, t('Trafo gücü [kVA]'), 0, 1e6, { acik: true }]] : []),
   ]) for (const m of alanDenetimi([a])) add(code, null, 'unchecked', m, '');

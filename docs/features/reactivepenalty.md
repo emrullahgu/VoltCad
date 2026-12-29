@@ -35,7 +35,7 @@ kaydedilir, cihazdan çıkmaz. `REAKTIFCEZA` proje verisine yazdığı için inc
 
 ## Fatura verisi
 Sütunlar: dönem; aktif kWh; endüktif kvarh; kapasitif kvarh; [end. fiyat; kap. fiyat; saat; demant kW]. Elle girilir ya da
-Excel / CSV'den yapıştırılır. Başlık ve okunamayan satırlar atlanır; dönem hücresi boşsa satır "#n" adını alır.
+Excel / CSV'den yapıştırılır. Tırnaklı hücre, sekme, noktalı virgül ve virgül ayracı okunur. Başlık atlanır; sütunu kaymış ya da değeri okunamayan satır alınmaz, satır numarası yazılır; dönem hücresi boşsa satır "#n" adını alır.
 
 CSV çıktısında bedeli hesaplanamayan dönem varsa toplam bedel `?` yazılır. Pencere ve PDF, yazılan toplamın yalnız hesaplanabilen dönemleri kapsadığını bildirir.
 
@@ -52,7 +52,7 @@ Girilmemiş sayaç okuması 0 sayılmaz: o dönemin oranı boş kalır, bilinen 
 - Qc = P · (tanφ₁ − tanφ₂), hedef cos φ₂ = 0,99. En büyük Qc isteyen dönem belirleyicidir. Girilen hedef, uygulanan endüktif sınırın %90'ını
   sağlamıyorsa hesap bunu sağlayan daha yüksek hedefle yapılır ve öneride yazılır. <!-- geliştirici -->Kademe planı `src/compensation.js` ile aynıdır.<!-- /geliştirici -->
 - Kapasitif aşımda fazla güç = (kapasitif − sınır · aktif) / saat; reaktör ya da kademe azaltma önerilir.
-- Yatırım birim maliyeti girilirse geri ödeme süresi yazılır.
+- Yatırım birim maliyeti girilirse geri ödeme süresi yazılır; bir dönemin okuması ya da fiyatı eksikse yazılmaz.
 
 "Kompanzasyon hesabında aç" düğmesi Hesap sekmesindeki kompanzasyon hesabını bu değerlerle doldurur; rezonans ve reaktörlü kademe
 kontrolü orada yapılır.

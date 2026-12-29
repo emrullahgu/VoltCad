@@ -531,13 +531,16 @@ export function listRuns(doc, project, { unitMm = 1, settings = TRAY_SETTINGS } 
   }));
 }
 
+/** Güzergâhı (ya da bir yükünün güzergâhı) bulunamayan kablolar: hangi tavadan geçeceği bilinmez, doluluğa girmez */
+export const unroutedOf = (results) => (results || []).filter((r) => !r.ok || r.failed > 0);
+
 /**
  * Doluluk: kenar başına kablo alanları. results: [{key, ok, route, cable: cableArea sonucu}]
- * @returns {[{edge, segId, tray, keys, area, usableArea, fill, warn, limit, unknown: string[], status: 'ok'|'warn'|'unk'|'over'}]} (unk: boyutu bilinmeyen kablo var; yalnız kablo geçen kenarlar)
+ * @returns {[{edge, segId, tray, keys, area, usableArea, fill, warn, limit, unknown: string[], status: 'ok'|'warn'|'unk'|'over'}]} (unk: boyutu bilinmeyen ya da ağa bağlanamayan kablo var, fill alt sınırdır; yalnız kablo geçen kenarlar)
  */
 export function trayFill(net, results, { fillWarn = TRAY_SETTINGS.fillWarn, fillMax = TRAY_SETTINGS.fillMax, usable = 1 } = {}) {
   const acc = new Map();
-  const tolL = (net.tol || 1e-9) * 1e-3;
+  const tolL = (net.tol || 1e-9) * 1e-3, eksik = unroutedOf(results).length > 0; // bağlanamayan kablo her tavadan geçebilir
   for (const r of results) {
     if (!r.ok || !r.route) continue;
     const seen = new Set();
@@ -555,7 +558,7 @@ export function trayFill(net, results, { fillWarn = TRAY_SETTINGS.fillWarn, fill
     const usableArea = e.tray.w * e.tray.h * usable;
     const limit = e.tray.fill || fillMax, warn = Math.min(fillWarn, limit);
     const fill = usableArea > 0 ? a.area / usableArea : Infinity;
-    out.push({ edge: ei, segId: e.segId, tray: e.tray, keys: a.keys, area: a.area, unknown: a.unknown, usableArea, fill, warn, limit, status: fill > limit + 1e-9 ? 'over' : a.unknown.length ? 'unk' : fill > warn + 1e-9 ? 'warn' : 'ok' });
+    out.push({ edge: ei, segId: e.segId, tray: e.tray, keys: a.keys, area: a.area, unknown: a.unknown, usableArea, fill, warn, limit, status: fill > limit + 1e-9 ? 'over' : a.unknown.length || eksik ? 'unk' : fill > warn + 1e-9 ? 'warn' : 'ok' });
   }
   return out;
 }
