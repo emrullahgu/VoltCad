@@ -49,7 +49,7 @@ function base(p) {
 /**
  * Özerklik tahmini.
  * @param {{P_W, eta?, chem?, n, C_Ah?, strings?, H_h?, k?, Vnom?, Vend?, AF?, Tt?, table?: [t_dk, W_hücre][]}} p
- * @returns {{ok, t_min, Idc, Pdc, Uavg, method, ...}}
+ * @returns {{ok, t_min, sinir?: '≥'|null, t_max?, Idc, Pdc, Uavg, method, ...}}  sinir '≥': t_min alt sınırdır; ok = false iken t_max: süre bundan kısadır
  */
 export function upsAutonomy(p = {}) {
   const b = base(p);
@@ -63,16 +63,16 @@ export function upsAutonomy(p = {}) {
     // gereken hücre gücü (yaşlanma/sıcaklık payı güçle çarpılır: ömür sonu hücre daha az güç verir)
     const Wcell = (b.Pdc * b.AF * b.Tt) / (b.n * b.strings);
     const ws = table.map((r) => r[1]), ts = table.map((r) => r[0]);
-    let tt;
-    if (Wcell > ws[0]) { tt = null; warnings.push(t('Hücre başına güç {Wcell} W, tablonun en kısa süre değerini ({ws} W) aşıyor', { Wcell: Wcell.toFixed(1), ws: ws[0] })); }
-    else if (Wcell < ws[ws.length - 1]) { tt = ts[ts.length - 1]; warnings.push(t('Hücre gücü tablonun en uzun süre değerinden küçük: yedekleme süresi ≥ {ts} dk', { ts: ts[ts.length - 1] })); }
+    let tt, sinir = null, t_max = null; // tablo dışı uzatılmaz: süre yalnız sınırıyla verilir
+    if (Wcell > ws[0]) { tt = null; t_max = ts[0]; warnings.push(t('Hücre başına güç {Wcell} W, tablonun en kısa süre değerini ({ws} W) aşıyor', { Wcell: Wcell.toFixed(1), ws: ws[0] })); }
+    else if (Wcell < ws[ws.length - 1]) { tt = ts[ts.length - 1]; sinir = '≥'; warnings.push(t('Hücre gücü tablonun en uzun süre değerinden küçük: yedekleme süresi ≥ {ts} dk', { ts: ts[ts.length - 1] })); }
     else {
       let j = 0;
       while (j < ws.length - 2 && Wcell < ws[j + 1]) j++;
       const x0 = Math.log(ws[j]), x1 = Math.log(ws[j + 1]), y0 = Math.log(ts[j]), y1 = Math.log(ts[j + 1]);
       tt = Math.exp(y0 + ((Math.log(Wcell) - x0) * (y1 - y0)) / (x1 - x0));
     }
-    return { ok: tt != null, errors: tt == null ? [t('Tablo aralığı dışında')] : [], warnings, method: 'table', t_min: tt, Wcell, ...pick(b) };
+    return { ok: tt != null, errors: tt == null ? [t('Tablo aralığı dışında')] : [], warnings, method: 'table', t_min: tt, sinir, t_max, Wcell, ...pick(b) };
   }
   const Cet = (C * b.strings) / (b.AF * b.Tt);
   const t_h = b.H * Math.pow(Cet / (b.Idc * b.H), b.k);

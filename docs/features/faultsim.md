@@ -32,7 +32,7 @@ da `EXPORT` penceresinden alınır.
 
 - İşletme modu seçimi (ISLETMEMODU modları; varsayılan etkin mod), Δt (seçicilik zaman payı), elle akım (boşsa kısa devre hesabı),
   arıza durumları (Ik3 maks, Ik3 min, Ik1 maks, Ik1 min — varsayılan Ik3 maks + Ik1 min).
-- Durum sekmeleri (✓ seçici, ✗ seçici değil).
+- Durum sekmeleri (✓ seçici, ✗ seçici değil). Çizimdeki kaplama her zaman seçili durumundur; açan cihaz yoksa kaplama boştur.
 - Besleme yolundaki koruma cihazları (kaynaktan arızaya): TCC modeli, cihaz kaynağı, arıza akımındaki tmin / tmax, durum
   (açar (ilk) / açabilir (seçicilik kaybı) / açmaz (geri döner) / açmaz (üretici tablosu: seçici)). TCC çalışmasında cihaz varsa
   her şalter için açılır listeden atanabilir (`otomatik` = pano verisi).

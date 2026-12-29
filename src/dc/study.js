@@ -2,7 +2,7 @@
 // yürütülmesi. Saf mantık, DOM yok. Kalıcılık: project.ext.dcsys (.vcad ve tarayıcı proje kaydı) — src/ext/dcsys.js.
 // Belge: docs/features/dcsys.md
 import { dcShortCircuit, acImpedance, SC61660_REF } from './sc61660.js';
-import { dcArc } from '../arcflash/dcarc.js';
+import { dcArc, DC_ARC_METHODS } from '../arcflash/dcarc.js';
 import { sizeBattery, cellCount, CHEMS, CHEM_KEYS } from './battery.js';
 import { upsAutonomy, upsRequired } from './ups.js';
 import { ventilation } from './ventilation.js';
@@ -82,7 +82,8 @@ export function parseDischargeTable(text) {
 /**
  * Katalog kaydı seçildiğinde kaydın değerlerini hedef alanlara yazar (yerinde). Örnek varsayılanlarla önceden dolu alanlar
  * (ör. UnB_V 220, Ri 0,6 mΩ, Sr 25 kVA, KGK C 100 Ah) aksi hâlde resolve* içindeki "yalnız boşsa kayıttan" kuralı yüzünden
- * kayıt değerini hiç almazdı. Kayıtta bulunmayan alanlara dokunulmaz. target: 'battery' | 'rectifier' (kısa devre kaynağı),
+ * kayıt değerini hiç almazdı. Kayıttan gelebilen her alan kayıtla değişir: kayıtta olmayan değer boşaltılır, yoksa önceki
+ * cihazın değeri (ör. akım sınırı) yeni kayıtta kalır ve akımı küçük gösterir. target: 'battery' | 'rectifier' (kısa devre kaynağı),
  * 'batt' (akü boyutlandırma), 'ups' (KGK). Dönüş: değiştirilen alan adları.
  */
 export function applyCatalogRecord(o, rec, target) {
@@ -91,30 +92,39 @@ export function applyCatalogRecord(o, rec, target) {
   const d = obj(rec.dc);
   const pos = (v) => (Number.isFinite(+v) && +v > 0 ? +v : null);
   const nn = (v) => (v != null && v !== '' && Number.isFinite(+v) && +v >= 0 ? +v : null);
-  const set = (k, v) => { if (v == null) return; if (o[k] !== v) { o[k] = v; changed.push(k); } };
+  const set = (k, v) => { if ((o[k] ?? null) !== v) { o[k] = v; changed.push(k); } };
   if (target === 'battery' && rec.kind === 'BATTERY') {
     let Ri = pos(d.Ri_mOhm);
     if (Ri == null && pos(d.Isc_A) && pos(d.Vnom_V)) Ri = (d.Vnom_V / d.Isc_A) * 1000;
-    if (Ri != null) {
-      set('Ri_mOhm', Ri);
-      // RB doğrudan girilmişse kayıt Ri'si hiç kullanılmazdı: RB = n · Ri + bağlantılar yeniden hesaplansın
-      if (o.RB_ohm != null && o.RB_ohm !== '') { o.RB_ohm = null; changed.push('RB_ohm'); }
-    }
+    set('Ri_mOhm', Ri);
+    // RB doğrudan girilmişse kayıt Ri'si hiç kullanılmazdı: RB = n · Ri + bağlantılar yeniden hesaplansın
+    if (o.RB_ohm != null && o.RB_ohm !== '') { o.RB_ohm = null; changed.push('RB_ohm'); }
     const cells = pos(o.cells);
-    if (cells && pos(d.Vnom_V)) set('UnB_V', +(cells * d.Vnom_V).toFixed(6));
+    set('UnB_V', cells && pos(d.Vnom_V) ? +(cells * d.Vnom_V).toFixed(6) : null);
   } else if (target === 'rectifier' && rec.kind === 'RECTIFIER') {
-    const Sr0 = o.Sr_kVA;
     set('UnN_V', pos(d.Uac_V)); set('Sr_kVA', pos(d.Sr_kVA)); set('uk_pct', pos(d.uk_pct));
-    // eski trafonun yük kaybı yeni güce taşınmaz: kayıtta Pk yoksa 0 (RT = 0 → tepe akım güvenli yönde)
-    if (pos(d.Pk_W) != null || o.Sr_kVA !== Sr0) set('Pk_W', pos(d.Pk_W) ?? 0);
-    if (nn(d.RD_mOhm) != null) set('RDBr_ohm', d.RD_mOhm / 1000);
-    if (nn(d.LD_mH) != null) set('LDBr_H', d.LD_mH / 1000);
+    // eski trafonun yük kaybı yeni cihaza taşınmaz: kayıtta Pk yoksa 0 (RT = 0 → tepe akım güvenli yönde)
+    set('Pk_W', pos(d.Pk_W) ?? 0);
+    set('RDBr_ohm', nn(d.RD_mOhm) != null ? d.RD_mOhm / 1000 : null);
+    set('LDBr_H', nn(d.LD_mH) != null ? d.LD_mH / 1000 : null);
     set('Ilim_A', pos(d.Ilim_A));
   } else if ((target === 'batt' || target === 'ups') && rec.kind === 'BATTERY') {
     if (d.chem && CHEMS[d.chem]) set('chem', d.chem);
+    // elle girilen tablo kaydın tablosunun önüne geçer: yeni kayıtta önceki akünün tablosu kalmasın
+    if (target === 'batt') { set('table', null); set('tableVend_V', null); set('Cref_Ah', pos(d.C_Ah)); }
     if (target === 'ups') { set('C_Ah', pos(d.C_Ah)); set('H_h', pos(d.Crt_h)); }
   }
   return changed;
+}
+
+/**
+ * "— elle —" seçilince: değerler düzenlenmek üzere alanlarda kalır, ama kayıttan gelen akım sınırı silinir (sınırlama yalnız
+ * o cihazın özelliğidir; silinmesi akımı büyütür, güvenli yön). Elle değiştirilmiş sınıra dokunulmaz.
+ */
+export function releaseCatalogRecord(o, rec, target) {
+  if (target !== 'rectifier' || rec?.kind !== 'RECTIFIER' || o?.Ilim_A == null || o.Ilim_A !== rec.dc?.Ilim_A) return [];
+  o.Ilim_A = null;
+  return ['Ilim_A'];
 }
 
 // ---------------------------------------------------------------- kaynak çözümleme (katalog + elle)
@@ -179,11 +189,15 @@ export function runShortCircuit(st, { lookup = () => null } = {}) {
   const S = normalizeState(st);
   const sources = S.sc.sources.filter((s) => s.on !== false).map((s) => ({ ...resolveSource(s, lookup), id: s.id, girdi: sourceErrors(s) }));
   const sc = dcShortCircuit({ sources, UnDC_V: numOr(S.sc.UnDC_V), Rc_ohm: numOr(S.sc.Rc_ohm, 0), Tk_s: numOr(S.sc.Tk_s, 1) });
+  // geçersiz Rc 0 sayılmaz (toplam alt sınır bile olmazdı); geçersiz Tk ile Ith verilmez
+  const rcHata = alanDenetimi([[S.sc.Rc_ohm, t('Ortak dal direnci Rc [Ω]'), 0, 1e3, BOS]]);
+  if (rcHata.length) { sc.ok = false; sc.total = { ok: false, errors: rcHata }; }
+  else if (sc.total.ok && alanDenetimi([[S.sc.Tk_s, 'Tk', 0, 100, { acik: true }]]).length) sc.total.Ith = sc.total.joule = null;
   const issues = [];
   const add = (code, severity, text, data = {}) => issues.push({ code, severity, text, data });
   for (const e of sc.errors) add('DC.SC.INPUT', 'error', e);
   for (const e of alanDenetimi([[S.sc.Rc_ohm, t('Ortak dal direnci Rc [Ω]'), 0, 1e3, BOS], [S.sc.Tk_s, t('Joule integrali süresi Tk [s]'), 0, 100, { acik: true }], [S.sc.Icu_kA, t('Koruma DC kesme kapasitesi [kA]'), 0, 1000, ARTI]])) add('DC.SC.INPUT', 'error', e);
-  const girdiArk = S.arc.on ? alanDenetimi([[S.arc.T_s, t('Ark süresi T [s]'), 0, 60, BOS], ...(S.arc.box ? [[S.arc.boxFactor, t('Muhafaza çarpanı'), 1, 20]] : [])]) : [];
+  const girdiArk = S.arc.on ? alanDenetimi([[S.arc.T_s, t('Ark süresi T [s]'), 0, 60, BOS], ...(S.arc.box && S.arc.method !== 'stokes' ? [[S.arc.boxFactor, t('Muhafaza çarpanı'), 1, 20]] : [])]) : [];
   for (const e of girdiArk) add('DC.ARC.INPUT', 'warning', e);
   if (S.arc.on) for (const e of alanDenetimi([[S.arc.thresholdCal, t('Kullanıcı eşiği [cal/cm²]'), 0, 1e4, ARTI]])) add('DC.ARC.INPUT', 'warning', e);
   for (const w of sc.warnings) add('DC.SC.APPROX', 'info', w);
@@ -191,8 +205,12 @@ export function runShortCircuit(st, { lookup = () => null } = {}) {
   let arc = null;
   const T = sc.total;
   const Icu = numOr(S.sc.Icu_kA);
+  const eksik = (T?.missing || []).join(', ');
+  if (T?.ok && T.incomplete) add('DC.SC.PARTIAL', 'unchecked', t('Toplam kısa devre akımı eksik, sonuçlar en az değerdir: {list} hesaba katılamadı', { list: eksik }));
+  if (!T?.ok && Icu > 0) add('DC.SC.ICU', 'unchecked', t('Kesme kapasitesi KONTROL EDİLEMEDİ: toplam kısa devre akımı hesaplanamadı'));
   if (T?.ok && Icu > 0) {
     if (T.Ik / 1000 > Icu) add('DC.SC.ICU', 'error', t('Yarı kalıcı kısa devre akımı Ik = {Ik} kA > koruma cihazı DC kesme kapasitesi {Icu} kA', { Ik: (T.Ik / 1000).toFixed(2), Icu }), { Ik: T.Ik, Icu });
+    else if (T.incomplete) add('DC.SC.ICU', 'unchecked', t('Kesme kapasitesi KONTROL EDİLEMEDİ: Ik en az {Ik} kA, eksik kaynak: {list}', { Ik: (T.Ik / 1000).toFixed(2), list: eksik }), { Ik: T.Ik, Icu });
     else if (T.IkMax / 1000 > Icu) add('DC.SC.ICU', 'warning', t('Kesme kapasitesi KONTROL EDİLEMEDİ: Ik = {Ik} kA ≤ {Icu} kA, ancak ortak dal direnci kabulleriyle gerçek Ik {IkMax} kA\'ya kadar çıkabilir (ip = {ip} kA)', { Ik: (T.Ik / 1000).toFixed(2), Icu, IkMax: (T.IkMax / 1000).toFixed(2), ip: (T.ip / 1000).toFixed(2) }), { Ik: T.Ik, IkMax: T.IkMax, Icu });
     else if (T.ip / 1000 > Icu) add('DC.SC.IP', 'warning', t('Tepe akım ip = {ip} kA, kesme kapasitesi {Icu} kA\'yı aşıyor (Ik uygun) — cihazın DC tepe dayanımını üretici verisiyle denetleyin', { ip: (T.ip / 1000).toFixed(2), Icu }), { ip: T.ip, Icu });
   }
@@ -202,8 +220,11 @@ export function runShortCircuit(st, { lookup = () => null } = {}) {
     if (!(Ibf_kA > 0)) add('DC.ARC.INPUT', 'warning', t('DC ark: Ibf yok (kısa devre hesaplanamadı ya da elle girilmedi)'));
     else {
       arc = dcArc({ method: S.arc.method, Vsys_V: numOr(S.sc.UnDC_V), Ibf_kA, T_s: numOr(S.arc.T_s), D_mm: numOr(S.arc.D_mm), gap_mm: numOr(S.arc.gap_mm),
-        box: !!S.arc.box, boxFactor: numOr(S.arc.boxFactor, 3), a_mm: numOr(S.arc.a_mm), k: numOr(S.arc.k) });
+        box: !!S.arc.box, boxFactor: numOr(S.arc.boxFactor, 3), a_mm: S.arc.a_mm, k: S.arc.k });
       arc.Ibf_kA = Ibf_kA; arc.basis = basis;
+      arc.incomplete = basis !== 'manual' && !!T.incomplete; // Ibf alt sınır: enerji ve sınır da "en az"
+      if (arc.ok && arc.method === 'both' && !arc.stokes.ok) add('DC.ARC.INPUT', 'warning', `${DC_ARC_METHODS.stokes}: ${arc.stokes.errors.join('; ')}`);
+      if (arc.ok && arc.incomplete) add('DC.ARC.PARTIAL', 'unchecked', t('DC ark enerjisi ve sınırı en az değerdir: Ibf eksik kaynaklarla hesaplandı ({list})', { list: eksik }));
       if (!arc.ok) add('DC.ARC.INPUT', 'warning', t('DC ark hesaplanamadı: {errors}', { errors: (arc.main?.errors || []).join('; ') }));
       else {
         const thr = numOr(S.arc.thresholdCal);
@@ -225,11 +246,13 @@ export function runBattery(st, { lookup = () => null } = {}) {
   const d = rec?.kind === 'BATTERY' ? rec.dc || {} : {};
   const chem = d.chem && CHEMS[d.chem] ? d.chem : B.chem;
   const table = Array.isArray(B.table) && B.table.length >= 2 ? B.table : d.discharge?.length >= 2 ? d.discharge : null;
+  const tableVend = !table ? undefined : table === B.table ? numOr(B.tableVend_V) : numOr(d.Vend_V);
   const Cref = table === B.table ? numOr(B.Cref_Ah, 100) : numOr(d.C_Ah, numOr(B.Cref_Ah, 100));
   const sizes = Array.isArray(B.sizes) ? B.sizes : [];
   const girdi = alanDenetimi([[B.n, t('Hücre sayısı n'), 1, 1e4, BOS], [B.T_C, t('En düşük elektrolit sıcaklığı [°C]'), -60, 80, BOS], [B.Tt, t('Sıcaklık çarpanı Tt'), 0, 100, ARTI]]);
   const batt = sizeBattery({ chem, periods: B.periods, random: B.random && B.random.A !== '' && +B.random.A !== 0 ? B.random : null, table, Cref_Ah: Cref, Href_h: d.Crt_h ?? null,
-    T_C: B.T_C, Tt: B.Tt, DM: B.DM, AF: B.AF, sizes, Umax_V: B.Umax_V, Umin_V: B.Umin_V, n: B.n });
+    T_C: B.T_C, Tt: B.Tt, DM: B.DM, AF: B.AF, sizes, Umax_V: B.Umax_V, Umin_V: B.Umin_V, n: B.n, tableVend_V: tableVend });
+  girdi.push(...(table && table === B.table ? alanDenetimi([[B.tableVend_V, t('Tablonun bitiş gerilimi [V/hücre]'), 0, 100, ARTI]]) : []));
   if (girdi.length) { batt.ok = false; batt.errors.push(...girdi); }
   batt.catalog = rec ? { id: rec.id, description: rec.description } : null;
   if (!batt.ok) for (const e of batt.errors) add('DC.BAT.INPUT', 'error', e);
@@ -238,7 +261,11 @@ export function runBattery(st, { lookup = () => null } = {}) {
     for (const w of batt.warnings) add(cw.includes(w) ? 'DC.BAT.CELL' : 'DC.BAT.NOTE', cw.includes(w) ? 'warning' : 'info', w);
     for (const e of batt.cells?.errors || []) add('DC.BAT.CELL', 'error', e);
     if (numOr(B.T_C) == null && !(numOr(B.Tt) > 0)) add('DC.BAT.TEMP', 'warning', t('En düşük elektrolit sıcaklığı girilmedi: 25 °C alındı. Daha soğuk ortamda gereken kapasite daha büyüktür'));
-    if (rec && d.C_Ah > 0 && batt.C > d.C_Ah + 1e-9) add('DC.BAT.SIZE', 'error', t('Seçili akü {C_Ah} Ah < gereken {C} Ah ({std})', { C_Ah: d.C_Ah, C: batt.C.toFixed(1), std: batt.std }), { C: batt.C, sel: d.C_Ah });
+    for (const w of batt.unverified) add('DC.BAT.TABLE', 'unchecked', w);
+    // yalnız kesin bilinen alt sınır yetersizlik kararı verir; "≤" / "≥" ile kalan aralık kontrol edilemedi
+    const secili = rec && d.C_Ah > 0, alt = batt.sinir ? batt.Cmin ?? 0 : batt.C;
+    if (secili && alt <= d.C_Ah + 1e-9 && batt.sinir && !(batt.Cmax != null && batt.Cmax <= d.C_Ah + 1e-9)) add('DC.BAT.SIZE', 'unchecked', t('Seçili akünün ({C_Ah} Ah) yeterliliği KONTROL EDİLEMEDİ: gereken kapasite {sinir} {C} Ah', { C_Ah: d.C_Ah, sinir: batt.sinir, C: batt.C.toFixed(1) }), { C: batt.C, sel: d.C_Ah });
+    if (secili && alt > d.C_Ah + 1e-9) add('DC.BAT.SIZE', 'error', t('Seçili akü {C_Ah} Ah < gereken {C} Ah ({std})', { C_Ah: d.C_Ah, C: batt.C.toFixed(1), std: batt.std }), { C: batt.C, sel: d.C_Ah });
   }
   let ups = null;
   if (S.ups.on) {
@@ -251,8 +278,14 @@ export function runBattery(st, { lookup = () => null } = {}) {
     const aut = upsAutonomy({ ...common, C_Ah: numOr(U.C_Ah, ud.C_Ah ?? null), table: useTab ? ud.power : null });
     const req = upsRequired({ ...common, t_min: U.t_min });
     ups = { autonomy: aut, required: req, catalog: urec ? { id: urec.id, description: urec.description } : null };
-    if (!aut.ok) add('DC.UPS.INPUT', 'warning', t('KGK yedekleme süresi hesaplanamadı: {errors}', { errors: aut.errors.join('; ') }));
+    if (!aut.ok && aut.t_max > 0 && numOr(U.t_min) >= aut.t_max) add('DC.UPS.TIME', 'error', t('KGK yedekleme süresi en çok {t_max} dk < istenen {t_min2} dk', { t_max: aut.t_max, t_min2: U.t_min }), { t: aut.t_max });
+    else if (!aut.ok) add('DC.UPS.INPUT', 'warning', t('KGK yedekleme süresi hesaplanamadı: {errors}', { errors: aut.errors.join('; ') }));
+    else if (aut.sinir && numOr(U.t_min) > aut.t_min) add('DC.UPS.TIME', 'unchecked', t('KGK yedekleme süresi KONTROL EDİLEMEDİ: süre en az {t_min} dk, istenen {t_min2} dk sabit güç tablosunun dışında', { t_min: aut.t_min.toFixed(1), t_min2: U.t_min }), { t: aut.t_min });
     else if (numOr(U.t_min) > 0 && aut.t_min < U.t_min) add('DC.UPS.TIME', 'error', t('KGK yedekleme süresi {t_min} dk < istenen {t_min2} dk', { t_min: aut.t_min.toFixed(1), t_min2: U.t_min }), { t: aut.t_min });
+    if (aut.method === 'table') {
+      if (numOr(ud.Vend_V) > 0) add('DC.UPS.NOTE', 'info', t('Sabit güç tablosu {v} V/hücre bitiş gerilimi içindir: süre, KGK\'nın DC alt sınırı en çok {U} V ise geçerlidir', { v: ud.Vend_V, U: +(aut.n * ud.Vend_V).toFixed(1) }));
+      else add('DC.UPS.TABLE', 'unchecked', t('Sabit güç tablosunun bitiş gerilimi bilinmiyor: yedekleme süresinin KGK DC alt sınırına uygunluğu KONTROL EDİLEMEDİ'));
+    }
     if (U.AF == null || U.AF === '') add('DC.UPS.NOTE', 'info', t('KGK yaşlanma çarpanı AF girilmedi: tipik {v} alındı', { v: CHEMS[uchem].AF }));
     for (const e of req.ok ? [] : req.errors.filter((x) => !(aut.errors || []).includes(x))) add('DC.UPS.INPUT', 'warning', t('KGK yedekleme süresi istenen süreyle karşılaştırılamadı: {errors}', { errors: e }));
     for (const w of [...(aut.warnings || []), ...(req.warnings || [])]) add('DC.UPS.NOTE', 'info', w);
@@ -260,8 +293,9 @@ export function runBattery(st, { lookup = () => null } = {}) {
   let vent = null;
   if (S.vent.on) {
     const n = numOr(S.vent.n, batt.cells?.n ?? null);
-    const C = numOr(S.vent.Crt_Ah, batt.ok ? (batt.pick ?? (rec && d.C_Ah > 0 ? d.C_Ah : Math.ceil(batt.C))) : null);
+    const C = numOr(S.vent.Crt_Ah, batt.ok ? (batt.pick ?? (rec && d.C_Ah > 0 ? d.C_Ah : batt.Cmax != null ? Math.ceil(batt.C) : null)) : null); // "en az" kapasite gaz çıkışını küçük gösterirdi
     vent = ventilation({ n, Crt_Ah: C, Igas: S.vent.Igas, mode: S.vent.mode, chem: S.vent.chem || chem });
+    if (!vent.ok && batt.ok && numOr(S.vent.Crt_Ah) == null && C == null) vent.errors.unshift(t('akü kapasitesinin yalnız alt sınırı biliniyor — Crt girin'));
     if (!vent.ok) add('DC.VENT.INPUT', 'warning', t('Havalandırma hesaplanamadı: {errors}', { errors: vent.errors.join('; ') }));
   }
   return { state: S, batt, ups, vent, issues };

@@ -129,7 +129,7 @@ const unitPerMm = () => { try { const mm = getHost()?.unitMm?.(); return mm > 0 
 
 /**
  * Mod paftalarını üretir (dry-run ya da uygulama). Mevcut aynı modun paftası silinir.
- * @param {{views?, modes?: string[]|null, all?: boolean, at?}} o · @param {{apply?: boolean, M?, doc?}} x
+ * @param {{views?, modes?: string[]|null, all?: boolean, at?}} o (modes null: hepsi, []: hiçbiri) · @param {{apply?: boolean, M?, doc?}} x
  * @returns {{ok, dryRun, summary, text, pages, added, errors?}}
  */
 export function generateViews(o = {}, { apply = false, M = null, doc = null } = {}) {
@@ -137,7 +137,7 @@ export function generateViews(o = {}, { apply = false, M = null, doc = null } = 
   const d = doc || H?.doc || mdoc();
   const model = M || currentNetModel();
   let modes = modesOf(model, { all: !!o.all });
-  if (Array.isArray(o.modes) && o.modes.length) modes = modes.filter((m) => o.modes.includes(m.id));
+  if (Array.isArray(o.modes)) modes = modes.filter((m) => o.modes.includes(m.id));
   if (!modes.length) return { ok: false, errors: [{ message: t('Seçilen işletme modu yok') }], pages: [] };
   const ex = existingPages(d);
   const keys = new Set(modes.map((m) => pageKey(m.id)));

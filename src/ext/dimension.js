@@ -232,13 +232,27 @@ async function dialog() {
   dlg?.classList?.add('wide'); // 13 sütunlu cetvel ve seçicilik çiftleri dar pencerede kaydırmanın dışında kalıyordu
   try { await H.openDlg((f, resolve, close) => {
     const D = { ...st.dim }, PR = { ...st.prot };
-    const sel = (opts, cur, on) => { const s = h('select', { onchange: () => on(s.value) }); for (const [v, l] of opts) s.append(h('option', { value: v, selected: String(cur) === String(v) }, l)); return s; };
-    const chk = (obj, k, label, title = '') => { const c = h('input', { type: 'checkbox', checked: !!obj[k], onchange: () => { obj[k] = c.checked; } }); return h('label', { title, style: 'display:inline-flex;gap:4px;align-items:center;margin-right:10px' }, c, label); };
-    const numIn = (obj, k, w = 60) => { const i = h('input', { type: 'number', step: 'any', value: obj[k] ?? '', style: `width:${w}px`, onchange: () => { obj[k] = i.value === '' ? '' : +i.value; } }); return i; };
+    // Gösterilen sonuç eski ayarındır: atılır. stale: kullanıcı bir sonuç görmüştü; yenisi gösterilmeden uygulanmaz ve dışa aktarılmaz
+    let stale = false;
+    const changed = () => { if (!R) return; R = null; stale = true; out.replaceChildren(); info.textContent = t('Ayarlar değişti: yeniden "Hesapla"ya basın.'); };
+    const save = () => { H.saveProject?.(); changed(); };
+    /** Uygula / CSV: güncel sonuç; önizlemesi eskidiyse yenisini gösterir ve null döner */
+    const current = () => {
+      if (R) return R;
+      const again = stale;
+      run();
+      if (!R || !again) return R;
+      H.toast(t('Ayarlar değişti: yeni sonuç gösterildi. Denetleyip düğmeye yeniden basın.'), true);
+      return null;
+    };
+    const sel = (opts, cur, on) => { const s = h('select', { onchange: () => { on(s.value); changed(); } }); for (const [v, l] of opts) s.append(h('option', { value: v, selected: String(cur) === String(v) }, l)); return s; };
+    const chk = (obj, k, label, title = '') => { const c = h('input', { type: 'checkbox', checked: !!obj[k], onchange: () => { obj[k] = c.checked; if (!['engine', 'findings', 'report'].includes(k)) changed(); } }); return h('label', { title, style: 'display:inline-flex;gap:4px;align-items:center;margin-right:10px' }, c, label); };
+    const numIn = (obj, k, w = 60) => { const i = h('input', { type: 'number', step: 'any', value: obj[k] ?? '', style: `width:${w}px`, onchange: () => { obj[k] = i.value === '' ? '' : +i.value; changed(); } }); return i; };
     const panelSel = sel([['', '—'], ...P.list.map((p) => [p.name, p.name])], D.panel, (v) => { D.panel = v; });
     const out = h('div', { style: 'max-height:52vh;overflow:auto;margin-top:6px' });
     const info = h('p', { class: 'muted', style: 'font-size:11px;margin:4px 0' }, t('Ayarları seçip "Hesapla"ya basın. Sonuç uygulanmadan önce gösterilir.'));
     const run = () => {
+      R = null; stale = false; out.replaceChildren();
       try { R = dimensionWith(P, { ...providers({ dim: D, prot: PR }), settings: D }); }
       catch (err) { info.textContent = t('Hesaplanamadı: {message}', { message: err.message }); return; }
       info.textContent = t('{v} · Ik kaynağı: {v2}{v3}', { v: summaryText(R), v2: R.sc ? t('kısa devre hesabı (işletme modları)') : t('pano Ze / Ik3'), v3: R.issues.length ? ' · ' + R.issues.map((i) => i.text).join('; ') : '' });
@@ -248,7 +262,7 @@ async function dialog() {
     const renderResults = () => {
       const rows = R.rows.map((r) => {
         const tgt = targetOf(P, r);
-        const lock = h('input', { type: 'checkbox', checked: !!tgt?.sizeLock, title: t('Kesit kilidi (kullanıcı değeri korunur)'), onchange: () => { if (tgt) { tgt.sizeLock = lock.checked || undefined; if (!lock.checked) delete tgt.sizeLock; H.saveProject?.(); } } });
+        const lock = h('input', { type: 'checkbox', checked: !!tgt?.sizeLock, title: t('Kesit kilidi (kullanıcı değeri korunur)'), onchange: () => { if (tgt) { tgt.sizeLock = lock.checked || undefined; if (!lock.checked) delete tgt.sizeLock; save(); } } });
         const st4 = ['c1', 'c2', 'c3', 'c4'].map((k) => h('td', { style: `color:${ST_COLOR[r.criteria[k].status]};white-space:nowrap`, title: r.criteria[k].lines.join('\n') }, statusText(r.criteria[k].status)));
         return h('tr', { title: r.notes.join('\n') },
           h('td', {}, lock), h('td', {}, r.pano), h('td', {}, r.no), h('td', { style: 'max-width:140px;overflow:hidden;text-overflow:ellipsis' }, r.desc),
@@ -268,10 +282,10 @@ async function dialog() {
     };
     const protRows = () => P.list.map((pn) => {
       pn.spd = pn.spd && typeof pn.spd === 'object' ? pn.spd : {};
-      const sysSel = sel([['', t('(üstten / ağdan)')], ...SYSTEMS.map((s) => [s, s])], pn.sys || '', (v) => { if (v) pn.sys = v; else delete pn.sys; H.saveProject?.(); });
-      const spdSel = sel([['', t('yok')], ...SPD_TYPES.map((tl) => [tl, t('Tip {tl}', { tl })])], pn.spd.type || '', (v) => { pn.spd.type = v; H.saveProject?.(); });
-      const ch = (k, tl) => { const c = h('input', { type: 'checkbox', checked: !!pn[k], title: tl, onchange: () => { pn[k] = c.checked; H.saveProject?.(); } }); return c; };
-      const ni = (o, k, w = 52) => { const i = h('input', { type: 'number', step: 'any', value: o[k] ?? '', style: `width:${w}px`, onchange: () => { o[k] = i.value === '' ? '' : +i.value; H.saveProject?.(); } }); return i; };
+      const sysSel = sel([['', t('(üstten / ağdan)')], ...SYSTEMS.map((s) => [s, s])], pn.sys || '', (v) => { if (v) pn.sys = v; else delete pn.sys; save(); });
+      const spdSel = sel([['', t('yok')], ...SPD_TYPES.map((tl) => [tl, t('Tip {tl}', { tl })])], pn.spd.type || '', (v) => { pn.spd.type = v; save(); });
+      const ch = (k, tl) => { const c = h('input', { type: 'checkbox', checked: !!pn[k], title: tl, onchange: () => { pn[k] = c.checked; save(); } }); return c; };
+      const ni = (o, k, w = 52) => { const i = h('input', { type: 'number', step: 'any', value: o[k] ?? '', style: `width:${w}px`, onchange: () => { o[k] = i.value === '' ? '' : +i.value; save(); } }); return i; };
       return h('tr', {}, h('td', {}, pn.name), h('td', {}, sysSel), h('td', {}, ni(pn, 'Ra')), h('td', {}, ch('imd', t('IT: yalıtım izleme cihazı var'))), h('td', {}, ch('mainRcdS', t('Ana KAK S tipi (gecikmeli)'))),
         h('td', {}, spdSel), h('td', {}, ni(pn.spd, 'Up', 46)), h('td', {}, ni(pn.spd, 'Uc', 52)), h('td', {}, ni(pn.spd, 'lead', 46)));
     });
@@ -297,12 +311,11 @@ async function dialog() {
       info, out,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { saveIfChanged({ dim: D, prot: PR }); run(); } }, t('Hesapla')),
-        h('button', { class: 'btn', type: 'button', onclick: () => { if (!R) run(); if (R) guard(() => exportCsv(R)); } }, 'CSV'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { const r = current(); if (r) guard(() => exportCsv(r)); } }, 'CSV'),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
           saveState({ dim: D, prot: PR });
-          if (!R) run();
-          if (!R) return;
+          if (!current()) return;
           const { done, labels } = applyToProject(R), gone = done.filter((d) => d.i2tOld).map((d) => `${d.pano}/${d.no}`), note = [gone.length ? t('Elle girilen I²t önceki şaltere aitti, silindi: {list}. Yeni şalterin değerini PANO penceresinde girin.', { list: gone.join(', ') }).replace(/[.。]$/, '') : '', done.length && mdoc()?.order ? labelReport(mdoc(), labels) : ''].filter(Boolean).join('. ');
           const lost = R.issues.find((i) => i.code === 'lostRoute')?.text;
           H.toast((done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map(changeText).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler kontrol edilemedi') : lost ? t('Değişiklik yok') : t('Değişiklik yok — tüm kesitler uygun')) + (lost ? `. ${lost}` : ''));
