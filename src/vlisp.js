@@ -735,7 +735,7 @@ export function installVlisp(lisp, host) {
   d('VLAX-PUT-PROPERTY', ([o, p, v]) => putProp(o, p, v, 'vlax-put-property'));
   d('VLAX-GET', ([o, p]) => toLisp(getProp(o, p, 'vlax-get')));
   d('VLAX-PUT', ([o, p, v]) => putProp(o, p, v, 'vlax-put'));
-  d('VLAX-PROPERTY-AVAILABLE-P', ([o, p, chk]) => { if (app.isRef(o) && !app.isEnt(o)) { try { app.getX(o, propName(p)); return T; } catch { return null; } } const it = vlaItem(o, 'vlax-property-available-p'); const P = PROPS[propName(p)]; return (truthy(chk) ? canSet(P, it.e) : hasProp(P, it.e)) ? T : null; });
+  d('VLAX-PROPERTY-AVAILABLE-P', ([o, p, chk]) => { if (app.isRef(o) && !app.isEnt(o)) { if (truthy(chk)) return app.canPut(o, propName(p)) ? T : null; try { app.getX(o, propName(p)); return T; } catch { return null; } } const it = vlaItem(o, 'vlax-property-available-p'); const P = PROPS[propName(p)]; return (truthy(chk) ? canSet(P, it.e) : hasProp(P, it.e)) ? T : null; });
   for (const name of Object.keys(PROPS)) { // ek özellikler: src/vlaapp.js
     const up = name.toUpperCase();
     d('VLA-GET-' + up, ([o]) => getProp(o, name, 'vla-get-' + name));

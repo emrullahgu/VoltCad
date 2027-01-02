@@ -343,22 +343,22 @@ async function insert(eng) {
   const base = raw.replace(/^.*[\\/]/, '').replace(/\.dwg$/i, '');
   let name = findKey(D.blocks, raw) ?? findKey(D.blocks, base);
   if (!name) { const s = SYMBOLS.find((x) => x.name === raw.toUpperCase()); if (!s) throw new LispError(t('blok bulunamadı: {name}', { name: raw })); ensureSymbolBlock(D, s.name); name = s.name; }
-  let sx = null, sy = null, rot = null, p = null;
+  let sx = null, sy = null, sz = null, rot = null, p = null;
   while (!p) {
     const r = await eng.ask(t('Ekleme noktası: '), { kws: ['Scale', 'X', 'Y', 'Z', 'Rotate', 'Basepoint'] });
     if (r.end) return;
-    if (r.p) p = r.p; else if (r.kw === 'Scale') sx = sy = await eng.val(t('Ölçek: '), { def: 1 }); else if (r.kw === 'X') sx = await eng.val(t('X ölçeği: '), { def: 1 }); else if (r.kw === 'Y') sy = await eng.val(t('Y ölçeği: '), { def: 1 }); else if (r.kw === 'Rotate') rot = (await eng.val(t('Açı: '), { def: eng.ucsA / D2R, angle: 'dir' })) * D2R; else if (r.kw === 'Z') await eng.val('', { def: 1 }); else throw new LispError(t('INSERT: bilinmeyen seçenek "{tok}"', { tok: r.kw }));
+    if (r.p) p = r.p; else if (r.kw === 'Scale') sx = sy = sz = await eng.val(t('Ölçek: '), { def: 1 }); else if (r.kw === 'X') sx = await eng.val(t('X ölçeği: '), { def: 1 }); else if (r.kw === 'Y') sy = await eng.val(t('Y ölçeği: '), { def: 1 }); else if (r.kw === 'Rotate') rot = (await eng.val(t('Açı: '), { def: eng.ucsA / D2R, angle: 'dir' })) * D2R; else if (r.kw === 'Z') sz = await eng.val(t('Z ölçeği: '), { def: 1 }); else throw new LispError(t('INSERT: bilinmeyen seçenek "{tok}"', { tok: r.kw }));
   }
   if (explode) { if (sx == null) sx = sy = await eng.val(t('Ölçek: '), { base: p, def: 1 }); }
   else {
-    if (sx == null) { const r = await eng.ask(t('X ölçeği <1>: '), { base: p, num: true, kws: ['Corner', 'XYZ'] }); if (r.kw === 'XYZ') { sx = await eng.val(t('X ölçeği: '), { def: 1 }); sy = await eng.val(t('Y ölçeği: '), { def: sx }); await eng.val(t('Z ölçeği: '), { def: sx }); } else if (r.kw) { [sx, sy] = eng.uVec(p, await eng.point(p)); } else if (r.p) [sx, sy] = eng.uVec(p, r.p); else sx = r.end ? 1 : r.n; }
+    if (sx == null) { const r = await eng.ask(t('X ölçeği <1>: '), { base: p, num: true, kws: ['Corner', 'XYZ'] }); if (r.kw === 'XYZ') { sx = await eng.val(t('X ölçeği: '), { def: 1 }); sy = await eng.val(t('Y ölçeği: '), { def: sx }); sz = await eng.val(t('Z ölçeği: '), { def: sx }); } else if (r.kw) { [sx, sy] = eng.uVec(p, await eng.point(p)); } else if (r.p) [sx, sy] = eng.uVec(p, r.p); else sx = r.end ? 1 : r.n; }
     if (sy == null) sy = await eng.val(t('Y ölçeği <X>: '), { base: p, def: sx });
   }
   if (rot == null) { const r = await eng.ask(t('Açı <0>: '), { base: p, num: true, angle: 'dir' }); rot = r.p ? ang(p, r.p) : r.n == null ? eng.ucsA : r.n * D2R; }
   // ATTREQ 1: sabit/ön ayarlı olmayan her öznitelik için istem (sıra bloktaki tanım sırası)
   const defs = explode ? [] : attdefList(D.blocks.get(name)).filter((d) => !d.modes?.constant), values = {};
   if (Number(eng.getVar('ATTREQ') ?? 1)) for (const d of defs) { if (d.modes?.preset) continue; if (await eng.scriptEnd()) break; const v = await eng.line(`${d.prompt || d.tag} <${d.def ?? d.value ?? ''}>: `); if (v != null && v !== '') values[d.tag] = v; }
-  const r = planInsert(D, name, { pt: p, sx, sy, rotation: rot, explode, values, unitScale: false, props: eng.props() });
+  const r = planInsert(D, name, { pt: p, sx, sy, sz, rotation: rot, explode, values, unitScale: false, props: eng.props() });
   if (r.error) throw new LispError(r.error);
   for (const e of r.entities) if (e.insertionPoint && e.type === 'INSERT' && p[2]) e.insertionPoint.z = p[2];
   eng.add(t('Blok ekle'), r.entities); eng.setVar('INSNAME', name);
