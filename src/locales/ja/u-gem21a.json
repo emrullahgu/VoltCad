@@ -1,0 +1,7 @@
+{
+  "THDi3 = %{thd3} ile etkin akım {I} A, {v} = {In} A değerini aşabilir — kontrol edilemedi. HARMONIK penceresine devrenin satırını ya da daha büyük bir şalter girin": "THDi3 = {thd3}% では実効電流 {I} A が {v} = {In} A を超える可能性があります — 確認できません。HARMONIK ウィンドウに回路の行を入力するか、より大きい遮断器を入力してください",
+  "alt KAK da S tipi": "下位RCDもS形",
+  "{name}: üst pano {name2} ana KAK'ı ile devre KAK'ları ({list}) arasında seçicilik yok — {text}": "{name}: 上位分電盤{name2}の主RCDと回路RCD（{list}）の間に選択性がありません — {text}",
+  "kg (B.52.18/19; paralel kablo sayısı arttı, yeniden girin)": "kg（B.52.18/19、並列ケーブル数が増えたため再入力してください）",
+  "D1/D2: gömülü kablolar için gruplama katsayısı (B.52.18 / B.52.19, kablo aralığına göre); paralel kablolar sayıya katılır. Boş: 1": "D1/D2: 地中ケーブルの集合係数（B.52.18 / B.52.19、ケーブル間隔による）。並列ケーブルも本数に含めます。空欄: 1"
+}

@@ -12,6 +12,7 @@
 import { qpModel, TYPE_TR, entLength, entArea } from './qprops.js';
 import { wcmatch, layerNameOk } from './ops.js';
 import { KINDS as PANEL_KINDS, computeProject, computePanel, cableName, RCD_TYPES } from './panel.js';
+import { markKg } from './ampacity.js';
 import { applyCableText, forgetCable, setSection } from './cabletext.js';
 import { validateRecord, KINDS as CAT_KINDS, LAYER_LABEL } from './catalog.js';
 import { fieldValue } from './reports.js';
@@ -358,7 +359,8 @@ export function circuitPlan(project, changes) {
       prev[k] = Object.prototype.hasOwnProperty.call(c, k) ? clone(c[k]) : undefined;
     }
     if (!Object.keys(set).length) continue;
-    const end = settleCircuit(c, set);
+    const end = settleCircuit(c, set), n0 = +c.n || 1;
+    if ((+end.n || 1) > n0) markKg(end, [list[pi]], n0); // panel-ui.js ile aynı
     if (+set.i2t > 0 && !(+end.In > 0)) errors.push({ key: ch.key, message: t('I²t tek bir şalterin değeridir: önce "In A" alanında anma akımını seçin') });
     for (const k of new Set([...Object.keys(c), ...Object.keys(end)])) if (!(k in set) || end[k] !== set[k]) {
       if (JSON.stringify(end[k]) === JSON.stringify(c[k]) && !(k in set)) continue;

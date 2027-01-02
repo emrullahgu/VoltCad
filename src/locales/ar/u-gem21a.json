@@ -1,0 +1,7 @@
+{
+  "THDi3 = %{thd3} ile etkin akım {I} A, {v} = {In} A değerini aşabilir — kontrol edilemedi. HARMONIK penceresine devrenin satırını ya da daha büyük bir şalter girin": "مع THDi3 = {thd3}% قد يتجاوز التيار الفعّال {I} A القيمة {v} = {In} A — تعذّر التحقق. أدخل صف الدارة في نافذة HARMONIK أو قاطعًا أكبر",
+  "alt KAK da S tipi": "RCD الأدنى أيضًا من النوع S",
+  "{name}: üst pano {name2} ana KAK'ı ile devre KAK'ları ({list}) arasında seçicilik yok — {text}": "{name}: لا توجد انتقائية بين RCD الرئيسي للوحة الأم {name2} وRCD الدارات ({list}) — {text}",
+  "kg (B.52.18/19; paralel kablo sayısı arttı, yeniden girin)": "kg (B.52.18/19؛ زاد عدد الكابلات المتوازية، أعد الإدخال)",
+  "D1/D2: gömülü kablolar için gruplama katsayısı (B.52.18 / B.52.19, kablo aralığına göre); paralel kablolar sayıya katılır. Boş: 1": "D1/D2: معامل التجميع للكابلات المدفونة (B.52.18 / B.52.19، حسب تباعد الكابلات)؛ تُحتسب الكابلات المتوازية ضمن العدد. فارغ: 1"
+}

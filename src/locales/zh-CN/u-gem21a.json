@@ -1,0 +1,7 @@
+{
+  "THDi3 = %{thd3} ile etkin akım {I} A, {v} = {In} A değerini aşabilir — kontrol edilemedi. HARMONIK penceresine devrenin satırını ya da daha büyük bir şalter girin": "THDi3 = {thd3}% 时，有效值电流 {I} A 可能超过 {v} = {In} A — 无法校核。请在 HARMONIK 窗口中输入该回路的行，或输入更大的断路器",
+  "alt KAK da S tipi": "下级 RCD 也是 S 型",
+  "{name}: üst pano {name2} ana KAK'ı ile devre KAK'ları ({list}) arasında seçicilik yok — {text}": "{name}：上级配电箱 {name2} 的总 RCD 与回路 RCD（{list}）之间无选择性 —— {text}",
+  "kg (B.52.18/19; paralel kablo sayısı arttı, yeniden girin)": "kg（B.52.18/19；并联电缆数量已增加，请重新输入）",
+  "D1/D2: gömülü kablolar için gruplama katsayısı (B.52.18 / B.52.19, kablo aralığına göre); paralel kablolar sayıya katılır. Boş: 1": "D1/D2：埋地电缆的成组系数 (B.52.18 / B.52.19，按电缆间距)；并联电缆计入数量。空：1"
+}

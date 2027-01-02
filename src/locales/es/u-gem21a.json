@@ -1,0 +1,7 @@
+{
+  "THDi3 = %{thd3} ile etkin akım {I} A, {v} = {In} A değerini aşabilir — kontrol edilemedi. HARMONIK penceresine devrenin satırını ya da daha büyük bir şalter girin": "Con THDi3 = {thd3} % la corriente eficaz {I} A puede superar {v} = {In} A — no se pudo comprobar. Introduzca la fila del circuito en la ventana HARMONIK o un interruptor mayor",
+  "alt KAK da S tipi": "el diferencial aguas abajo también es tipo S",
+  "{name}: üst pano {name2} ana KAK'ı ile devre KAK'ları ({list}) arasında seçicilik yok — {text}": "{name}: no hay selectividad entre el diferencial general del cuadro padre {name2} y los diferenciales de los circuitos ({list}) — {text}",
+  "kg (B.52.18/19; paralel kablo sayısı arttı, yeniden girin)": "kg (B.52.18/19; aumentó el número de cables en paralelo, introdúzcalo de nuevo)",
+  "D1/D2: gömülü kablolar için gruplama katsayısı (B.52.18 / B.52.19, kablo aralığına göre); paralel kablolar sayıya katılır. Boş: 1": "D1/D2: factor de agrupamiento para cables enterrados (B.52.18 / B.52.19, según la separación entre cables); los cables en paralelo cuentan en el número. Vacío: 1"
+}
