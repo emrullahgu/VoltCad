@@ -38,8 +38,8 @@ import { given, lvVolt, cosGiven } from '../verdict.js';
 import { phaseDrops } from '../feedvd.js';
 import { feederBuswayZ } from '../sc60909.js';
 import { srcMissText, feedMissText, loopMissText, netUnkText, recordIssueText, misfitText, wstWhyText } from '../rules/panel-level.js';
-import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN, MAGNETIC, typicalCurve } from '../ampacity.js';
-import { computeProject, panelBusIz, RATINGS, mainSelDevice, feederRow, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
+import { izCorrected, izMissText, groupWith, kgStale, markKg, insulationOf, hasTable, hotFactor, CMIN, MAGNETIC, typicalCurve } from '../ampacity.js';
+import { computeProject, panelBusIz, limitI, RATINGS, mainSelDevice, feederRow, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
 import { normalizeTccDevice, tripIa, iaFor, assumedIi, overloadSet, tccFromLegacy, deviceLabel } from '../tcc/devices.js';
 import { isMccbRow, rowIi, rowDeviceSel, rowSelDevice, rowRecordState, mainRecordState, selectivity, levelText, levelTextOut } from '../selectivity.js';
 import { kValues, deviceOf, modelOf, MCB_CURVES, letThrough, loopImpedance, withstandVerdict, withstandWhy, withstandLimits, wholeRange, reducedNeutral, icnOf, buswayWithstand, conventionalI2 } from './withstand.js';
@@ -164,8 +164,8 @@ export function izOf(pn, row, S, n = 1, loaded = 3, user = row) {
   if (row.busway) { const q = panelBusIz(row.busway); return { manual: true, busway: true, ins: '', method: '', Iz0: q.In, IzTot: q.Iz, kt: q.k, kg: 1, bw: q, izMiss: q.miss, izUnk: q.miss.length > 0 }; } // panel.js ampCheck ile aynı: Iz = In·kT·kH·kM
   const ins = row.ins || insulationOf(row.cable);
   const method = row.method || pn.method || 'C';
-  const gRaw = row.group || pn.group, g0 = given(gRaw) || gRaw == null ? (+gRaw || 1) + n - 1 : gRaw;
-  const o = { ins, method, loaded, ambient: pn.ambient, ground: row.groundTemp ?? pn.groundTemp, group: g0, groupMode: pn.groupMode, kgBuried: row.kgBuried || pn.kgBuried, ksoil: row.ksoil || pn.ksoil };
+  const kgBuried = row.kgBuried || pn.kgBuried, n0 = Math.max(1, Math.round(num(user?.n, 1)));
+  const o = { ins, method, loaded, ambient: pn.ambient, ground: row.groundTemp ?? pn.groundTemp, group: groupWith(row.group || pn.group, n), groupMode: pn.groupMode, kgBuried, kgOld: kgStale(user, kgBuried, n) || (n > n0 && !kgStale(user, kgBuried, Infinity)) /* girilen kg şimdiki paralel sayısı içindir */, ksoil: row.ksoil || pn.ksoil };
   const uIz = pos(user?.Iz);
   if ((row.mat || 'Cu') !== 'Cu' || uIz || !hasTable(ins)) return { manual: true, ins, method, Iz0: uIz, IzTot: uIz, why: (row.mat || 'Cu') !== 'Cu' ? t('Al iletken') : !hasTable(ins) ? t('60 °C kauçuk yalıtım') : t('Iz elle girilmiş') };
   const r = izCorrected(S, o);
@@ -178,7 +178,7 @@ export function izOf(pn, row, S, n = 1, loaded = 3, user = row) {
  * kalabalık uçta da aynı akımı taşır. Bir ucun düzeltme girdisi eksikse sonuç yalnız üst sınırdır.
  */
 function rowIz(X, S, n) {
-  const a = izOf(X.pn, X.row, S, n, X.loaded, X.target);
+  const a = izOf(X.pn, X.child ? { ...X.row, method: X.target.method } : X.row /* PANO küçük Iz′'li ucun yöntemini satıra yazar; üst uç kendi yöntemiyle */, S, n, X.loaded, X.target);
   if (!X.child || a.busway || a.IzTot == null) return a;
   const b = izOf(X.child, X.target, S, n, X.loaded, X.target);
   if (b.IzTot == null || b.manual !== a.manual) return a;
@@ -199,7 +199,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list, childSys
   // işletme modunda o modun giriş akımı (panel.js netLoad → row.Imax). Yük akışı aynı yükü düşen gerilimde biraz büyük bulur: yazılır, ama Ib yerine geçmez.
   const ibLf = typeof opts.ib === 'function' ? pos(opts.ib(pn, row)) : null;
   const lfOnly = ibLf != null && !!row.missing?.includes('cos') && !!vfdOfRow(row); // sürücülü yükte cos φ yerine giriş güç katsayısı: cetvel akımı yok
-  const Ib = lfOnly ? ibLf : Math.max(num(row.I, 0), num(row.Imax, 0)); // tali pano beslemesinde en yüklü faz
+  const Ib = lfOnly ? ibLf : Math.max(num(row.I, 0), num(limitI(row, pos(row.IrUsed) ?? pos(row.InUsed)), 0)); // tali pano beslemesinde en yüklü faz
   const Ilow = row.missing?.includes('U') ? 0 : (num(row.Pel, 0) * 1000) / ((three ? Math.sqrt(3) : 1) * U * (cosGiven(row.cos) ? +row.cos : 1)); // eksik girdide bilinen yükün akımı: alt sınır
   const Ivd = lfOnly ? ibLf : row.loadMode ? Ib : num(row.I, Ilow); // %e dengeli yük akımıyla (panel.js ile aynı)
   const userIn = pos(target.In);
@@ -213,8 +213,10 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list, childSys
   const hT = row.spare || typeof opts.thd?.total !== 'function' ? null : opts.thd.total(pn, row); // HARMONIK satırı yoksa null
   const thdi = hT == null ? 0 : Math.max(pos(hT) ?? 0, pos(opts.thd(pn, row)) ?? 0, pos(target.thd3) ?? 0); // THDi hiçbir zaman THDi3'ten küçük değildir (elle girilen daha büyükse o)
   const F = rmsFactor(thdi), Irms = Ib * F;
+  // HARMONIK satırı yokken elle girilen THDi3: cetvelin Ib'si temel bileşense etkin akım en az budur (2024: I3/I1, 2009: I3/Irms). Kablo Ek E ile ayrıca denetlenir; şalter bununla "uygun" denmeden önce sınanır
+  const h3 = hT == null && !row.spare ? (pos(target.thd3) ?? 0) / 100 : 0, Ihand = h3 > 0 ? Ib * (st.annexE === '2024' ? Math.hypot(1, h3) : 1 / Math.sqrt(1 - Math.min(h3, 0.99) ** 2)) : 0, Idev = Math.max(Irms, Ihand);
   // otomatik In (PANO: temel bileşenden) harmonikle yetmiyorsa "cihazı da boyutlandır" onu da yazar
-  if (st.sizeDevice && In != null && In < Irms - 1e-9 && (userIn || (F > 1 && !row.virtual)) && nextRating(Irms)) { In = nextRating(Irms); inChanged = true; }
+  if (st.sizeDevice && In != null && In < Idev - 1e-9 && (userIn || (Idev > Ib && !row.virtual)) && nextRating(Idev)) { In = nextRating(Idev); inChanged = true; }
   const devRow = { ...row, InUsed: In, tcc: target.tcc ?? row.tcc, catalogId: target.catalogId ?? row.catalogId, i2t: inChanged || !userIn ? null : target.i2t ?? row.i2t /* değer eski cihazındır; In otomatikken cihaz belli değildir */, devKind: target.devKind ?? row.devKind, Ii: target.Ii ?? row.Ii };
   const dev = deviceOf(devRow, { catalog: opts.catalog, In });
   const model = modelOf(dev);
@@ -271,6 +273,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list, childSys
   // tali pano beslemesi: kendi HARMONIK satırı yoksa alt devrelerin bilinen harmoniği toplanmış olabilir (en kötü durum)
   const alt = row.virtual && hT == null && !thdHand ? opts.thd?.child?.(pn, row) : null;
   if (alt) freeLoads.push({ thd: alt.THDi, thd3: alt.THDi3n, Irms: Ib * rmsFactor(alt.THDi), annex: annexOf(alt.THDi3n, alt.THDi), alt: true });
+  if (Ihand > Irms) freeLoads.push({ thd3: 100 * h3, Irms: Ihand, annex: null, hand: true });
   // gerilim düşümü sınırları
   let lim = num(row.lim), limT = num(row.limT);
   if (st.normProfile === 'IEC') {
@@ -390,7 +393,8 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null, pen = nu
       });
       if (kotu) {
         c1.status = 'unchecked';
-        if (kotu.alt) hot(c1, t('Alt panodaki devrelerin harmoniği bu beslemede toplanırsa (THDi = %{thd}, THDi3 = %{thd3}) Ö1 sağlanmaz — kontrol edilemedi. Beslemeye kendi HARMONIK satırını girin (ör. {example})', { thd: nf(kotu.thd, 1), thd3: nf(kotu.thd3, 1), example: `${X.pn.name}/${X.row.no}` }));
+        if (kotu.hand) hot(c1, t('THDi3 = %{thd3} ile etkin akım {I} A, {v} = {In} A değerini aşabilir — kontrol edilemedi. HARMONIK penceresine devrenin satırını ya da daha büyük bir şalter girin', { thd3: nf(kotu.thd3, 1), I: nf(kotu.Irms, 1), v: X.setN, In: nf(X.Iset, 1) }));
+        else if (kotu.alt) hot(c1, t('Alt panodaki devrelerin harmoniği bu beslemede toplanırsa (THDi = %{thd}, THDi3 = %{thd3}) Ö1 sağlanmaz — kontrol edilemedi. Beslemeye kendi HARMONIK satırını girin (ör. {example})', { thd: nf(kotu.thd, 1), thd3: nf(kotu.thd3, 1), example: `${X.pn.name}/${X.row.no}` }));
         else hot(c1, t('HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi = %{thd}, THDi3 = %{thd3} ile Ö1 sağlanmaz — kontrol edilemedi. Satırın adını "pano/devre no" biçiminde yazın (ör. {example})', { list: X.harmFree.map((x) => x.label).join(', '), thd: nf(kotu.thd, 1), thd3: nf(kotu.thd3, 1), example: `${X.pn.name}/${X.row.no}` }));
       }
     }
@@ -649,6 +653,10 @@ export function dimensionRow(args) {
             const e = evalIdx.get(`${c.S}|${c.n}`) || evaluateCandidate(X, c.S, c.n);
             if (okSome(e)) { alt = e; break; }
           }
+          // sağlanamayan bir ölçüt varken kablo küçültülmez (ö4'te düşüm daha da büyürdü): ya bugünkü kalır ya büyüğü seçilir
+          if (alt && !noS && alt.S * alt.n < Scur * nCur - 1e-9) {
+            alt = stdCur && okSome(cur) ? null : candidateList(st, { minTot: Scur * nCur }).map((c) => evaluateCandidate(X, c.S, c.n)).find(okSome) ?? null;
+          }
         }
         const names = never.map((k) => t('ölçüt {v1} ({v2})', { v1: k.slice(1), v2: lowerFirst(CRITERIA[k]) })).join(', ');
         if (alt) { chosen = alt; mode = 'partial'; notes.push(t('{v1} hiçbir kesitle (en büyük kesit / paralel sayısı sınırında) sağlanamıyor — diğer ölçütleri sağlayan kesit seçildi; koruma cihazını, eğriyi, KAK\'ı ya da besleme empedansını gözden geçirin', { v1: names || t('Bazı ölçütler') })); }
@@ -710,7 +718,10 @@ function targetOf(list, pn, row, index) {
   child.feeder = child.feeder || {};
   return child.feeder;
 }
-function applyTo(target, r, three) {
+/** ends: kablonun denetlendiği pano(lar) */
+function applyTo(target, r, three, ends) {
+  const n0 = Math.max(1, Math.round(num(target.n, 1)));
+  if (r.to.n > n0) markKg(target, ends, n0); // elle girilen kg önceki sayı içindi
   if (+target.S !== r.to.S || neutralS(target) !== r.to.SN) forgetCable(target); // katalog kaydı eski kablonundur
   target.S = r.to.S;
   if (r.to.n > 1) target.n = r.to.n; else if (target.n != null) target.n = 1;
@@ -752,6 +763,7 @@ export function dimensionProject(project, opts = {}) {
   const origFeeder = new Map(work.map((p) => [p.name, { S: pos(p.feeder?.S), n: Math.max(1, Math.round(num(p.feeder?.n, 1))), Spe: pos(p.feeder?.Spe) ?? pos(p.feeder?.S), SN: neutralS(p.feeder), cable: p.feeder?.cable, In: num(p.feeder?.In, 0) }]));
   let rows = [], iterations = 0, converged = false, res = null, sc = null;
   const refresh = typeof opts.ib?.refresh === 'function' ? opts.ib.refresh : null, floor = new Map(), ib0 = new Map(); // floor: küçültülünce yük akışı 1,05·In'i aşan satırın en küçük toplam kesiti; ib0: özgün kesitlerle yük akışı
+  const fit0 = new Set(), feedKey = new Map(); // fit0: özgün şebekeyle bütün ölçütleri sağlayan kesiti olan satırlar; feedKey: tali pano → besleme satırı
   opts = { ...opts, floor };
   let stale = false; // önceki turda kesit değişti: ilk kablonun akımı artık geçerli değildir
   for (let it = 0; it < st.maxIter; it++) {
@@ -776,6 +788,15 @@ export function dimensionProject(project, opts = {}) {
         rows.push(out);
         const o0 = out.virtual ? origFeeder.get(out.child) : orig.get(keyOf(p.name, index)), k = keyOf(p.name, index), tot = out.to.S * out.to.n;
         if (!it) ib0.set(k, out.ibLf);
+        const stuck = ['partial', 'none'].includes(out.mode);
+        if (!it && !stuck) fit0.add(k);
+        if (out.virtual) feedKey.set(out.child, [k, origFeeder.get(out.child), target]);
+        // küçültme bir satırı çözümsüz bıraktıysa o satır ve üstündeki beslemeler özgün kesitinden küçük seçilmez
+        if (stuck && !st.onlyIncrease && fit0.has(k)) {
+          const geri = (key, o, S) => { const T = o?.S * o?.n; if (S < T - 1e-9 && !(floor.get(key) >= T)) { floor.set(key, T); changes++; } };
+          geri(k, o0, tot);
+          for (let q = p, g = 0; q && g < 50; g++) { const f = feedKey.get(q.name); if (f) geri(f[0], f[1], f[2].S * (f[2].n || 1)); q = work.find((x) => x.name === q.parent); }
+        }
         // küçültme kendi yarattığı aşımla bitmez: daha büyük kesit denenir. Özgün kabloda da aşılıyorsa bu kablonun kesiti çözmez, aranmaz
         const I0 = ib0.get(k), lim = (1.05 * out.Iset) / (out.Irms > 0 ? out.Irms / out.Ib : 1) /* harmonikli devrede denetlenen akım Irms'tir */, T0 = o0?.S * o0?.n;
         if (refresh && !out.evalOnly && !out.changed /* akım bu kesitle bulundu */ && out.criteria.c1.lfTrip && tot < T0 - 1e-9 && I0 > 0 && I0 <= lim) {
@@ -783,7 +804,7 @@ export function dimensionProject(project, opts = {}) {
           const y = 1 / T0 + ((lim - I0) / (out.ibLf - I0)) * (1 / tot - 1 / T0);
           floor.set(k, Math.min(T0, Math.max(tot * (1 + 1e-6), 0.9 / y))); changes++;
         }
-        if (out.changed) { applyTo(target, out, out.three); changes++; }
+        if (out.changed) { applyTo(target, out, out.three, [p, out.virtual ? work.find((x) => x.name === out.child) : null]); changes++; }
         if (out.inChanged) { target.In = out.In; changes++; }
       });
     }
@@ -899,7 +920,7 @@ export function applyDimension(project, R, { panels = null } = {}) {
     else { target = pn.circuits?.[ch.index]; if (!target || rowKey(target, ch.index) !== String(ch.no)) continue; three = target.phase === '3F'; }
     if (target.sizeLock) continue;
     const before = { S: num(target.S, null), n: Math.max(1, Math.round(num(target.n, 1))), Spe: pos(target.Spe), SN: neutralS(target), cable: target.cable }, In = pos(target.In);
-    applyTo(target, { to: ch.to }, three);
+    applyTo(target, { to: ch.to }, three, [pn, ch.virtual ? list.find((p) => p.name === ch.child) : null]);
     const let0 = ch.In != null && ch.In !== In && pos(target.i2t); // elle girilen I²t değişen cihazındır
     if (let0) delete target.i2t;
     if (ch.In != null) target.In = ch.In;

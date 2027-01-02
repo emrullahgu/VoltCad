@@ -30,7 +30,8 @@ export const K = { Cu: 56, Al: 35 }; // m/(Ω·mm²) — yaygın proje kabulü (
  */
 export function voltageDrop(o) {
   const phase = o.phase === 1 ? 1 : 3;
-  const U = +o.U, cos = Math.min(1, Math.max(0.01, +o.cosphi || 1)), sin = Math.sqrt(1 - cos * cos);
+  const c0 = o.cosphi == null || o.cosphi === '' || isNaN(+o.cosphi) ? 1 : +o.cosphi; // girilmemiş: 1; girilen 0 (tam reaktif akım) 1 sayılmaz
+  const U = +o.U, cos = Math.min(1, Math.max(+o.I ? 0 : 0.01, c0)), sin = Math.sqrt(1 - cos * cos);
   const n = Math.max(1, Math.round(o.parallel || 1));
   const k = +o.k || K[o.mat] || 56;
   const L = +o.L, S = +o.S * n;

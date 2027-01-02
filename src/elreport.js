@@ -3,7 +3,7 @@
 import { PdfDoc } from './pdfdoc.js';
 import { panelBusIz, known, rowPctText, feedPctText, lowI, cosAvg, computeProject, rowStatus, rowStatusText, rcdLabel, mainRcdLabel, KINDS_SRC, SUPPLY, SUPPLY_SRC, VD_DEFAULTS } from './panel.js';
 import { voltageDrop, K } from './calc.js';
-import { methodsOut, MAGNETIC, groupModesOut, isBuried, CMIN } from './ampacity.js';
+import { methodsOut, MAGNETIC, groupModesOut, groupModeOf, isBuried, CMIN } from './ampacity.js';
 import { levelTextOut as levelText, rowDeviceText, usedDeviceText, isMccbMain, mainIiOf, mainOwnDevice, selDeviceText, catalogRecord } from './selectivity.js';
 import { assumedIi } from './tcc/devices.js';
 import { registry as EXT } from './ext-api.js';
@@ -153,7 +153,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       [tOut('Besleme'), tOut('{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}', { from: p.parent ? tOut('{panel} panosundan', { panel: p.parent }) : tOut('Kaynaktan'), cable: cableShown(p.feeder, tOut) || '—', L: f(p.feeder?.L, 1), pct: feedPctText(r, f), cum: feedPctText(r, f, true) })],
       [tOut('Güçler'), tOut('Kurulu {pk} kW × {factor} = talep {pt} kW, cosφ(ort) {cos}, talep akımı {it} A, en yüklü faz {imax} A → ana şalter 3x{main} A', { pk: f(r.Pk), factor: r.demand ? tOut('talep katsayısı {k} ({profile})', { k: f(r.demand.k, 3), profile: r.demand.profileName }) : `ks ${f(r.ks)}`, pt: f(r.Pt), cos: cosAvg(r, f), it: lowI(r, f(r.It, 1)), imax: lowI(r, f(r.Imax, 1)), main: mainAmp(r, f) ?? '?' }) + (mainModeNote(r, f, tOut) ? `. ${mainModeNote(r, f, tOut)}` : '')],
       [tOut('Faz yükleri'), tOut('L1 {l1} kW · L2 {l2} kW · L3 {l3} kW, dengesizlik %{u}', { l1: f(r.phases.L1), l2: f(r.phases.L2), l3: f(r.phases.L3), u: f(r.unbalance, 1) })],
-      [tOut('Döşeme / ortam'), tOut('{method}; {env}; gruplama {n} devre ({mode})', { method: methodsOut()[p.method || 'C'] || p.method, env: envText, n: f(p.group || 1, 0), mode: groupModesOut()[p.groupMode] || groupModesOut().bunch })],
+      [tOut('Döşeme / ortam'), tOut('{method}; {env}; gruplama {n} devre ({mode})', { method: methodsOut()[p.method || 'C'] || p.method, env: envText, n: f(p.group || 1, 0), mode: groupModesOut()[groupModeOf(p.method, p.groupMode)] || groupModesOut().bunch })],
       [tOut('Ana şalter'), mainText],
       ['Ze / Ik3 / Icn', `${zeText}; Ik3 ${ikText}; Icn ${f(icnStatus(p, r).icn ?? p.Icn, 1)} kA${icnDevText(p, r, tOut)}${icnOk}`],
     ], 8.5, 34);

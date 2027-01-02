@@ -250,7 +250,7 @@ export function cableSize(input) {
   if (!r0.InUsed) warnings.push(t('Ib ({Ib} A) standart anma akımlarının üstünde', { Ib: rd(r0.I, 1) }));
   if (kind === 'motor') warnings.push(t('MCB motoru aşırı yüke karşı korumaz: termik röle ya da motor koruma şalteri (IEC 60947-4-1) gerekir'));
   const Sin = r0.Sin ?? null, Se = r0.Se ?? null;
-  let Srec = r0.Sneed || null;
+  let Srec = r0.noSize ? null : r0.Sneed || null; // ölçütlerden birini hiçbir kesit sağlamıyorsa öneri yok
   if (Se == null) warnings.push(t('Gerilim düşümü sınırı 300 mm²\'de de sağlanamıyor: paralel kablo ya da daha yüksek gerilim düşünülmeli'));
   if (!manual && Sin == null && r0.InUsed) warnings.push(t('In ≤ Iz′ hiçbir tablo kesitinde sağlanamıyor (yöntem / gruplama koşullarında)'));
   // otomatik kesme: önerilen kesit sağlamıyorsa IZ_SECTIONS'ta sağlayan ilk kesit

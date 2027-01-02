@@ -1,0 +1,7 @@
+{
+  "THDi3 = %{thd3} ile etkin akım {I} A, {v} = {In} A değerini aşabilir — kontrol edilemedi. HARMONIK penceresine devrenin satırını ya da daha büyük bir şalter girin": "Com THDi3 = {thd3}%, a corrente eficaz {I} A pode exceder {v} = {In} A — não verificável. Informe a linha do circuito na janela HARMONIK ou um disjuntor maior",
+  "alt KAK da S tipi": "o DR a jusante também é tipo S",
+  "{name}: üst pano {name2} ana KAK'ı ile devre KAK'ları ({list}) arasında seçicilik yok — {text}": "{name}: não há seletividade entre o DR geral do quadro superior {name2} e os DRs dos circuitos ({list}) — {text}",
+  "kg (B.52.18/19; paralel kablo sayısı arttı, yeniden girin)": "kg (B.52.18/19; o número de cabos em paralelo aumentou, informe novamente)",
+  "D1/D2: gömülü kablolar için gruplama katsayısı (B.52.18 / B.52.19, kablo aralığına göre); paralel kablolar sayıya katılır. Boş: 1": "D1/D2: fator de agrupamento para cabos enterrados (B.52.18 / B.52.19, conforme o espaçamento dos cabos); cabos em paralelo entram na contagem. Vazio: 1"
+}

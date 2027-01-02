@@ -1,0 +1,7 @@
+{
+  "THDi3 = %{thd3} ile etkin akım {I} A, {v} = {In} A değerini aşabilir — kontrol edilemedi. HARMONIK penceresine devrenin satırını ya da daha büyük bir şalter girin": "Przy THDi3 = {thd3}% prąd skuteczny {I} A może przekroczyć {v} = {In} A — nie można sprawdzić. Wprowadź wiersz obwodu w oknie HARMONIK albo większy wyłącznik",
+  "alt KAK da S tipi": "RCD po stronie odbioru też jest typu S",
+  "{name}: üst pano {name2} ana KAK'ı ile devre KAK'ları ({list}) arasında seçicilik yok — {text}": "{name}: brak selektywności między głównym RCD rozdzielnicy nadrzędnej {name2} a RCD obwodów ({list}) – {text}",
+  "kg (B.52.18/19; paralel kablo sayısı arttı, yeniden girin)": "kg (B.52.18/19; wzrosła liczba kabli równoległych, wprowadź ponownie)",
+  "D1/D2: gömülü kablolar için gruplama katsayısı (B.52.18 / B.52.19, kablo aralığına göre); paralel kablolar sayıya katılır. Boş: 1": "D1/D2: współczynnik grupowania dla kabli w ziemi (B.52.18 / B.52.19, wg odstępu kabli); kable równoległe wliczają się do liczby. Puste: 1"
+}

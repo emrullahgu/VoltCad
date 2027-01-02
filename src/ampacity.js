@@ -110,6 +110,21 @@ export function tempFactor(ins, t, ground = false) {
 const KSOIL_MAX = 2;
 /** Olanaklı en düşük ortam / toprak sıcaklığı (olabilirlik sınırı, standart değeri değildir); üst uç tabloda zaten 0 katsayı verir */
 const tempOk = (v) => v >= -60;
+/** Boru / kapalı kanal (A1, A2, B1, B2): B.52.17'nin yalnız 1. satırı (demet) geçerlidir; tek sıra düzenleri (2, 4, 5) C, E ve F içindir */
+export const groupModeOf = (method, mode) => (/^[AB]/.test(method || '') ? 'bunch' : mode);
+/** Güzergâhtaki devre sayısına n paralel kablonun eklenmesi; geçersiz sayı (0, −2) olduğu gibi kalır (izMiss), paralel kabloyla geçerli sayıya dönmez */
+export const groupWith = (g, n) => (g == null ? n : given(g) && Number.isInteger(+g) && +g >= 1 ? +g + n - 1 : g);
+/** Elle girilen kg, girildiği andaki paralel kablo sayısı içindir. kgFor {n, kg: [değerler]}: sayı sonradan arttı (BOYUTLANDIR, pano penceresi yazar); kg yeniden girilene dek bilinmiyor */
+export const kgStale = (c, kg, n) => !!c?.kgFor && n > +c.kgFor.n && (c.kgFor.kg || []).includes(+kg);
+/** Paralel kablo sayısı n0'dan büyüdü: elle girilen kg'nin hangi sayı için olduğunu yazar. ends: kablonun denetlendiği pano(lar) */
+export function markKg(c, ends, n0) {
+  const kg = ends.filter((p) => p && isBuried(c.method || p.method)).map((p) => +(c.kgBuried || p.kgBuried)).filter((v) => v > 0);
+  if (kg.length) c.kgFor = { n: kg.some((v) => c.kgFor?.kg?.includes(v)) ? Math.min(+c.kgFor.n, n0) : n0, kg };
+}
+/** kg alanına aynı değer yeniden yazıldı: bugünkü paralel sayısı için onaylanmıştır */
+export function unmarkKg(c, kg) {
+  if (c?.kgFor && !(c.kgFor.kg = c.kgFor.kg.filter((v) => v !== +kg)).length) delete c.kgFor;
+}
 /** Demet düzeninde devre sayısı B.52.17'nin son sütununu (20) aşıyor mu: gerçek katsayı tablodaki son değerden küçüktür */
 export const groupBeyondTable = (n, mode = 'bunch') => (!KG[mode] || mode === 'bunch') && (+n || 1) > 20;
 /** Gruplama katsayısı (aradaki sayılarda bir üst devre sayısının katsayısı; tek sıra düzenlerinde 9'dan sonra azalma yok) */
@@ -134,6 +149,7 @@ export function izTable(S, { ins = 'PVC', method = 'C', loaded = 3 } = {}) {
  * Gömülü (D1/D2): kθ toprak tablosundan, kg = kgBuried (B.52.18/19 elle; boşsa 1 — birden fazla devrede kgMissing),
  * kρ = ksoil (B.52.16 elle; boşsa 1 = 2,5 K·m/W).
  * kgMissing / kgOut (demette 20'den çok devre): gerçek kg bilinmiyor, IzC yalnız üst sınırdır → In ≤ Iz′ "uygun" denemez.
+ * kgOld: girilen kg eski paralel kablo sayısınındır (kgStale) → izMiss 'kgN'.
  * izMiss: silinmiş ya da geçersiz düzeltme girdileri ('ambient' | 'ground' | 'group' | 'kg' | 'ksoil'); izUnk: üçünden biri var.
  */
 export function izCorrected(S, o = {}) {
@@ -146,17 +162,17 @@ export function izCorrected(S, o = {}) {
   const kt = buried ? tempFactor(o.ins || 'PVC', val(o.ground, 20, 'ground', tempOk), true) : tempFactor(o.ins || 'PVC', val(o.ambient, 30, 'ambient', tempOk));
   let kg, kgMissing = false, kgOut = false;
   if (buried) {
-    if (o.kgBuried != null && o.kgBuried !== '' && !(+o.kgBuried > 0 && +o.kgBuried <= 1)) izMiss.push('kg'); // 1'den büyük gruplama katsayısı olamaz (0,65 yerine 65)
+    if (o.kgBuried != null && o.kgBuried !== '') { if (!(+o.kgBuried > 0 && +o.kgBuried <= 1)) izMiss.push('kg'); else if (o.kgOld) izMiss.push('kgN'); } // 1'den büyük gruplama katsayısı olamaz (0,65 yerine 65)
     kg = +o.kgBuried > 0 && +o.kgBuried <= 1 ? +o.kgBuried : 1;
     if (o.kgBuried == null || o.kgBuried === '') kgMissing = val(o.group, 1, 'group', adet) > 1;
-  } else { const g = val(o.group, 1, 'group', adet); kg = groupFactor(g, o.groupMode); kgOut = groupBeyondTable(g, o.groupMode); }
+  } else { const g = val(o.group, 1, 'group', adet); const m = groupModeOf(o.method, o.groupMode); kg = groupFactor(g, m); kgOut = groupBeyondTable(g, m); }
   if (buried && o.ksoil != null && o.ksoil !== '' && !(+o.ksoil > 0 && +o.ksoil <= KSOIL_MAX)) izMiss.push('ksoil');
   const ksoil = buried && +o.ksoil > 0 && +o.ksoil <= KSOIL_MAX ? +o.ksoil : 1;
   return { Iz: iz, kt, kg, ksoil, kgMissing, kgOut, izMiss, izUnk: kgMissing || kgOut || izMiss.length > 0, IzC: iz * kt * kg * ksoil };
 }
 
 /** izMiss kodlarının adı. T: çevirmen (arayüz: t, çıktı: tOut) */
-export const izMissText = (list, T = t) => (list || []).map((k) => ({ ambient: () => T('Hava sıcaklığı'), ground: () => T('Toprak sıcaklığı'), group: () => T('Gruplanan devre'), n: () => T('Paralel kablo'), kg: () => T('kg (B.52.18/19)'), ksoil: () => 'kρ (B.52.16)', Ta: () => T('Hava sıcaklığı'), bwR: () => T('bara kanalı In, R′20') }[k]?.() ?? k)).join(', ');
+export const izMissText = (list, T = t) => (list || []).map((k) => ({ ambient: () => T('Hava sıcaklığı'), ground: () => T('Toprak sıcaklığı'), group: () => T('Gruplanan devre'), n: () => T('Paralel kablo'), kg: () => T('kg (B.52.18/19)'), kgN: () => T('kg (B.52.18/19; paralel kablo sayısı arttı, yeniden girin)'), ksoil: () => 'kρ (B.52.16)', Ta: () => T('Hava sıcaklığı'), bwR: () => T('bara kanalı In, R′20') }[k]?.() ?? k)).join(', ');
 
 /** In ≤ Iz' sağlayan en küçük kesit */
 export function minSectionForIn(In, o = {}) {
