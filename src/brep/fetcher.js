@@ -86,7 +86,7 @@ export function untarFind(tar, member) {
     const magic = cstr(h, 257, 6);
     if (magic.startsWith('ustar')) { const prefix = cstr(h, 345, 155); if (prefix) name = prefix + '/' + name; }
     const dataOff = off + 512;
-    if (dataOff + size > tar.length) return null; // kesik arşiv
+    if (!(size >= 0) || dataOff + size > tar.length) return null; // kesik arşiv ya da bozuk boyut alanı (eksi boyutta ilerlenemez)
     if (type === 'x') { nextName = paxPath(tar.subarray(dataOff, dataOff + size)); }
     else if (type === 'L') { nextName = cstr(tar, dataOff, size); }
     else {

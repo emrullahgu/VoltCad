@@ -722,6 +722,13 @@ export function plcFindings(m, o = {}) {
     if (k.kind === 'slot') F(CODES.SLOT, t('{a} ve {b} aynı raf/yuvada (R{rack}.S{slot})', { a: label(a), b: label(b), rack: b.rack, slot: b.slot }), `${k.a}|${k.b}`);
     else F(CODES.OVERLAP, t('{a} ({ra}) ile {b} ({rb}) %{area} alanında çakışıyor', { a: label(a), ra: cardRange(a, alloc), b: label(b), rb: cardRange(b, alloc), area: k.area }), `${k.a}|${k.b}|${k.area}`);
   }
+  // bayt-bit şablonlarında yuva adrese girmez: aynı türden iki kart yine aynı yuvada duramaz (farklı tür, ör. işlemcinin üstündeki giriş ya da karma kart, olabilir)
+  const at = new Map();
+  for (const c of m.cards) {
+    const k = `${c.station}|${c.rack}|${c.slot}|${c.kind}`, a = at.get(k);
+    if (!a) at.set(k, c);
+    else if (!alloc.conflicts.some((x) => x.kind === 'slot' && (x.b === c.uid || x.a === c.uid))) F(CODES.SLOT, t('{a} ve {b} aynı raf/yuvada (R{rack}.S{slot})', { a: label(a), b: label(c), rack: c.rack, slot: c.slot }), `${a.uid}|${c.uid}`);
+  }
   const rows = assignmentRows(m, { alloc, devices: o.devices || null });
   // adres ve sembol tekliği (adres alanı başına)
   const byAddr = new Map(), bySym = new Map(), spans = new Map();

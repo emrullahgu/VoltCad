@@ -477,7 +477,7 @@ export function reportSection(D, ctx = {}) {
   const list = ctx.list || panelList();
   for (const [name, cab] of Object.entries(s.panels)) {
     if (!cab?.report) continue;
-    const pn = list.find((p) => p.name === name);
+    const pn = list.find((p) => p.name === name) || list.find((p) => cab.uid && p.uid === cab.uid && !s.panels[p.name]); // adı değişen pano uid ile bulunur (cabinetOf)
     if (!pn) continue;
     const res = ctx.res?.get?.(pn.name) || panelResult(pn);
     const A = analyzeFor(pn, res, normalizeCabinet(cab));

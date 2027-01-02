@@ -317,7 +317,7 @@ export function cabinet3dBoxes(VM, { k = 1, origin = [0, 0, 0], shell = VIEW_DEF
   for (const r of VM.rails) add('rail', `ray:${r.id}`, `ray ${r.id + 1}`, tOut('TH35 ray'), LAYERS.rail, r.x0, r.x1, r.u0, r.u1, r.yc - r.h / 2, r.yc + r.h / 2);
   for (const d of VM.ducts) add('duct', `kanal:${d.id}`, `kanal ${d.id}`, tOut('Kablo kanalı'), LAYERS.duct, d.x, d.x + d.w, d.u0, d.u1, d.y, d.y + d.h);
   for (const p of VM.devices) add('device', p.key, p.tag, p.label, LAYERS.device, p.x, p.x + p.w, p.u0, p.u1, p.y, p.y + p.h);
-  for (const p of VM.door) add('door', p.key, p.tag, p.label, LAYERS.device, p.x, p.x + p.w, p.u0, p.u1, p.y, p.y + p.h);
+  for (const p of VM.door) add('door', p.key, p.tag, p.label, VIEW_LAYERS.door, p.x, p.x + p.w, p.u0, p.u1, p.y, p.y + p.h);
   return out;
 }
 

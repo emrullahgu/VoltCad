@@ -256,7 +256,11 @@ export function extraLossRows(extra, lookup = () => null) {
  */
 export function lossExtras(cab, schem, lookup = () => null) {
   const own = Array.isArray(cab?.extra) ? cab.extra : [], out = extraLossRows(own, lookup), have = new Set(out.map((x) => x.key.split(':')[1]));
-  own.forEach((x, i) => { if (!have.has(String(i))) out.push({ key: `e:${i}:0`, tag: x.tag || '', label: `${x.tag || `-K${i + 1}`} ${x.name || t('Ek cihaz')}`, eksik: true }); });
+  own.forEach((x, i) => {
+    if (have.has(String(i))) return;
+    const qty = Math.max(1, Math.min(200, Math.round(num(x.qty, 1)))); // kaybı bilinenlerle aynı: her cihaz ayrı satır (tek satıra yazılan kayıp bütün adedin sayılmasın)
+    for (let q = 0; q < qty; q++) out.push({ key: `e:${i}:${q}`, tag: x.tag || '', label: `${x.tag || `-K${i + 1}`}${qty > 1 ? '.' + (q + 1) : ''} ${x.name || t('Ek cihaz')}`, eksik: true });
+  });
   if (!schem || cab?.settings?.schem === false) return out;
   const tags = new Set(own.map((x) => x.tag).filter(Boolean)), seen = new Map();
   for (const x of [...schem.devices, ...(schem.plc || [])]) {

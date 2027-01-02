@@ -87,10 +87,10 @@ export function computeFor(pn, doc = modelDoc(), settings = stateOf(pn)?.setting
 function activePanels(project = getHost()?.project?.()) {
   const list = project?.list || [];
   const vs = project?.ext?.[KEY]?.panels || {};
-  const on = list.filter((p) => vs[p.name]?.enabled !== false && vs[p.name]);
+  const on = list.filter((p) => own(vs, p.name) && own(vs, p.name).enabled !== false);
   if (on.length) return on;
   const cs = project?.ext?.cabinet?.panels || {};
-  return list.filter((p) => cs[p.name]);
+  return list.filter((p) => own(cs, p.name));
 }
 const ctxCache = new WeakMap();
 function resultsFor(ctx) {
@@ -98,7 +98,8 @@ function resultsFor(ctx) {
   if (key && ctxCache.has(key)) return ctxCache.get(key);
   const out = [];
   const P = ctx?.project?.list ? ctx.project : getHost()?.project?.();
-  for (const pn of activePanels(P)) {
+  const only = key?.wirePanel; // TELLISTESI'nde seçilen pano: durumu henüz yoksa da hesaplanır
+  for (const pn of only ? (P?.list || []).filter((p) => p.name === only) : activePanels(P)) {
     try { out.push({ pn, ...computeFor(pn, ctx?.doc || modelDoc(), own(P?.ext?.[KEY]?.panels, pn.name)?.settings) }); } catch (err) { console.warn('Sanal kablolama', pn.name, err); }
   }
   if (key) ctxCache.set(key, out);
@@ -189,7 +190,7 @@ const baseName = (H) => (H.app?.fileName || H.modelDoc?.name || 'proje').replace
 /** Tel listesi raporu (src/reports.js buildReport); panel verilirse yalnız o pano */
 export function wireListReport(ctx, panel = null) {
   const { form } = normalizeForm({ ...WIRELIST_FORM, filter: panel ? [{ field: 'panel', op: 'eq', value: panel }] : [] }, { sources: registry.reportSources });
-  return buildReport(form, ctx, { sources: registry.reportSources || {} });
+  return buildReport(form, panel ? { ...ctx, wirePanel: panel } : ctx, { sources: registry.reportSources || {} });
 }
 function reportCtx(H = getHost()) {
   const md = H?.modelDoc || null;

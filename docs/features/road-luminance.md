@@ -99,7 +99,7 @@ Diğer işlevler:
 ## Sınırlar ve doğrulanmalı maddeler
 
 - **Enterpolasyon:** r değeri rtable.js `rAt` ile ikili doğrusal enterpole edilir. CIE tanγ ızgarasında Lambert yüzeyi için düğümler arasındaki sapma en çok ≈ %5'tir (tanγ 2–2,5 aralığında, ızgara adımının 0,5'e çıktığı yerde; 0–2 arasında, adım 0,25, en çok ≈ %2; 2,5–3 arasında ≈ %4, daha ötede azalır). Standardın öngördüğü enterpolasyon biçimi **doğrulanmalı**. Lambert değişmezi bu yüzden ince ızgaralı (adım 0,02) tabloyla sınanır.
-- **Hesaba katılan armatürler:** road-model çoğaltmasından gelir: alanın her noktasından 5·H uzaklığa kadar olanlar. Standardın kuralı **doğrulanmalı**.
+- **Hesaba katılan armatürler:** road-model çoğaltmasından gelir: alanın her noktasından 5·H uzaklığa kadar olanlar; gözlemcinin baktığı yönde 12·H'ye kadar (r-tablosunun son satırı tanγ = 12). `replicate.count` verilirse ya da hazır yerleşim geçirilirse verilen sayı kullanılır. Standardın kuralı **doğrulanmalı**.
 - **Kapsam:** Islak yol, tünel, viraj ve kavşakta parıltı kapsam dışıdır (§6 K-Y6). Dolaylı (yansıyan) bileşen de hesaba girmez.
 - **r-tabloları dağıtılmaz** (§6 K-Y1). Tablo yoksa M sınıfı hesaplanamaz.
 - **Kıyas verisi:** Kamuya açık, ücretsiz çözülmüş bir örnek bulunamadı. CIE 140:2019 test verisiyle karşılaştırma road-validation biriminde (4D) yapılacak, veri kullanıcıdan gelir (§6 K-Y4).

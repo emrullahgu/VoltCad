@@ -35,7 +35,7 @@
 import { N_, t } from '../i18n.js';
 import { intensityC, localAngles } from '../light/illum.js';
 import { validateTable, rAt, q0Of, OUT_OF_RANGE } from './rtable.js';
-import { layoutRoad, prepareRoadScene, EDITIONS } from './model.js';
+import { layoutRoad, prepareRoadScene, autoReplicate, LUMINANCE_REACH_H, EDITIONS } from './model.js';
 
 const R2D = 180 / Math.PI;
 
@@ -215,7 +215,19 @@ export function computeLuminance(road, types, table, opts = {}) {
   if (!EDITIONS.includes(edition)) fail(N_('Bilinmeyen standart baskısı: {v}'), { v: String(edition) });
   const obsH = observer.height ?? OBSERVER.height, obsD = observer.distance ?? OBSERVER.distance;
   if (!fin(obsH) || obsH <= 0 || !fin(obsD) || obsD <= 0) fail(N_('Gözlemci yüksekliği ve uzaklığı pozitif olmalı'));
-  const scene = prepareRoadScene(layout, types, { MF, typeId });
+  // Bakış yönünde tanγ ≤ 12 içindeki armatürler de katılır (r-tablosu orada sıfır değildir); hazır yerleşimde ve adedi verilmiş çoğaltmada verilen kullanılır
+  const given = layout.road.replicate || {}, fixed = !!road?.luminaires || Number.isInteger(given.count), scenes = new Map();
+  const sceneFor = (dir) => {
+    if (!scenes.has(dir)) {
+      let L = layout;
+      if (!fixed) {
+        const far = autoReplicate(layout.rows, layout.road.geometry.spacing, LUMINANCE_REACH_H), side = dir > 0 ? 'after' : 'before';
+        L = layoutRoad({ ...layout.road, replicate: { ...layout.replicate, [side]: given[side] ?? far[side] } });
+      }
+      scenes.set(dir, prepareRoadScene(L, types, { MF, typeId }));
+    }
+    return scenes.get(dir);
+  };
   const warnings = [...(layout.warnings || [])];
   // Yön dizisi taşıt yolu sırasına göredir; tek taşıt yolunda düz sayı dizisi (öğe sayısı > 1) observerPositions ile
   // aynı biçimde şerit başına okunur. Uzunluk tutmazsa sessizce kırpmak yerine hata verilir.
@@ -240,6 +252,7 @@ export function computeLuminance(road, types, table, opts = {}) {
     }
     const obs = observerPositions(f, lanes, { direction: dir, height: obsH, distance: obsD });
     const observers = obs.map((o) => {
+      const scene = sceneFor(o.direction);
       const L = g.ys.map((y) => g.xs.map((x) => luminanceAt(scene, tb, { x, y, z: 0 }, o, { outOfRange })));
       const u = uniformities(L, g.centre[o.lane]);
       return { ...o, L, Lavg: u.Lavg, Lmin: u.Lmin, Lmax: u.Lmax, Uo: u.Uo, Ul: u.Ul };
@@ -267,7 +280,7 @@ export function computeLuminance(road, types, table, opts = {}) {
     outOfRange,
     observer: { height: obsH, distance: obsD },
     table: { ad: tb.ad, dogrulandi: tb.dogrulandi, q0: q0Of(tb) },
-    luminaires: scene.length,
+    luminaires: Math.max(...[...scenes.values()].map((s) => s.length)),
     fields,
     // birden çok taşıt yolunda en elverişsiz değerler (her taşıt yolu ayrıca kendi sınıfıyla denetlenebilir)
     Lavg: Math.min(...fields.map((f) => f.Lavg)),

@@ -25,6 +25,7 @@ import {
   CROSSREF_PACK, IMG_PREFIX, DEFAULTS,
 } from '../crossref.js';
 import { getTag, DT_TAG, productLevels } from '../devtag.js';
+import { parseRefdes, STRUCT_PREFIXES } from '../refdes.js';
 import { commitAcross } from '../multicommit.js';
 import { newId } from '../editor.js';
 import { t, tn, tc } from '../i18n.js';
@@ -316,7 +317,7 @@ async function assignDialog() {
     const info = h('div', { class: 'muted' });
     const upd = () => {
       const tl = resolveTarget(inp.value, m);
-      info.textContent = tl.error || (tl.dev ? tn('{full}: {v} — {n} kontak{v2}', tl.dev.contacts.length, { full: tl.dev.full, v: FN_KINDS[tl.dev.main?.kind]?.label || t('ana işlevsiz cihaz'), v2: tl.dev.capText ? t(' (kapasite {capText})', { capText: tl.dev.capText }) : '' }) : t('Yeni DT {dt}: sayfanın yapısı kullanılır', { dt: tl.dt }));
+      info.textContent = tl.error || (tl.dev ? tn('{full}: {v} — {n} kontak{v2}', tl.dev.contacts.length, { full: tl.dev.full, v: FN_KINDS[tl.dev.main?.kind]?.label || t('ana işlevsiz cihaz'), v2: tl.dev.capText ? t(' (kapasite {capText})', { capText: tl.dev.capText }) : '' }) : tl.struct ? t('Yeni DT {dt}: yazdığınız yapı kullanılır', { dt: inp.value.trim() }) : t('Yeni DT {dt}: sayfanın yapısı kullanılır', { dt: tl.dt }));
     };
     inp.oninput = upd; upd();
     f.append(h('h2', {}, tn('KONTAKATA — {n} işlev', sel.length)),
@@ -345,10 +346,12 @@ export function resolveTarget(text, m) {
   const lv = productLevels(s.includes('-') ? s.slice(s.lastIndexOf('-')) : s);
   if (!lv) return { error: t('"{s}" geçerli bir cihaz etiketi değil (ör. -K1)', { s }) };
   const dt = '-' + lv.join('.');
-  const same = m.devices.filter((d) => d.prod && d.prod.join('.') === lv.join('.'));
+  // yapı yazılmışsa ("=KUM-K1") aynı numaralı cihaz yalnız o yapıda aranır; yoksa yeni DT o yapıyla açılır
+  const P = s.includes('-') && !s.startsWith('-') ? parseRefdes(s) : null, want = STRUCT_PREFIXES.filter((k) => P?.aspects[k]?.length);
+  const same = m.devices.filter((d) => d.prod && d.prod.join('.') === lv.join('.') && want.every((k) => { const a = (d.main?.struct || d.functions[0].struct)?.aspects?.[k] || []; return a.join('.').toUpperCase() === P.aspects[k].join('.').toUpperCase(); }));
   if (same.length === 1) return { dev: same[0], dt, struct: same[0].main?.struct || same[0].functions[0].struct };
   if (same.length > 1) return { error: t('{dt} birden çok yapıda var ({v}) — tam tanımı yazın', { dt, v: same.map((d) => d.full).join(', ') }) };
-  return { dt };
+  return want.length ? { dt, struct: { aspects: Object.fromEntries(want.map((k) => [k, P.aspects[k]])), terminal: null } } : { dt };
 }
 
 /** İşlevleri cihaza bağlama + (isteğe bağlı) eksik uç adları — tek değişiklik haritası */

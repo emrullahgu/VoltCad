@@ -220,7 +220,9 @@ export function compareDocs(docs, { tags = [] } = {}) {
       if (o.length) items.push({ field: 'board', board, circuit: null, outcome: 'conflict', conf: weaker(PROBABLE, first(o).name.conf), severity: SEVERITY.board, values: [...o.flatMap((x) => obs(x, { ...x.name, v: g.key })), { source: 'riser', v: null, missing: true, text: '', ids: [], conf: PROBABLE }] });
     }
     B('main', each((D) => obs(D, part(D.main, (v) => v.In))));
-    B('mainRcd', each((D) => obs(D, D.mainRcd)));
+    // "ana KAK yok" yalnız öteki belgede ana KAK yazıyorsa maddedir; o değer projede linye KAK'ıysa yazı grup KAK'ı olabilir, karar verilmez
+    const mr = each((D) => obs(D, D.mainRcd)), grup = new Set(each((D) => rowsOf(D).filter((r) => D.kind === 'project').map((r) => r.rcd?.v?.idn)));
+    B('mainRcd', mr.filter((o) => o.v?.idn !== 0 || mr.some((x) => x.v?.idn > 0 && !grup.has(x.v.idn))));
     const cables = [...each((D) => obs(D, part(D.feedCable, (v) => v))), ...feeds.flatMap(({ D, r, q }) => obs(D, part(r.cable, (v) => v), { at: q.name }))];
     B('section', cables, { feeder: true });
     B('type', [...each((D) => obs(D, part(D.feedCable, (v) => (v.codes?.length ? v.codes : null), true))), ...feeds.flatMap(({ D, r, q }) => obs(D, PART.type(r), { at: q.name }))], { feeder: true });

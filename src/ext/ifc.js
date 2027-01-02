@@ -50,6 +50,8 @@ let idSeq = 0;
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 /** Ü5.9: işçi / pencere beklerken başka çizim sekmesine geçildiyse kesit o çizime eklenmesin */
 const sameDoc = (H, doc) => { if (docOf(H) !== doc) throw new Error(t('Başka çizime geçildi; içe aktarma durduruldu.')); };
+/** Kesit yalnız modelin yüklü olduğu çizime eklenir */
+const ownDoc = (doc, m) => { if (!ifcState(doc).models.includes(m)) throw new Error(t('Başka çizime geçildi; içe aktarma durduruldu.')); };
 /** Belge IFC durumu (models: kalıcı model kayıtları) */
 export function ifcState(doc) {
   if (!doc) return { models: [] };
@@ -185,7 +187,9 @@ export async function cutStorey(m, { storey, z = null, cats = CUT_CATS_DEFAULT, 
   if (!st) throw new Error(t('Kat bulunamadı'));
   if (!MESH.has(m.id)) throw new Error(t('Model ağı bellekte yok — önce IFCYENILE ile dosyayı yeniden bağlayın'));
   const zc = z ?? st.elevation + (+getSysvar('IFCKESITKOT', 1.0) || 1.0);
+  ownDoc(doc, m); // kat seçimi penceresi açıkken sekme değişmiş olabilir
   const cut = await getClient().cut(m.id, { z: zc, cats, storey, onlyStorey });
+  sameDoc(H, doc);
   const spaces = m.summary.spaces.filter((sp) => sp.storey === storey);
   const { k, ox, oy } = m.place;
   const { ents, counts, warnings } = underlayEntities(cut, { model: m.id, storey, k, ox, oy, spaces, labels });
