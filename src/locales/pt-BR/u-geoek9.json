@@ -32,8 +32,7 @@
   "Çizimdeki plan bu girdilerle yapılmadı": "A planta no desenho não foi feita com estes dados",
   "Çizimdeki vaziyet planının güncelliği": "Atualidade da planta de implantação no desenho",
   "Parsel, bina ya da çıktı değiştikten sonra yenilenmemiş vaziyet planı": "Planta de implantação não renovada após mudança no lote, em edificação ou no resultado",
-  "VAZIYET ile yeniden çizime işleyin": "Insira-a novamente no desenho com VAZIYET",
-  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün ya da ağ aralığını küçültün": "A planta não cabe em A0 nesta escala: aumente o denominador ou reduza o espaçamento da grade",
+  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün": "A planta não cabe em A0 nesta escala: aumente o denominador",
   "Vaziyet paftası çizimdeki planla uyuşmuyor, yeniden oluşturun: {name}": "A folha da planta de implantação não corresponde à planta do desenho, crie-a novamente: {name}",
   "Yaylı sınır kendini kesiyor, sınırlar üst üste ya da köşe sayısı 2000’den çok": "O limite com arcos cruza a si mesmo, os limites se sobrepõem ou há mais de 2000 vértices",
   "Çizimdeki planla pafta oluştur": "Criar folha com a planta do desenho"

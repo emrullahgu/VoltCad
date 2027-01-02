@@ -32,8 +32,7 @@
   "Çizimdeki plan bu girdilerle yapılmadı": "图纸中的平面图不是用这些输入生成的",
   "Çizimdeki vaziyet planının güncelliği": "图纸中总平面图的时效性",
   "Parsel, bina ya da çıktı değiştikten sonra yenilenmemiş vaziyet planı": "地块、建筑物或输出更改后未更新的总平面图",
-  "VAZIYET ile yeniden çizime işleyin": "使用 VAZIYET 重新放入图纸",
-  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün ya da ağ aralığını küçültün": "此比例下平面图放不进 A0：请增大比例分母或减小网格间距",
+  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün": "此比例下平面图放不进 A0：请增大比例分母",
   "Vaziyet paftası çizimdeki planla uyuşmuyor, yeniden oluşturun: {name}": "总平面图图纸与图中的平面图不一致，请重新创建：{name}",
   "Yaylı sınır kendini kesiyor, sınırlar üst üste ya da köşe sayısı 2000’den çok": "含圆弧的边界自相交、边界重叠或顶点超过 2000 个",
   "Çizimdeki planla pafta oluştur": "用图中的平面图创建图纸"

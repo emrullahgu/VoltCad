@@ -32,8 +32,7 @@
   "Çizimdeki plan bu girdilerle yapılmadı": "El plano del dibujo no se hizo con estos datos",
   "Çizimdeki vaziyet planının güncelliği": "Vigencia del plano de emplazamiento del dibujo",
   "Parsel, bina ya da çıktı değiştikten sonra yenilenmemiş vaziyet planı": "Plano de emplazamiento no renovado tras cambiar la parcela, un edificio o el resultado",
-  "VAZIYET ile yeniden çizime işleyin": "Vuelva a insertarlo en el dibujo con VAZIYET",
-  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün ya da ağ aralığını küçültün": "El plano no cabe en A0 a esta escala: aumente el denominador o reduzca el intervalo de la cuadrícula",
+  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün": "El plano no cabe en A0 a esta escala: aumente el denominador",
   "Vaziyet paftası çizimdeki planla uyuşmuyor, yeniden oluşturun: {name}": "La lámina del plano de emplazamiento no coincide con el plano del dibujo, créela de nuevo: {name}",
   "Yaylı sınır kendini kesiyor, sınırlar üst üste ya da köşe sayısı 2000’den çok": "El límite con arcos se cruza a sí mismo, los límites se superponen o hay más de 2000 vértices",
   "Çizimdeki planla pafta oluştur": "Crear lámina con el plano del dibujo"

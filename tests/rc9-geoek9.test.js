@@ -308,7 +308,7 @@ test('Plan bina, yay ya da parsel değişince eskir; MESAJLAR ve geri al', () =>
   for (const [u, edit] of [[uid, e => { e.vertices[1].bulge = 0.5; }], [uid, e => { e.vertices.forEach(v => { v.x += 1; }); }], [parcel.uids[0], e => { e.vertices[1].x += 1000; }]]) {
     change(u, edit);
     assert.equal(siteStale(doc, parcel), true);
-    assert.match(stale()[0].message, /güncel değil: .*12\/5/);
+    assert.match(stale()[0].message, /12\/5: Vaziyet planı güncel değil$/);
     doc.undo();
     assert.equal(stale().length, 0);
   }

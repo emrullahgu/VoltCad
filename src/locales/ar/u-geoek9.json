@@ -32,8 +32,7 @@
   "Çizimdeki plan bu girdilerle yapılmadı": "لم يُنشأ المخطط الموجود في الرسم بهذه المدخلات",
   "Çizimdeki vaziyet planının güncelliği": "حداثة مخطط الموقع في الرسم",
   "Parsel, bina ya da çıktı değiştikten sonra yenilenmemiş vaziyet planı": "مخطط موقع لم يُحدَّث بعد تغيير قطعة الأرض أو المبنى أو المخرجات",
-  "VAZIYET ile yeniden çizime işleyin": "أدرجه في الرسم من جديد باستخدام VAZIYET",
-  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün ya da ağ aralığını küçültün": "لا يتسع المخطط في ورق A0 بهذا المقياس: كبّر مقام المقياس أو صغّر تباعد الشبكة",
+  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün": "لا يتسع المخطط في ورق A0 بهذا المقياس: كبّر مقام المقياس",
   "Vaziyet paftası çizimdeki planla uyuşmuyor, yeniden oluşturun: {name}": "لوحة مخطط الموقع لا تطابق المخطط في الرسم، أنشئها من جديد: {name}",
   "Yaylı sınır kendini kesiyor, sınırlar üst üste ya da köşe sayısı 2000’den çok": "الحد ذو الأقواس يتقاطع مع نفسه، أو الحدود متراكبة، أو عدد الأركان يزيد على 2000",
   "Çizimdeki planla pafta oluştur": "إنشاء لوحة من المخطط في الرسم"

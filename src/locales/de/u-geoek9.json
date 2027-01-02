@@ -32,8 +32,7 @@
   "Çizimdeki plan bu girdilerle yapılmadı": "Der Plan in der Zeichnung wurde nicht mit diesen Eingaben erstellt",
   "Çizimdeki vaziyet planının güncelliği": "Aktualität des Lageplans in der Zeichnung",
   "Parsel, bina ya da çıktı değiştikten sonra yenilenmemiş vaziyet planı": "Lageplan, der nach einer Änderung von Flurstück, Gebäude oder Ausgabe nicht erneuert wurde",
-  "VAZIYET ile yeniden çizime işleyin": "Mit VAZIYET erneut in die Zeichnung eintragen",
-  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün ya da ağ aralığını küçültün": "Der Plan passt in diesem Maßstab nicht auf A0: Maßstabszahl vergrößern oder Gitterabstand verkleinern",
+  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün": "Der Plan passt in diesem Maßstab nicht auf A0: Maßstabszahl vergrößern",
   "Vaziyet paftası çizimdeki planla uyuşmuyor, yeniden oluşturun: {name}": "Lageplanblatt stimmt nicht mit dem Plan in der Zeichnung überein, neu erstellen: {name}",
   "Yaylı sınır kendini kesiyor, sınırlar üst üste ya da köşe sayısı 2000’den çok": "Grenze mit Bögen schneidet sich selbst, Grenzen überlappen sich oder es gibt mehr als 2000 Eckpunkte",
   "Çizimdeki planla pafta oluştur": "Blatt mit dem Plan in der Zeichnung erstellen"

@@ -32,8 +32,7 @@
   "Çizimdeki plan bu girdilerle yapılmadı": "Planu na rysunku nie wykonano z tymi danymi",
   "Çizimdeki vaziyet planının güncelliği": "Aktualność planu zagospodarowania na rysunku",
   "Parsel, bina ya da çıktı değiştikten sonra yenilenmemiş vaziyet planı": "Plan zagospodarowania nieodnowiony po zmianie działki, budynku lub wyniku",
-  "VAZIYET ile yeniden çizime işleyin": "Wstaw ponownie poleceniem VAZIYET",
-  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün ya da ağ aralığını küçültün": "Plan nie mieści się na A0 w tej skali: zwiększ mianownik skali lub zmniejsz odstęp siatki",
+  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün": "Plan nie mieści się na A0 w tej skali: zwiększ mianownik skali",
   "Vaziyet paftası çizimdeki planla uyuşmuyor, yeniden oluşturun: {name}": "Arkusz planu zagospodarowania nie zgadza się z planem na rysunku, utwórz go ponownie: {name}",
   "Yaylı sınır kendini kesiyor, sınırlar üst üste ya da köşe sayısı 2000’den çok": "Granica z łukami przecina samą siebie, granice nachodzą na siebie lub wierzchołków jest ponad 2000",
   "Çizimdeki planla pafta oluştur": "Utwórz arkusz z planem na rysunku"

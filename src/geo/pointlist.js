@@ -1,7 +1,7 @@
 // Nokta listesinden parsel sınırı: köşe sırası ve sıra önerisi. Satırları src/pv/terrainio.js okur, burada ayrıştırıcı yoktur.
 // Saf modül. Nokta: {no, x (sağa), y (yukarı), z, desc}, metre. Belge: docs/features/harita-vaziyet.md
 import { t } from '../i18n.js';
-import { checkRings, closeRing, findCrossings, GEO_LIMITS, makeResult, signedArea } from './common.js';
+import { checkRings, closeRing, findCrossings, GEO_LIMITS, makeResult } from './common.js';
 import { plainKey } from './parcel.js';
 
 const fail = (problem) => ({ ok: false, problem });
@@ -69,10 +69,17 @@ export function orderCorners(points, text) {
   return { ok: true, names, points: names.map((no) => map.get(no)) };
 }
 
+/** Kapanan listede köşe anlamına gelen kısa kodlar; tek başına durumda yetmez */
+const SHORT_CODES = new Set(['k', 'kose', 'kosenoktasi']);
+/** Başka nokta bu kodu taşıyorsa (ya da kodu yoksa) o da köşe olabilir */
+const maybeCorner = (code) => !code || SHORT_CODES.has(code) || /parsel|sinir|mulk|kadas|kose/.test(code);
+
 /**
  * Sıra önerisi; yalnız iki kuşkusuz durumda verilir, yoksa null:
- *   1) ilk nokta sonda yinelenmiş ve aradaki noktalar kendini kesmeyen bir sınır oluşturuyor;
- *   2) parsel köşesi kodlu noktaların tek bir kodu, art arda giden numaraları ve kendini kesmeyen bir sırası var.
+ *   1) ilk nokta sonda yinelenmiş ve bütün noktalar köşe kodlu;
+ *   2) parsel köşesi kodlu noktaların tek bir kodu ve art arda giden numaraları var, kalan noktaların hiçbiri köşe olamaz.
+ * İkisinde de köşeler en çok 5 tane ve dışbükey olmalı: içbükey noktalardan birden çok sınır geçer, 6 nokta ise iki ayrı parsel olabilir.
+ * Kodsuz kapanan liste de önerilmez: ilk nokta denetim için yeniden ölçülmüş, aradaki nokta direk ya da poligon olabilir.
  * Öneri kullanıcı onaylamadan kullanılmaz.
  * @param {{bad?: number}} o bad: okunamayan satır sayısı; biri köşe olabileceği için öneri verilmez
  * @returns {{names: string[], text: string, why: string}|null}
@@ -81,21 +88,26 @@ export function proposeOrder(points, { bad = 0 } = {}) {
   if (bad || points.length < 3 || points.length > 5000) return null;
   const names = points.map((p, i) => p.no || String(i + 1)), map = byName(points);
   if ([...map.values()].includes(null)) return null;
-  const simple = (list) => {
-    const ring = list.map((no) => [map.get(no).x, map.get(no).y]), x = findCrossings([ring]);
-    return list.length > 2 && new Set(list).size === list.length && ring.every((p, i) => !near(map.get(list[i]), map.get(list[(i + 1) % list.length]))) &&
-      x.finished && !x.hits.length && Math.abs(signedArea(ring)) > 1e-6;
+  const sure = (list) => { // dışbükey ve kendini kesmeyen sıra tektir
+    const ring = list.map((no) => [map.get(no).x, map.get(no).y]), n = ring.length;
+    if (n < 3 || n > 5 || new Set(list).size !== n || ring.some((p, i) => ring.some((q, j) => j < i && Math.hypot(p[0] - q[0], p[1] - q[1]) <= SAME))) return false;
+    // her köşe, komşularını birleştiren çizgiden aynı yana ve en az 1 cm dışarıda
+    const turn = ring.map((p, i) => { const a = ring[(i + n - 1) % n], b = ring[(i + 1) % n]; return ((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / Math.hypot(b[0] - a[0], b[1] - a[1]); });
+    if (!turn.every((v) => v > 0.01) && !turn.every((v) => v < -0.01)) return false;
+    const x = findCrossings([ring]);
+    return x.finished && !x.hits.length;
   };
-  const last = points.length - 1;
+  const codes = points.map((p) => plainKey(p.desc || '')), last = points.length - 1;
   if (near(points[0], points[last]) && (names[0] === names[last] || !points[0].no)) {
     const list = names.slice(0, -1);
-    return simple(list) ? { names: list, text: list.join(', '), why: t('liste ilk noktada kapanıyor ve sınır kendini kesmiyor') } : null;
+    return codes.every((c) => CORNER_CODES.has(c) || SHORT_CODES.has(c)) && new Set(codes).size === 1 && sure(list)
+      ? { names: list, text: list.join(', '), why: t('liste ilk noktada kapanıyor ve sınır kendini kesmiyor') } : null;
   }
-  const codes = points.map((p) => plainKey(p.desc || '')), hit = [...new Set(codes.filter((c) => CORNER_CODES.has(c)))];
-  if (hit.length !== 1) return null;
+  const hit = [...new Set(codes.filter((c) => CORNER_CODES.has(c)))];
+  if (hit.length !== 1 || codes.some((c) => c !== hit[0] && maybeCorner(c))) return null;
   const list = names.filter((_, i) => codes[i] === hit[0]), no = list.map(split);
   const inRow = no.every((m, i) => m && (!i || (m[1] === no[i - 1][1] && +m[2] === +no[i - 1][2] + 1)));
-  return inRow && simple(list)
+  return inRow && sure(list)
     ? { names: list, text: list.join(', '), why: t('"{code}" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor', { code: points[codes.indexOf(hit[0])].desc }) } : null;
 }
 

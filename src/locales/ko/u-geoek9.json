@@ -32,8 +32,7 @@
   "Çizimdeki plan bu girdilerle yapılmadı": "도면의 배치도는 이 입력값으로 작성되지 않았습니다",
   "Çizimdeki vaziyet planının güncelliği": "도면 배치도의 최신 여부",
   "Parsel, bina ya da çıktı değiştikten sonra yenilenmemiş vaziyet planı": "필지, 건물 또는 출력이 바뀐 뒤 갱신되지 않은 배치도",
-  "VAZIYET ile yeniden çizime işleyin": "VAZIYET로 도면에 다시 배치하세요",
-  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün ya da ağ aralığını küçültün": "이 축척에서는 A0에 들어가지 않습니다. 축척 분모를 키우거나 격자 간격을 줄이세요",
+  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün": "이 축척에서는 A0에 들어가지 않습니다. 축척 분모를 키우세요",
   "Vaziyet paftası çizimdeki planla uyuşmuyor, yeniden oluşturun: {name}": "배치도 시트가 도면의 배치도와 일치하지 않습니다. 다시 만드세요: {name}",
   "Yaylı sınır kendini kesiyor, sınırlar üst üste ya da köşe sayısı 2000’den çok": "호가 있는 경계가 스스로 교차하거나, 경계가 겹치거나, 꼭짓점이 2000개를 넘습니다",
   "Çizimdeki planla pafta oluştur": "도면의 배치도로 시트 만들기"

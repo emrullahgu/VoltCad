@@ -32,8 +32,7 @@
   "Çizimdeki plan bu girdilerle yapılmadı": "План на чертеже построен не по этим данным",
   "Çizimdeki vaziyet planının güncelliği": "Актуальность плана участка на чертеже",
   "Parsel, bina ya da çıktı değiştikten sonra yenilenmemiş vaziyet planı": "План участка, не обновлённый после изменения участка, здания или результата",
-  "VAZIYET ile yeniden çizime işleyin": "Разместите его заново командой VAZIYET",
-  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün ya da ağ aralığını küçültün": "План не помещается на A0 в этом масштабе: увеличьте знаменатель или уменьшите шаг сетки",
+  "Plan bu ölçekte A0 kâğıda sığmıyor: ölçek paydasını büyütün": "План не помещается на A0 в этом масштабе: увеличьте знаменатель",
   "Vaziyet paftası çizimdeki planla uyuşmuyor, yeniden oluşturun: {name}": "Лист плана участка не соответствует плану на чертеже, создайте его заново: {name}",
   "Yaylı sınır kendini kesiyor, sınırlar üst üste ya da köşe sayısı 2000’den çok": "Граница с дугами пересекает сама себя, границы накладываются или вершин больше 2000",
   "Çizimdeki planla pafta oluştur": "Создать лист с планом на чертеже"

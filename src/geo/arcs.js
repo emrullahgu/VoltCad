@@ -1,7 +1,7 @@
 // Yaylı sınır geometrisi: iki parça arasındaki tam uzaklık, binanın parsel içinde olup olmadığı ve kenar kenar yaklaşma denetimi.
 // Parça: {a, b, arc: {cx, cy, r, a0, sw}|null}; yay köşelere bölünmez. Saf modül, birim metre. Belge: docs/features/harita-vaziyet.md
 import { arcGeom } from '../offset2d.js';
-import { loopArea, loopSelfIntersects, regionWinding, subtractAll, unionAll } from '../region.js';
+import { loopArea, loopSelfIntersects, regionWinding, reverseLoop, subtractAll, unionAll } from '../region.js';
 
 /** m: bu kadarlık fark ölçüm değil yuvarlamadır */
 export const TOL = 1e-6;
@@ -153,6 +153,10 @@ export function buildingCheck(rings, outline, required) {
     for (const s of sides) if (p.ends.some((q) => gap(q, nearest(s.seg, q)) <= TOL * 10)) crossed.add(s);
   }
   for (const s of sides) if (pieces(s.seg, walls, inHouse).some((p) => p.in)) { out = within = true; crossed.add(s); }
+  if (!out && !within) { // bütün duvarlar sınırın üstünde: bina parselin ya da bir deliğin tam kendisidir, içinden bir nokta bakılır
+    const seen = walls.flatMap((w) => { const m = segPoint(w, 0.5), q = segPoint(w, 0.501), L = gap(m, q) || 1, n = [(m[1] - q[1]) / L * 1e-4, (q[0] - m[0]) / L * 1e-4]; return [1, -1].map((k) => [m[0] + k * n[0], m[1] + k * n[1]]); }).filter((p) => inHouse(p) > 0).map(inParcel);
+    out = !seen.length || seen.includes(-1);
+  }
   const where = !out ? 'inside' : within ? 'crosses' : 'outside';
   const rows = sides.map((s) => {
     let best = { d: Infinity };
@@ -177,7 +181,7 @@ export function buildingCheck(rings, outline, required) {
 export function coverage(outlines, area, { deedArea = null, permitted = null, inside = true } = {}) {
   const res = { footprint: null, area, ratio: null, deedArea, deedRatio: null, permitted, ok: null, why: null };
   if (!outlines.length || !(area > 0) || !outlines.every((v) => v && outlineOk(v))) return res;
-  const o = outlines[0].points[0], info = { check: true }, loops = outlines.map((v) => toLoop(v, o));
+  const o = outlines[0].points[0], info = { check: true }, loops = outlines.map((v) => { const l = toLoop(v, o); return loopArea(l) < 0 ? reverseLoop(l) : l; }); // ters yönde çizilmiş kopya da birleşsin
   const footprint = loops.length === 1 ? Math.abs(loopArea(loops[0])) : Math.abs(unionAll(loops.map((l) => [l]), info).reduce((s, l) => s + loopArea(l), 0));
   if (!(footprint > 0) || info.bad || info.tiny) return res;
   Object.assign(res, { footprint, ratio: footprint / area, deedRatio: deedArea ? footprint / deedArea : null });
