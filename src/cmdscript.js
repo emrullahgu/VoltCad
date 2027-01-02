@@ -188,7 +188,7 @@ async function text(eng) {
   for (;;) {
     if (!first && await eng.scriptEnd()) return;
     const s = await eng.line(t('Metin: ')); if (s === '') return;
-    eng.add(t('Yazı'), [{ type: 'TEXT', ...eng.props(), text: s, startPoint: { x: at[0], y: at[1] }, endPoint: p2 ? { x: p2[0], y: p2[1] } : ha || va ? { x: at[0], y: at[1] } : { x: 0, y: 0 }, textHeight: h, rotation: rot, xScale: st?.widthFactor || 1, ...(st?.obliqueAngle ? { obliqueAngle: st.obliqueAngle } : {}), halign: ha, valign: va, styleName: style }]);
+    eng.add(t('Yazı'), [{ type: 'TEXT', ...eng.props(), text: s, startPoint: { x: at[0], y: at[1] }, endPoint: p2 ? { x: p2[0] || p2[1] ? p2[0] : 1e-9, y: p2[1] } : ha || va ? { x: at[0], y: at[1] } : { x: 0, y: 0 }, textHeight: h, rotation: rot, xScale: st?.widthFactor || 1, ...(st?.obliqueAngle ? { obliqueAngle: st.obliqueAngle } : {}), halign: ha, valign: va, styleName: style }]);
     if (p2 || eng.name !== 'DTEXT') return; // TEXT (command …) içinde tek satırdır
     at = [at[0] + h * (5 / 3) * Math.sin(rot), at[1] - h * (5 / 3) * Math.cos(rot)]; first = false;
   }

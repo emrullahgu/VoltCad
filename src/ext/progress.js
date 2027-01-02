@@ -487,8 +487,8 @@ function render(el) {
       h('label', { title: t('Doğrudan Pn (girilirse endeksler kullanılmaz)') }, 'Pn'), numIn(p.esc.pn, (v) => set(() => { p.esc.pn = v; }), { max: 100, ph: I.pn != null ? String(I.pn) : '', disabled: locked }),
       ...tpl.esc.terms.flatMap((tt) => [h('label', {}, t('{key} endeksi (In)', { key: tt.key })), numIn(p.esc.idx[tt.id], (v) => set(() => { if (v == null) delete p.esc.idx[tt.id]; else p.esc.idx[tt.id] = v; }), { ph: `I0 = ${tt.base ?? '?'}`, disabled: locked })]),
       h('label', { title: t('Fiyat farkı tutarı elle (girilirse formül kullanılmaz)') }, t('F tutarı (elle)')), numIn(p.esc.amount, (v) => set(() => { if (v == null) delete p.esc.amount; else p.esc.amount = v; }), { disabled: locked })) : null;
-    const perDed = tpl.deductions.length && !locked ? h('div', { class: 'prop-grid', style: 'margin-top:6px' },
-      h('div', { style: 'grid-column:1/-1;font-weight:700;font-size:12px' }, t('Bu dönemin kesinti tutarları (elle / düzeltme)')),
+    const perDed = !locked ? h('div', { class: 'prop-grid', style: 'margin-top:6px' },
+      tpl.deductions.length ? h('div', { style: 'grid-column:1/-1;font-weight:700;font-size:12px' }, t('Bu dönemin kesinti tutarları (elle / düzeltme)')) : null,
       ...tpl.deductions.flatMap((d) => [h('label', {}, d.label), numIn(p.ded[d.id], (v) => set(() => { if (v == null) delete p.ded[d.id]; else p.ded[d.id] = v; }), { ph: d.kind === 'manual' ? '0' : t('oranla'), disabled: locked })]),
       h('label', { title: t('Boş: şablondaki KDV oranı') }, t('KDV % (dönem)')), numIn(p.vatPct, (v) => set(() => { p.vatPct = v; }), { ph: tpl.vatPct == null ? '' : String(tpl.vatPct), disabled: locked })) : null;
     return h('div', {}, h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('Kalem')), h('th', {}, t('Bu dönem')), h('th', {}, t('Kümülatif')))), tb), perEsc, perDed);

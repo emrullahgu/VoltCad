@@ -217,16 +217,16 @@ registerCalc({
   key: 'reactivepenalty', label: t('Reaktif ceza (fatura verisiyle)'),
   render: () => { const { h } = H(); return h('div', { style: 'margin-top:8px' }, h('p', { class: 'note' }, t('Fatura dönemlerinden reaktif oran, sınır aşımı, tahmini bedel ve kompanzasyon önerisi.')), h('button', { class: 'btn', type: 'button', onclick: () => H().editor.run('reactivepenalty') }, t('Reaktif ceza hesabını aç…'))); },
 });
-// Proje dosyası (PROJEPAKET) bölümü: projede fatura verisi varsa yönetici raporu
+// Proje dosyası (PROJEPAKET) bölümü: projede fatura verisi varsa yönetici raporu. Fatura ve tutar içerir: her pakette yeniden seçilir
 registerPackPart({
-  key: 'reactive', label: t('Reaktif enerji ceza analizi (PDF)'), section: 'calc', order: 40, defaultOn: true,
+  key: 'reactive', label: t('Reaktif enerji ceza analizi, FATURA VERİSİ ve TUTARLARLA (PDF)'), section: 'calc', order: 40, defaultOn: false, money: true,
   available: (ctx) => (storedReactive(ctx.host) ? true : t('fatura verisi yok (REAKTIFCEZA)')),
   build: async (ctx) => {
     const o = storedReactive(ctx.host);
     const A = analyzeStored(o);
     const P = ctx.meta || {};
     const bytes = await buildReactivePdf(A, { project: o.meta?.project || P.project, site: P.location, author: P.author, date: P.date, currency: o.meta?.currency || 'TL' });
-    return [{ name: 'reaktif_ceza_analizi.pdf', data: bytes, mime: 'application/pdf', title: tOut('Reaktif enerji ceza analizi') }];
+    return [{ name: 'reaktif_ceza_analizi.pdf', data: bytes, mime: 'application/pdf', title: tOut('Reaktif enerji ceza analizi'), priced: true }];
   },
 });
 

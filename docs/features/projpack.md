@@ -27,20 +27,22 @@ Paket çizimi DXF ve .vcad olarak içerdiği için inceleme modunda yasaktır. D
 
 ## Ticari veri
 `.vcad` dosyası çizimle birlikte fiyat listelerini, tedarikçi notlarını, keşif / maliyet eşlemelerini, elle eklenen kalemleri, sözleşme ve hak ediş
-verisini, katalog kayıtlarındaki fiyatları ve hesap girdilerindeki birim fiyatları taşır. Bunlar projede varsa pencere adlarıyla yazar ve
-paketteki `.vcad` kopyasına yazılmaz; dizinde dosyanın başlığı "ticari veriler hariç" olur. **Ticari verileri .vcad kopyasında bırak**
-işaretlenirse tam kopya girer; bu seçim hatırlanmaz. Kendi dosyanız ve açık çizim her zaman tam kalır; pano cetvelleri, hesap girdileri ve
-çizim kopyada aynen vardır. Metraj fiyatsız yazılır. Fiyatlar yalnız "Keşif / maliyet, FİYATLI" bölümünü seçerseniz pakete girer; bu bölüm başlangıçta kapalıdır, seçim hatırlanmaz. Sonuç iletisi fiyat içeren belgeleri adıyla sayar.
+verisini, trafo tekliflerini, reaktif ceza hesabının fatura verisini, katalog kayıtlarındaki ve hesap girdilerindeki birim fiyatları,
+fiyat gösteren rapor şablonlarını ve paftalarını taşır. Bunlar projede varsa pencere adlarıyla yazar ve pakete yazılmaz: `.vcad` kopyasından,
+DXF'ten, pafta PDF'inden ve rapor kitabından çıkarılır. Dizinde `.vcad` dosyasının başlığı "ticari veriler hariç" olur.
+**Ticari verileri .vcad kopyasında, paftalarda ve raporlarda bırak (tam kopya)** işaretlenirse hepsi girer; bu seçim hatırlanmaz. Kendi dosyanız ve açık çizim her zaman tam kalır; pano cetvelleri, hesap girdileri ve
+çizim kopyada aynen vardır. Metraj fiyatsız yazılır. Fiyatlar yalnız "Keşif / maliyet, FİYATLI" ya da "Reaktif enerji ceza analizi, FATURA VERİSİ ve TUTARLARLA" bölümünü seçerseniz pakete girer; bu bölümler başlangıçta kapalıdır, seçim hatırlanmaz. Sonuç iletisi fiyat içeren belgeleri adıyla sayar.
 
 Elektrik hesap raporuna eklenmiş fiyatlı bölümler de aynı kurala uyar: keşif / maliyet bölümü seçili değilse maliyet özeti, enerji fiyatı ve
 trafo tekliflerinin karşılaştırması rapora yazılmaz; hak ediş yalnız "tam kopya" işaretliyken yazılır. Çıkarılan bölümler uyarıda adıyla
-söylenir. Fiyatlı rapor `RAPOR` komutuyla alınır. **Rapor kitabı** sizin seçtiğiniz raporları olduğu gibi içerir.
+söylenir. Fiyatlı rapor `RAPOR` komutuyla alınır. **Rapor kitabı** da fiyat gösteren raporları içermez (ör. hak ediş); yazılmayan raporlar ve paftalar adıyla söylenir.
 
 Başkasına giden `.vcad` kopyaları (paket ve `TICARISIZKOPYA`) bulut bağını taşımaz: kopya açılıp buluta kaydedilirse yeni bulut projesi olur,
 asıl projenin üzerine yazılmaz.
 
-Aynı ayıklama `.vcad` şablon kaydında (`SABLONKAYDET`) da yapılır. Bulut paylaşım bağlantısı buluttaki dosyanın tamamını açar: pencere bunu
-söyler; ticari veri gitmesin istiyorsanız `TICARISIZKOPYA` ile yazılan kopyayı buluta kaydedip onu paylaşın. DXF ve DWG bu verileri taşımaz.
+Aynı ayıklama şablon kaydında (`SABLONKAYDET`) da yapılır; DXF şablona fiyatlı rapor paftaları yazılmaz. Bulut paylaşım bağlantısı buluttaki dosyanın tamamını açar: pencere bunu
+söyler; ticari veri gitmesin istiyorsanız `TICARISIZKOPYA` ile yazılan kopyayı buluta kaydedip onu paylaşın. Kaydet ve Farklı kaydet ile yazdığınız
+DXF ve DWG hesap verisini taşımaz; çizime eklediğiniz fiyatlı rapor paftalarını taşır.
 Çizime yazı ya da öznitelik olarak girilmiş fiyatlar ayıklanmaz.
 
 ## Paket yapısı
@@ -51,7 +53,7 @@ söyler; ticari veri gitmesin istiyorsanız `TICARISIZKOPYA` ile yazılan kopyay
 | `manifest.json` | Şema `voltcad.projepaket/1`, proje bilgisi, her dosyanın boyutu, sayfa sayısı, SHA-256 özeti |
 | `01_Cizim/` | DXF 2004, `.vcad` (pano ve hesap verisi dahil; ticari veri yalnız istenirse) |
 | `02_Paftalar/` | Bütün paftalar tek PDF; pafta yoksa model A3'e sığdırılır (ölçeksiz) |
-| `03_Hesaplar/` | Elektrik hesap raporu, aydınlatma raporu, GES raporu, reaktif ceza analizi |
+| `03_Hesaplar/` | Elektrik hesap raporu, aydınlatma raporu, GES raporu; istenirse reaktif ceza analizi |
 | `04_Raporlar/` | RAPORLAR şablonlarından rapor kitabı (varsayılan kapalı) |
 | `05_Metraj_ve_kesif/` | Fiyatsız metraj CSV ve XLSX; istenirse fiyatlı keşif / maliyet CSV, formüllü XLSX ve PDF. Fiyatlı bölüm seçilmezse elle eklenen kalemler metrajda miktarlarıyla yer alır |
 | `06_Revizyonlar/` | Revizyon listesi, değişiklik satırları (CSV), son revizyonun değişiklik raporu (PDF) |

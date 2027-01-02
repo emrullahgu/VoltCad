@@ -1,0 +1,19 @@
+{
+  "reaktif ceza hesabının fatura verisi": "invoice data of the reactive penalty calculation",
+  "trafo teklifleri": "transformer offers",
+  "fiyat gösteren rapor şablonları ve paftaları": "report templates and sheets that show prices",
+  "Uygunsuzluk sayılmayan uyarılar:": "Warnings not counted as non-compliance:",
+  "tutar {a}, fire {w}, işçilik {l}": "amount {a}, waste {w}, labour {l}",
+  "Tutarı değişti: {from} → {to}": "Amount changed: {from} → {to}",
+  "Fire ya da işçilik payı değişecek kalem: {n}.": "Items whose waste or labour share will change: {n}.",
+  "Tabloda önerilen kesitler yazılıdır; şu satırlarda projeye uygulanmamıştır: {list}": "The table shows the proposed cross-sections; they have not been applied to the project in these rows: {list}",
+  "Boyutlandırma {pano}/{no}: girilen kesitle {v} sağlanmıyor; önerilen {to} mm² uygulanmadı": "Sizing {pano}/{no}: {v} is not met with the entered cross-section; the proposed {to} mm² has not been applied",
+  "Boyutlandırma {pano}/{no}: girilen kesitlerle {v} sağlanmıyor; önerilen değişiklikler uygulanmadı": "Sizing {pano}/{no}: {v} is not met with the entered cross-sections; the proposed changes have not been applied",
+  "Fiyat gösteren rapor paftaları pakete girmedi: {list}.": "Report sheets that show prices were left out of the package: {list}.",
+  "Rapor kitabına fiyat gösteren raporlar yazılmadı: {list}.": "Reports that show prices were not written to the report book: {list}.",
+  "Bu projede ticari veri var: {list}. Pakete yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız adında FİYATLI ya da TUTARLARLA yazan bölümü seçerseniz girer.": "This project contains commercial data: {list}. It is not written to the package; your own file stays complete. Prices enter only if you select a section named WITH PRICES or WITH AMOUNTS.",
+  "Ticari verileri .vcad kopyasında, paftalarda ve raporlarda bırak (tam kopya)": "Keep commercial data in the .vcad copy, sheets and reports (full copy)",
+  "Reaktif enerji ceza analizi, FATURA VERİSİ ve TUTARLARLA (PDF)": "Reactive energy penalty analysis, WITH INVOICE DATA and AMOUNTS (PDF)",
+  "Bu projede ticari veri var: {list}. Şablona yazılmaz.": "This project contains commercial data: {list}. It is not written to the template.",
+  "Değişmeyen kalemler (listelenmedi)": "Unchanged items (not listed)"
+}

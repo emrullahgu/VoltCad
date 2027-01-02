@@ -10,7 +10,7 @@ import { buildProjectPackage, PACK_SECTIONS, selectedParts, mergePartPref } from
 import { writeDxf2004 } from '../dxf2004.js';
 import { acName, dxfVersion } from '../savefmt.js';
 import { encodeVcad } from '../vcadfile.js';
-import { commercialParts, withoutCommercial, withoutLink, hasPrices } from '../commercial.js';
+import { commercialParts, withoutCommercial, withoutLink, hasPrices, isMoneyForm, withoutMoneySheets } from '../commercial.js';
 import { plotPdfMulti, plotPdf } from '../pdf.js';
 import { layoutPage } from '../plot/layoutpage.js';
 import { toOut, dateOut, todayIso, srcOut } from '../i18nout.js';
@@ -45,11 +45,22 @@ const NO_LIGHT = N_('nokta nokta aydınlatma hesabı yok; AYD (lümen yöntemi) 
 /** Keşifte fiyatı hesaplanan kalem var mı */
 const pricedCost = () => { try { return costCompute().cost.lines.some((L) => L.unitPrice != null); } catch { return false; } };
 
+/** Keşif / kayıp hesabı bölümünde yazılacak fiyat, kur ya da teklif var mı (eşlenmemiş fiyat listesi de sayılır) */
+const anyPrice = (X = {}) => pricedCost() || hasPrices(X.boqcost) || Object.values(X.boqcost?.rates || {}).some((v) => +v > 0) || hasPrices(X.losses) || !!X.losses?.alternatives?.length;
+/** Fiyat gösteren rapor paftaları pakete yalnız "tam kopya" istenirse girer; aksi halde paftasız görünüm */
+const openDoc = (ctx) => {
+  const { doc, cut } = withoutMoneySheets(ctx.doc, ctx.project?.ext);
+  if (!cut.length) return { doc: ctx.doc, priced: false };
+  if (ctx.commercial) return { doc: ctx.doc, priced: true };
+  if (!ctx.sheetsCut) { ctx.sheetsCut = true; ctx.warn(t('Fiyat gösteren rapor paftaları pakete girmedi: {list}.', { list: cut.map((L) => L.name).join(', ') })); }
+  return { doc, priced: false };
+};
+
 // ---------------------------------------------------------------- yerleşik bölümler
 registerPackPart({
   key: 'dxf', label: t('Çizim — DXF 2004'), section: 'drawing', order: 10, defaultOn: true,
   available: (ctx) => (ctx.doc?.items?.size || ctx.doc?.layouts?.some(hasPaperEnts) ? true : t('çizim boş')),
-  build: async (ctx) => { const data = writeDxf2004(ctx.doc); return [{ name: `${ctx.base}.dxf`, data, mime: 'application/dxf', title: tOut('Çizim (DXF 2004)').replace('2004', acName(dxfVersion(data))) }]; }, // DXF'ten açılan çizim kendi sürümüyle yazılır
+  build: async (ctx) => { const v = openDoc(ctx), data = writeDxf2004(v.doc); return [{ name: `${ctx.base}.dxf`, data, priced: v.priced, mime: 'application/dxf', title: tOut('Çizim (DXF 2004)').replace('2004', acName(dxfVersion(data))) }]; }, // DXF'ten açılan çizim kendi sürümüyle yazılır
 });
 registerPackPart({
   key: 'vcad', label: t('Çizim — VoltCAD projesi (.vcad, kayıpsız; pano ve hesap verisi dahil)'), section: 'drawing', order: 11, defaultOn: true,
@@ -65,7 +76,7 @@ registerPackPart({
   key: 'sheets', label: t('Paftalar — tüm paftalar tek PDF (paftasız çizimde model, sığdırılmış A3)'), section: 'sheets', order: 20, defaultOn: true,
   available: (ctx) => (ctx.doc?.items?.size || ctx.doc?.layouts?.length ? true : t('çizim boş')),
   build: async (ctx) => {
-    const md = ctx.doc, ls = md.layouts || [];
+    const v = openDoc(ctx), md = v.doc, ls = md.layouts || [];
     let bytes;
     const lost = await registry.imagesNote?.(md, ls.length ? ls.map((L) => L.name) : [null], tOut); if (lost) ctx.warn(lost);
     if (ls.length) {
@@ -79,7 +90,7 @@ registerPackPart({
       await bindDrawingFont([pg]);
       bytes = (await plotPdf(pg.doc, pg.opts)).bytes;
     }
-    return [{ name: `${ctx.base}_paftalar.pdf`, data: bytes, mime: 'application/pdf', title: ls.length ? tOut('Paftalar ({n})', { n: ls.length }) : tOut('Model çizimi (sığdırılmış)') }];
+    return [{ name: `${ctx.base}_paftalar.pdf`, data: bytes, mime: 'application/pdf', priced: v.priced, title: ls.length ? tOut('Paftalar ({n})', { n: ls.length }) : tOut('Model çizimi (sığdırılmış)') }];
   },
 });
 registerPackPart({
@@ -91,7 +102,7 @@ registerPackPart({
     // rapora eklenmiş fiyatlı bölümler: maliyet ve enerji / teklif fiyatları keşif bölümü seçiliyse, hak ediş yalnız "tam kopya" istenmişse girer
     const X = P.ext || {}, C = X.progress?.contract;
     meta.noPrices = !ctx.commercial && !ctx.withCost; meta.noPayments = !ctx.commercial;
-    const cut = [meta.noPrices && X.boqcost?.report && t('Keşif / maliyet'), meta.noPayments && X.progress?.report && C?.items?.length && t('Hak ediş'), meta.noPrices && X.losses?.report && hasPrices(X.losses) && t('hesap girdilerindeki birim fiyatlar')].filter(Boolean);
+    const cut = [meta.noPrices && X.boqcost?.report && t('Keşif / maliyet'), meta.noPayments && X.progress?.report && C?.items?.length && t('Hak ediş'), meta.noPrices && X.losses?.report && (hasPrices(X.losses) || X.losses.alternatives?.length > 0) && t('hesap girdilerindeki birim fiyatlar')].filter(Boolean);
     const priced = [!meta.noPrices && X.boqcost?.report && pricedCost(), !meta.noPayments && X.progress?.report && C?.items?.length, !meta.noPrices && X.losses?.report && hasPrices(X.losses)].some(Boolean);
     if (cut.length) ctx.warn(t('Hesap raporuna fiyatlı bölümler yazılmadı: {list}. Fiyatlı rapor için RAPOR komutunu kullanın.', { list: cut.join(', ') }));
     return [{ name: `${ctx.base}_hesap_raporu.pdf`, data: await electricalReport(P.list, meta, P.source, { drift: ctx.doc ? scheduleDrift(ctx.doc, P.list, { unitM: unitToMeter(ctx.doc.units) }) : [] }), mime: 'application/pdf', title: tOut('Elektrik hesap raporu'), priced }];
@@ -110,7 +121,12 @@ registerPackPart({
 registerPackPart({
   key: 'book', label: t('Rapor kitabı (RAPORLAR şablonları)'), section: 'reports', order: 40, defaultOn: false,
   available: () => { try { return selectedForms().length ? true : t('rapor seçilmedi (RAPORLAR)'); } catch { return t('rapor şablonu yok'); } },
-  build: async (ctx) => [{ name: `${ctx.base}_raporlar.pdf`, data: (await makeBook(ctx.host, { drawings: false })).bytes, mime: 'application/pdf', title: tOut('Rapor kitabı') }],
+  build: async (ctx) => {
+    const all = selectedForms(), cut = ctx.commercial ? [] : all.filter(isMoneyForm), forms = all.filter((f) => !cut.includes(f));
+    if (cut.length) ctx.warn(t('Rapor kitabına fiyat gösteren raporlar yazılmadı: {list}.', { list: cut.map((f) => f.name || f.id).join(', ') }));
+    if (!forms.length) return [];
+    return [{ name: `${ctx.base}_raporlar.pdf`, data: (await makeBook(ctx.host, { drawings: false, forms })).bytes, mime: 'application/pdf', title: tOut('Rapor kitabı'), priced: forms.some(isMoneyForm) }];
+  },
 });
 registerPackPart({
   key: 'boq', label: t('Metraj (CSV + XLSX), fiyatsız'), section: 'boq', order: 50, defaultOn: true,
@@ -148,7 +164,7 @@ async function costFiles(ctx) {
   return out;
 }
 registerPackPart({
-  key: 'cost', label: t('Keşif / maliyet, FİYATLI (CSV + XLSX + PDF)'), section: 'boq', order: 51, defaultOn: false, // her pakette yeniden seçilir (run)
+  key: 'cost', label: t('Keşif / maliyet, FİYATLI (CSV + XLSX + PDF)'), section: 'boq', order: 51, defaultOn: false, money: true, // her pakette yeniden seçilir (run)
   available: () => (pricedCost() ? true : t('fiyatı girilmiş keşif kalemi yok')),
   build: costFiles,
 });
@@ -203,7 +219,7 @@ export async function makePackage(o = {}, host = H()) {
   ctx.commercial = !!o.commercial;
   const parts = packParts(ctx).filter((x) => x.ok && (o.keys ? o.keys.includes(x.part.key) : x.part.defaultOn !== false));
   // seçilmeyen fiyat hiçbir belgeye girmez; projede fiyat yoksa hesap raporunun keşif bölümü olduğu gibi kalır
-  ctx.withCost = parts.some((x) => x.part.key === 'cost') || !(pricedCost() || hasPrices(ctx.project?.ext?.losses));
+  ctx.withCost = parts.some((x) => x.part.key === 'cost') || !anyPrice(ctx.project?.ext);
   const files = [];
   for (const { part } of parts) {
     try {
@@ -231,7 +247,8 @@ async function run() {
   const parts = packParts(ctx);
   const pref = loadPref();
   const sel = selectedParts(parts, pref);
-  sel.delete('cost'); // fiyatlı bölüm tercih olarak hatırlanmaz
+  const money = new Set(parts.filter((x) => x.part.money).map((x) => x.part.key)); // fiyatlı bölümler tercih olarak hatırlanmaz
+  for (const k of money) sel.delete(k);
   const choice = await h0.openDlg((f, resolve, close) => {
     const M = { ...ctx.meta };
     const inp = (k, ph = '') => h('input', { value: M[k] || '', placeholder: ph, oninput: (e) => { M[k] = e.target.value; } });
@@ -244,7 +261,7 @@ async function run() {
       h('input', { type: 'checkbox', checked: sel.has(x.part.key), disabled: !x.ok, onchange: (e) => { if (e.target.checked) sel.add(x.part.key); else sel.delete(x.part.key); } }),
       `${t(secLabel.get(x.part.section) || 'Diğer')} · ${x.part.label}`, x.ok ? null : h('span', { class: 'muted' }, ` — ${x.reason}`))));
     // ticari veri: ne olduğu yazılır; tam kopya her pakette yeniden seçilir (tercih olarak saklanmaz)
-    const found = commercialParts({ panels: ctx.project }), full = h('input', { type: 'checkbox', checked: false });
+    const found = commercialParts({ panels: ctx.project, layouts: ctx.doc?.layouts }), full = h('input', { type: 'checkbox', checked: false });
     const ok = () => {
       if (!sel.size) { msg(t('En az bir bölüm seçin'), true); return; }
       resolve({ meta: M, out: out.value, keys: [...sel], commercial: !!full.checked }); close();
@@ -256,15 +273,15 @@ async function run() {
         h('label', {}, t('Hazırlayan')), inp('author', t('Ad Soyad, Elk. Müh., EMO sicil')), h('label', {}, t('Tarih')), inp('date'), h('label', {}, t('Son revizyon')), inp('revision'),
         h('label', {}, t('Çıktı')), out),
       h('h3', {}, t('Bölümler')), list,
-      ...(found.length ? [h('div', { class: 'note' }, h('p', {}, t('Bu projede ticari veri var: {list}. Paketteki .vcad kopyasına yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız "Keşif / maliyet, FİYATLI" bölümünü seçerseniz pakete girer.', { list: found.join(', ') })),
-        h('label', { class: 'chk' }, full, t('Ticari verileri .vcad kopyasında bırak (tam kopya)')))] : []),
+      ...(found.length ? [h('div', { class: 'note' }, h('p', {}, t('Bu projede ticari veri var: {list}. Pakete yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız adında FİYATLI ya da TUTARLARLA yazan bölümü seçerseniz girer.', { list: found.join(', ') })),
+        h('label', { class: 'chk' }, full, t('Ticari verileri .vcad kopyasında, paftalarda ve raporlarda bırak (tam kopya)')))] : []),
       h('p', { class: 'muted' }, t('Birleşik dosya PDF/A biçiminde değildir. Onay ve imza süreçleri için ilgili kurumun istediği biçimi kontrol edin.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Paketi oluştur'))));
   });
   if (!choice) return;
-  savePref({ ...mergePartPref(parts, new Set(choice.keys.filter((k) => k !== 'cost')), pref), out: choice.out });
+  savePref({ ...mergePartPref(parts, new Set(choice.keys.filter((k) => !money.has(k))), pref), out: choice.out });
   h0.busy?.(true, t('Proje dosyası hazırlanıyor…')); msg(t('Proje dosyası hazırlanıyor…'));
   let r;
   try {

@@ -1,0 +1,19 @@
+{
+  "reaktif ceza hesabının fatura verisi": "données de facture du calcul de pénalité réactive",
+  "trafo teklifleri": "offres de transformateurs",
+  "fiyat gösteren rapor şablonları ve paftaları": "modèles et feuilles de rapport affichant des prix",
+  "Uygunsuzluk sayılmayan uyarılar:": "Avertissements non comptés comme non-conformités :",
+  "tutar {a}, fire {w}, işçilik {l}": "montant {a}, chutes {w}, main-d'œuvre {l}",
+  "Tutarı değişti: {from} → {to}": "Montant modifié : {from} → {to}",
+  "Fire ya da işçilik payı değişecek kalem: {n}.": "Postes dont la part de chutes ou de main-d'œuvre changera : {n}.",
+  "Tabloda önerilen kesitler yazılıdır; şu satırlarda projeye uygulanmamıştır: {list}": "Le tableau indique les sections proposées ; elles n'ont pas été appliquées au projet pour ces lignes : {list}",
+  "Boyutlandırma {pano}/{no}: girilen kesitle {v} sağlanmıyor; önerilen {to} mm² uygulanmadı": "Dimensionnement {pano}/{no} : {v} n'est pas respecté avec la section saisie ; les {to} mm² proposés n'ont pas été appliqués",
+  "Boyutlandırma {pano}/{no}: girilen kesitlerle {v} sağlanmıyor; önerilen değişiklikler uygulanmadı": "Dimensionnement {pano}/{no} : {v} n'est pas respecté avec les sections saisies ; les modifications proposées n'ont pas été appliquées",
+  "Fiyat gösteren rapor paftaları pakete girmedi: {list}.": "Les feuilles de rapport affichant des prix n'ont pas été incluses dans le dossier : {list}.",
+  "Rapor kitabına fiyat gösteren raporlar yazılmadı: {list}.": "Les rapports affichant des prix n'ont pas été écrits dans le recueil de rapports : {list}.",
+  "Bu projede ticari veri var: {list}. Pakete yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız adında FİYATLI ya da TUTARLARLA yazan bölümü seçerseniz girer.": "Ce projet contient des données commerciales : {list}. Elles ne sont pas écrites dans le dossier ; votre propre fichier reste complet. Les prix n'y entrent que si vous sélectionnez une section portant la mention AVEC PRIX ou AVEC MONTANTS.",
+  "Ticari verileri .vcad kopyasında, paftalarda ve raporlarda bırak (tam kopya)": "Conserver les données commerciales dans la copie .vcad, les feuilles et les rapports (copie complète)",
+  "Reaktif enerji ceza analizi, FATURA VERİSİ ve TUTARLARLA (PDF)": "Analyse des pénalités d’énergie réactive, AVEC DONNÉES DE FACTURE et MONTANTS (PDF)",
+  "Bu projede ticari veri var: {list}. Şablona yazılmaz.": "Ce projet contient des données commerciales : {list}. Elles ne sont pas écrites dans le gabarit.",
+  "Değişmeyen kalemler (listelenmedi)": "Postes inchangés (non listés)"
+}

@@ -201,6 +201,7 @@ export function listToEnt(list, base = null, { layer = '0' } = {}) {
     put(o, 'halign', N(72)); put(o, 'valign', N(valign)); put(o, 'endPoint', P(11));
     if (!base && own) { o.textHeight ??= 2.5; o.text ??= ''; o.rotation ??= 0; o.xScale ??= 1; o.halign ??= 0; o.valign ??= 0; o.styleName ??= 'Standard'; }
     if (!o.endPoint) o.endPoint = o.halign || o.valign ? { ...o.startPoint } : { x: 0, y: 0 };
+    else if ((o.halign || o.valign) && P(11) && !o.endPoint.x && !o.endPoint.y) o.endPoint = { ...o.endPoint, x: 1e-9 }; // tam (0,0) 'nokta yok' demektir
   };
   switch (type) {
     case 'LINE': need(10); need(11); put(e, 'startPoint', P(10)); put(e, 'endPoint', P(11)); break;

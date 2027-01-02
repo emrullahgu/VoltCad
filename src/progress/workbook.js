@@ -252,8 +252,10 @@ export function progressSheets(st, res, o = {}) {
         priced ? { v: x.price, s: ST.idx } : '', priced ? F(`ROUND(${A1(r, 4)}*${A1(r, 8)},2)`, x.aOld) : '', priced ? F(`ROUND(${A1(r, 5)}*${A1(r, 8)},2)`, x.aNew) : '',
         priced ? F(`${A1(r, 10)}-${A1(r, 9)}`, x.dAmt) : '', tOut(DIFF_STATUS[x.status])]);
     }
+    const gizli = ['aOld', 'aNew'].map((k, i) => round(D.totals[i ? 'new' : 'old'] - D.rows.reduce((s, x) => s + (x[k] || 0), 0), 2)); // değişmeyenler listelenmemişse toplamları tek satırda
+    if (gizli.some((v) => Math.abs(v) > 0.005)) { const r = rows.length; rows.push(['', tOut('Değişmeyen kalemler (listelenmedi)'), '', '', '', '', '', '', '', money(gizli[0]), money(gizli[1]), F(`${A1(r, 10)}-${A1(r, 9)}`, round(gizli[1] - gizli[0], 2)), '']); }
     const last = rows.length - 1, rt = rows.length;
-    const S = (c, v) => (D.rows.length ? F(`SUM(${A1(r0, c)}:${A1(last, c)})`, v, ST.totalMoney) : money(0));
+    const S = (c, v) => (last >= r0 ? F(`SUM(${A1(r0, c)}:${A1(last, c)})`, v, ST.totalMoney) : money(0));
     rows.push(['', bold(tOut('Toplam')), '', '', '', '', '', '', '', S(9, D.totals.old), S(10, D.totals.new), S(11, D.totals.d), '']);
     rows.push(['', bold(tOut('Keşif artışı %')), '', '', '', '', '', '', '', '', '', D.totals.old > 0 ? F(`${A1(rt, 11)}/${A1(rt, 9)}`, D.totals.d / D.totals.old, ST.pct) : '', '']);
     sheets.push({ name: tOut('Metraj farkı'), rows, widths: [16, 40, 12, 8, 12, 12, 12, 9, 13, 15, 15, 15, 10], freeze: r0, landscape: true });

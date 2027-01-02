@@ -21,7 +21,7 @@ ayrıca ve açıkça etiketlenerek sunulur.
 
 - Sağ panelde **Ark** sekmesi: bara başına en kötü durum (E cal/cm², AFB mm, T ms) ve uyarılar.
 - Menü: `Hesap → Koruma ve seçicilik` (ARKPARLAMA). CSV ve etiket PDF'i `Hesap → Sonuç listeleri (CSV / XLSX)` menüsünde ve üst çubuktaki **Dışa aktar ▾** düğmesindedir.
-- "Elektrik hesap raporuna ekle" işaretlenirse elektrik hesap raporuna "Ark parlaması (IEEE 1584-2018)" bölümü eklenir.
+- "Elektrik hesap raporuna ekle" işaretlenirse elektrik hesap raporuna "Ark parlaması (IEEE 1584-2018)" bölümü eklenir. Koruma açmıyorsa ya da ark süresi 2 saniyeyi aşıyorsa bu, raporun "Sonuç" bölümünde kontrol edilemeyen olarak da yazılır.
 - Kural paketi **arc** (MESAJLAR / kural denetimi): `ARC.IEEE`, `ARC.THRESH`, `ARC.DGUV`, `ARC.IAC` kuralları.
 - LISP: `(vc:arc-e "ADP")` → en kötü durum olay enerjisi [cal/cm²], `(vc:arc-afb "ADP")` → AFB [mm]. Etiketle aynı denetim uygulanır: model aralığı dışı sonuç, açma süresi eksik mod / durum ya da Ibf'si belirsiz (sonsuz kaynak) mod varsa `nil` döner.
 

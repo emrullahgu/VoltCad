@@ -19,6 +19,10 @@ const IN_REPORT = {
   cabinet: (x, f) => (f.refs?.panel ? x.cabinet?.panels?.[f.refs.panel]?.report : any(x.cabinet?.panels)),
   gridconn: (x) => net(x.gridconn), harmflow: (x) => net(x.harmflow), motorstart: (x) => net(x.motorstart), unbal: (x) => net(x.unbal), motordyn: (x) => net(x.motordyn),
   pv: (x, f) => designs(x.pvstrings?.designs, (d) => d.report, f),
+  'gesyerles-fark': (x, f) => { const l = (x.pvlayout?.layouts || []).filter((L) => String(f.message).startsWith(`${L?.name}: `)); return l.length > 0 && l.every((L) => L.report); },
+  'gesverim-guncel': () => true, // kayıtlı özetin bölümü kendiliğinden yazılır
+  'aydinlatma-enerji': () => true, // sürücü ani akımı hatası varsa devre tablosu da yazılır
+  dimension: (x) => x.dimension?.dim?.report,
   pvprot: (x, f) => designs(x.pvstrings?.designs, (d) => x.pvelec?.items?.[d.id]?.report, f),
 };
 

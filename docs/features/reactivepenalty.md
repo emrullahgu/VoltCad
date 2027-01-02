@@ -18,7 +18,8 @@ hesaplar; kompanzasyon gücü ve kademe planı önerir, yönetici raporu (PDF) y
 | `REACTIVEPENALTYPDF` | `REAKTIFCEZAPDF` | Açık projede kayıtlı fatura verisinden PDF yazar (projeyi değiştirmez; önceki projenin analizi kullanılmaz). |
 
 Hesap sekmesindeki "Reaktif ceza (fatura verisiyle)" girişi aynı pencereyi açar. Fatura verisi projeye (`project.ext.reactive`)
-kaydedilir, cihazdan çıkmaz. `REAKTIFCEZA` proje verisine yazdığı için inceleme modunda yasaktır; `REAKTIFCEZAPDF` çalışır.
+kaydedilir, cihazdan çıkmaz. PROJEPAKET ve TICARISIZKOPYA bu veriyi yazmaz; analiz pakete yalnız
+"FATURA VERİSİ ve TUTARLARLA" bölümü seçilirse girer. `REAKTIFCEZA` proje verisine yazdığı için inceleme modunda yasaktır; `REAKTIFCEZAPDF` çalışır.
 
 ## Tablo (değiştirilebilir)
 | Abone grubu | Endüktif sınır | Kapasitif sınır | Birim fiyat |

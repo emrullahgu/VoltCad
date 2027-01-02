@@ -118,8 +118,8 @@ export function createSaver(d) {
   const hasProject = () => { const p = project(); return p.lost ? p.lost.join('\n') : p; };
   const dataLoss = (doc) => dxfDataLoss(doc, EXT.nativeHooks, { project: project() });
   /** {id, data, mime, ext, label, ver, lost, changed} */
-  function build(id) {
-    const f = formatOf(id), doc = D();
+  function build(id, doc = D()) {
+    const f = formatOf(id);
     if (!dxfVerOf(id)) EXT.fieldsBeforeSave?.(doc); // .vcad ve R12; DXF 2000+ yazıcısı kendisi günceller
     if (id === 'vcad') { const p = d.vcadPack(); return { id, data: p.data, mime: p.mime, ext: f.ext, label: formatLabel(id), ver: '', lost: [], changed: [], note: p.zip ? t(' (zip, {media} gömülü resim)', { media: p.media }) : '' }; }
     if (id === 'dxfr12') { const L = lossLines({ ...r12Report(doc), data: dataLoss(doc) }); return { id, data: d.writeDxf(doc), mime: DXF_MIME, ext: f.ext, label: formatLabel(id), ver: 'AC1009', proj: hasProject(), ...L }; }
@@ -350,12 +350,12 @@ export function createSaver(d) {
     [[null, t('Vazgeç')], ['go', t('{fmt} olarak kaydet', { fmt: m.label })], ...(vcad ? [['vcad', t('{fmt} olarak kaydet', { fmt: '.vcad' }), true]] : [])]);
 
   /** Dosyayı başka biçimde yaz; açık çizimin adı, yolu ve kayıt durumu değişmez (EXPORT) */
-  function exportCopy(id, { name = nameFor(id), empty = false, done = null, vcad = null } = {}) { // name / empty / done(yazılan, içerik) / vcad() → .vcad verisi: şablon kaydı (src/ext/templates.js)
+  function exportCopy(id, { name = nameFor(id), empty = false, done = null, vcad = null, doc = null } = {}) { // name / empty / done(yazılan, içerik) / vcad() → .vcad verisi, doc: DXF'e yazılacak görünüm: şablon kaydı (src/ext/templates.js)
     if (EXT.saveBlocked?.()) return Promise.resolve(false);
     return once(async () => {
       if (!empty && allEntities(D()).next().done) { toast(t('Kaydedilecek çizim yok'), true); return false; } // yalnız paftası dolu çizim de yazılır
       if (id === 'dwg2000') { EXT.actions.dwgout(); return true; }
-      const made = (x) => (x === 'vcad' && vcad ? { ...build(x), data: vcad() } : build(x));
+      const made = (x) => (x === 'vcad' && vcad ? { ...build(x), data: vcad() } : build(x, doc || undefined));
       let m = made(id);
       if (done && m.lost.length) { // şablon: kayıp, dosya yazılmadan ve varsayılan yapılmadan önce onaylanır (sonuç iletisi onu örterdi)
         const k = await askLoss(m);

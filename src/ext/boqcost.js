@@ -181,11 +181,20 @@ function markSeen(ids) {
   st.priceSeen = { ...(st.priceSeen || {}), ...Object.fromEntries(ids.map((id) => [id, conflictSig(priceConflicts(cost.lines, st.lists, id))])) };
 }
 const linePrice = (L) => priceShown({ price: L.unitPrice, currency: L.currency, unit: L.priceUnit });
-/** Liste kaldırılırsa fiyatı değişecek kalemler ve yeni ara toplam (proje değişmez): {moved: kalem anahtarı → [eski, yeni], from, to} */
+const costSig = (L) => [linePrice(L), L.amount, L.wasteAmount, L.labor].join('|');
+const costText = (L) => t('tutar {a}, fire {w}, işçilik {l}', { a: money(L.amount, L.cur), w: money(L.wasteAmount, L.cur), l: money(L.labor, L.cur) });
+/** Liste kaldırılırsa fiyatı ya da tutarı (fire, işçilik payı) değişecek kalemler ve yeni ara toplam (proje değişmez): {moved: kalem anahtarı → [eski, yeni, yeni imza], other: birim fiyatı aynı kalanların sayısı, from, to} */
 export function withoutList(id) {
   const { q, cost, st } = compute(), next = computeCost(q.rows, { ...st, lists: st.lists.filter((l) => l.id !== id) }, q), at = new Map(next.lines.map((L) => [L.key, L])), moved = new Map();
-  for (const L of cost.lines) { const N = at.get(L.key); if (N && (L.unitPrice != null || N.unitPrice != null) && linePrice(L) !== linePrice(N)) moved.set(L.key, [linePrice(L), linePrice(N)]); }
-  return { moved, from: money(cost.subtotal, st.currency), to: money(next.subtotal, st.currency) };
+  let other = 0;
+  for (const L of cost.lines) {
+    const N = at.get(L.key);
+    if (!N || (L.unitPrice == null && N.unitPrice == null) || costSig(L) === costSig(N)) continue;
+    const same = linePrice(L) === linePrice(N), say = (x) => (same ? costText({ ...x, cur: st.currency }) : linePrice(x));
+    if (same) other++;
+    moved.set(L.key, [say(L), say(N), costSig(N), same]);
+  }
+  return { moved, other, from: money(cost.subtotal, st.currency), to: money(next.subtotal, st.currency) };
 }
 const listNames = (list) => [...new Set(list.map((c) => c.usedList?.name || ''))].filter(Boolean).map((n) => `"${n}"`).join(', ');
 
@@ -332,7 +341,7 @@ function render(el) {
 
   // liste kaldırılınca fiyatı değişen kalem: liste geri gelirse (geri al) ya da fiyat yeniden değişirse işaret kalkar
   const mv = UI.moved && UI.moved.doc === H.modelDoc && !st.lists.some((l) => l.id === UI.moved.id) ? UI.moved.map : null;
-  const movedOf = (L) => { const m = mv?.get(L.key); return m && m[1] === linePrice(L) ? m : null; };
+  const movedOf = (L) => { const m = mv?.get(L.key); return m && m[2] === costSig(L) ? m : null; };
   const tableBox = h('div');
   function rowEl(L) {
     const open = UI.open.has(L.key);
@@ -342,7 +351,7 @@ function render(el) {
     const tr = h('tr', { title: [L.poz ? `${L.poz}: ${L.pozDesc}` : STATUS_TEXT[L.status] && t(STATUS_TEXT[L.status]), ...L.warnings, fresh.get(L.key)].filter(Boolean).join('\n'), onclick: () => { if (open) UI.open.delete(L.key); else UI.open.add(L.key); drawTable(); } },
       h('td', {}, h('span', { style: L.status === 'ok' && !bad ? '' : L.status === 'unmapped' || L.status === 'skip' ? 'opacity:max(.65, var(--dim-min))' : 'color:var(--danger)' }, `${flag ? flag + ' ' : ''}${itemShown(L, st)}`),
         L.poz ? h('div', { class: 'muted', style: 'font-size:11px' }, `${L.poz}${L.ref?.auto ? t(' (oto)') : ''}${L.wastePct ? t(' · fire %{wastePct}', { wastePct: qtyF(L.wastePct) }) : ''}`) : null,
-        movedOf(L) ? h('div', { class: 'bad', style: 'font-size:11px', 'data-moved': L.key }, t('Fiyatı değişti: {from} → {to}', { from: movedOf(L)[0], to: movedOf(L)[1] })) : null),
+        movedOf(L) ? h('div', { class: 'bad', style: 'font-size:11px', 'data-moved': L.key }, t(movedOf(L)[3] ? N_('Tutarı değişti: {from} → {to}') : N_('Fiyatı değişti: {from} → {to}'), { from: movedOf(L)[0], to: movedOf(L)[1] })) : null),
       h('td', { class: 'n' }, `${qtyF(L.qty)} ${unitShown(L.unit)}`),
       h('td', { class: 'n' }, amt));
     if (!open) return [tr];
@@ -406,7 +415,7 @@ function render(el) {
       i > 0 ? btn('↑', t('Öncelik: aynı poz birden çok listede varsa üstteki kullanılır'), () => set(() => { const over = st.lists[i - 1].id; raiseList(st, i); markSeen([l.id, over]); })) : null,
       btn('CSV', t('Listeyi şablon biçiminde kaydet'), () => saveCsv(`${l.name}.csv`, priceListCsv(l), 'CSV')),
       btn(t('Kaldır'), t('Listeyi projeden kaldırır (eşlemeler korunur; poz bulunamazsa uyarı verilir)'), async () => {
-        const W = withoutList(l.id), ask = [t('"{name}" listesi projeden kaldırılsın mı? Eşlemeler korunur.', { name: l.name }), W.moved.size ? `${t('Fiyatı değişecek kalem: {n}.', { n: W.moved.size })} ${t('Ara toplam: {from} → {to}', W)}` : t('Keşifteki fiyatlar değişmez.')].join(' ');
+        const W = withoutList(l.id), ask = [t('"{name}" listesi projeden kaldırılsın mı? Eşlemeler korunur.', { name: l.name }), W.moved.size ? `${W.moved.size > W.other ? `${t('Fiyatı değişecek kalem: {n}.', { n: W.moved.size - W.other })} ` : ''}${W.other ? `${t('Fire ya da işçilik payı değişecek kalem: {n}.', { n: W.other })} ` : ''}${t('Ara toplam: {from} → {to}', W)}` : t('Keşifteki fiyatlar değişmez.')].join(' ');
         if (H.confirm && !(await H.confirm(t('Fiyat listesini kaldır'), ask, t('Kaldır')))) return;
         UI.moved = { id: l.id, doc: H.modelDoc, map: W.moved };
         set(() => { st.lists = st.lists.filter((x) => x !== l); });
