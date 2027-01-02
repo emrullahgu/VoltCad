@@ -76,7 +76,7 @@ export function newTccDevice(model = 'MCB-60898', o = {}) {
 }
 
 /** ETU'nun girilmemiş ayarları {anahtar: [en az, en çok]}; geçersiz olanlar atılır */
-const normAssumed = (o) => { const L = o && typeof o === 'object' ? ['tr', 'Isd', 'tsd', 'Ii'].filter((k) => Array.isArray(o[k]) && o[k].length === 2 && o[k].every((v) => +v > 0)) : []; return L.length ? { assumedSet: Object.fromEntries(L.map((k) => [k, o[k].map(Number)])) } : {}; };
+const normAssumed = (o) => { const L = o && typeof o === 'object' ? ['tr', 'Isd', 'tsd', 'Ii'].filter((k) => Array.isArray(o[k]) && o[k].length === 2 && o[k].every((v) => +v > 0 || (k === 'tsd' && v === 0))) : []; return L.length ? { assumedSet: Object.fromEntries(L.map((k) => [k, o[k].map(Number)])) } : {}; };
 /** Eksik alanları tamamlar, türleri düzeltir (eski / elle düzenlenmiş / içe aktarılmış kayıt) */
 export function normalizeTccDevice(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
@@ -438,7 +438,7 @@ export function recordEtuRanges(rec) {
   for (const k of ['tr', 'Isd', 'tsd', 'Ii']) {
     if (p[k] === null || (k === 'tsd' && p.Isd === null)) continue;
     const v = pick(p[k], 'min') == null ? P.etu.steps[k] : p[k], a = [pick(v, 'min'), pick(v, 'max')];
-    if (a[0] > 0 && a[1] > a[0]) out[k] = a;
+    if ((a[0] > 0 || (k === 'tsd' && a[0] === 0)) && a[1] > a[0]) out[k] = a; // tsd = 0: gecikmesiz, geçerli ayardır
   }
   return out;
 }

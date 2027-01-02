@@ -235,9 +235,11 @@ registerAction('updatefield', (ed) => {
     if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ id, before, after });
   }
   if (changes.length) doc.commit(t('Alanları güncelle'), changes);
-  if (!sel.length) runUpdate('manual'); // diğer alanlar (model / paftalar)
+  const rest = sel.length ? null : runUpdate('manual'); // diğer alanlar (model / paftalar); etkin alandaki yazılar da sayımındadır
+  if (rest) { n = rest.fields; bad = rest.bad; }
+  const moved = changes.length + (rest?.objects || 0);
   ed.r.request();
-  msg(n ? tn('{n} alan güncellendi{v}{v2}', n, { v: changes.length ? tn(' ({n} nesnede değer değişti)', changes.length) : '', v2: bad ? tn(' — {bad} alan değerlendirilemedi ({BAD})', bad, { bad, BAD }) : '' }) : t('Güncellenecek alan yok'), !n);
+  msg(n ? tn('{n} alan güncellendi{v}{v2}', n, { v: moved ? tn(' ({n} nesnede değer değişti)', moved) : '', v2: bad ? tn(' — {bad} alan değerlendirilemedi ({BAD})', bad, { bad, BAD }) : '' }) : t('Güncellenecek alan yok'), !n);
 });
 
 registerCommand(['FIELDTOTEXT', 'ALANIMETNECEVIR', 'ALANKALDIR'], 'fieldtotext');

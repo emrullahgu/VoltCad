@@ -849,7 +849,7 @@ export function updateAllFields(modelDoc, { event = 'regen', base = null, mask =
   const spaces = spacesOf(modelDoc);
   const b = base || fieldEnv.base?.() || {};
   const resolve = fieldResolver(modelDoc, spaces);
-  const rep = { fields: 0, changed: 0, rebound: 0, dropped: 0, bad: 0, items: new Map() };
+  const rep = { fields: 0, changed: 0, objects: 0, rebound: 0, dropped: 0, bad: 0, items: new Map() };
   const t = now || new Date();
   for (const sp of spaces) {
     const ctx = contextFor(modelDoc, sp, b, { now: t, event, resolve });
@@ -867,6 +867,7 @@ export function updateAllFields(modelDoc, { event = 'regen', base = null, mask =
         if (String(h._fldv).includes(BAD)) rep.bad++;
       }
       if (has && it) ids.add(it.id);
+      if (touched) rep.objects++;
       if (touched && it && sp.doc) sp.doc._build(it);
     });
     if (sp.doc) rep.items.set(sp.doc, ids);

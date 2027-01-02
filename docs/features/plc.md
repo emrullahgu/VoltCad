@@ -92,7 +92,7 @@ Veri tipleri (madde 6.4.2 temel tipleri): sayısal kanal `BOOL`; analog kanal (1
 |---|---|---|---|
 | `PLC.DUPADDR` | hata | Aynı adres (aynı adres alanında) birden çok kullanılan kanalda; ya da elle adres başka bir kullanılan kanalın bitleriyle örtüşüyor | IEC 61131-3 6.5.5 |
 | `PLC.OVERLAP` | hata | Sabit başlangıçlı kartların adres aralıkları çakışıyor | IEC 61131-3 6.5.5 |
-| `PLC.SLOT` | hata | Hiyerarşik şablonda aynı raf/yuvada iki kart | — |
+| `PLC.SLOT` | hata | Aynı raf/yuvada iki kart. Hiyerarşik şablonda her G/Ç kartı; öteki şablonlarda yalnız aynı türden iki kart (işlemci üstü giriş ya da karma kart aynı yuvada olabilir) | — |
 | `PLC.ADDR` | hata | Elle adres şablonda anlaşılamıyor ya da yanlış alanda (girişte `%Q…`) | IEC 61131-3 6.5.5 |
 | `PLC.CHANNEL` | hata | Nokta kartın kanal sayısının dışında (kanal sayısı azaltıldı) — veri silinmez | — |
 | `PLC.TYPE` | hata | Sayısal kanalda BOOL dışı tip; analog kanalda sığmayan / uygunsuz tip (REAL …); bağlı işlevin yönü yanlış (bobin / lamba girişte, kontak / buton çıkışta) | IEC 61131-3 6.4.2, 6.5.5 |

@@ -404,7 +404,7 @@ export function normalizeTedasProfile(json = TEDAS_JSON) {
     .map((r) => ({ id: r.id, name: String(r.ad ?? r.id), cls: isValidClass(r.sinif) ? String(r.sinif).trim().toUpperCase() : null, note: String(r.not ?? '') }));
   const k = isObj(j.kavsak) ? j.kavsak : {};
   const eq = {};
-  for (const [from, to] of Object.entries(isObj(k.esdeger) ? k.esdeger : {})) if (isValidClass(from) && isValidClass(to)) eq[from.toUpperCase()] = String(to).toUpperCase();
+  for (const [from, to] of Object.entries(isObj(k.esdeger) ? k.esdeger : {})) if (isValidClass(from) && isValidClass(to)) eq[from.trim().toUpperCase()] = String(to).trim().toUpperCase();
   const nums = (o) => Object.fromEntries(Object.entries(isObj(o) ? o : {}).filter(([key]) => key !== 'kaynak_madde' && key !== 'not')
     .map(([key, v]) => [key, Array.isArray(v) ? v.filter(isNum) : numOrNull(v)]));
   return {

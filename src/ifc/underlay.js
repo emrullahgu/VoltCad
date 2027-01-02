@@ -47,8 +47,9 @@ export function underlayEntities(cut, { model, storey, k = 1000, ox = 0, oy = 0,
     let loops = closed;
     if (subtract && it.voids?.length && closed.length) {
       try {
-        const res = subtractAll([closed], it.voids.map((v) => [toLoop(v, k, ox, oy)]));
-        if (res.length) loops = res.map((L) => L.map((p) => ({ x: p.x, y: p.y, b: 0 })));
+        const info = { check: true }, res = subtractAll([closed], it.voids.map((v) => [toLoop(v, k, ox, oy)]), info);
+        if (info.bad) failed++;
+        else loops = res.map((L) => L.map((p) => ({ x: p.x, y: p.y, b: 0 })));
       } catch { failed++; }
     }
     for (const L of loops) ents.push(poly(L, layer, ifc, true));

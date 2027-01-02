@@ -66,7 +66,9 @@ export function attachViewerTools(v) {
   const pick = (ev) => {
     const r = v.canvas.getBoundingClientRect();
     const zMax = v.clip.on && !v.clip.plane ? v.clip.z + Math.abs(v.clip.z) * 1e-9 + 1e-9 : Infinity;
-    return pickVertex(v.verts, matrix(), r.width, r.height, ev.clientX - r.left, ev.clientY - r.top, SNAP_PX, zMax);
+    const size = v.box && !v.box.isEmpty() ? v.box.getSize(new THREE.Vector3()).length() : 1;
+    const keep = v.clip.on && v.clip.plane ? (p) => keepsPoint(v.sectionPlane, p, size * 1e-6) : null; // gizlenen taraftaki köşe seçilmez (pickFace ile aynı)
+    return pickVertex(v.verts, matrix(), r.width, r.height, ev.clientX - r.left, ev.clientY - r.top, SNAP_PX, zMax, keep);
   };
   const showMarker = (p) => {
     if (!p) { marker.style.display = 'none'; return; }

@@ -35,7 +35,7 @@ export function readProject(panels, source = null) {
     }
     if (sure) { D.sumP = num(res.Pk, 0.0005, 'kW'); D.demand = num(res.Pt, 0.0005, 'kW'); }
     if (+res.main > 0) D.main = own(parseBreaker(`3x${res.main} A`));
-    D.mainRcd = own(mainRcdLabel(pn) ? parseRcd(mainRcdLabel(pn)) : null);
+    D.mainRcd = mainRcdLabel(pn) ? own(parseRcd(mainRcdLabel(pn))) : { v: { idn: 0, type: null }, text: '-', conf: CERTAIN, ids: [] };
     const f = pn.feeder || {}, fc = cableShown(f, tOut);
     if (f.cable || +f.S > 0 || f.busway) D.feedCable = own(parseCable(fc, { column: true }));
     if (+f.L > 0) D.feedL = num(f.L, 0.0005, 'm');
