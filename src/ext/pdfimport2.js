@@ -10,6 +10,7 @@ import { registerCommand, registerAction, registerSysvar, getSysvar, setSysvar, 
 import { loadPdfjs } from '../pdfimport.js';
 import { openPdf, closePdf, inspectPdf, importPdfDoc, applyPdfImport, filterToOptions, optionsToFilter, DEFAULT_FILTER, FILTER_MAX, LAYER_MODES } from '../pdfimport2.js';
 import { pdfCut } from '../raster/cut.js';
+import { spaceUnits } from '../units.js';
 import { t, tn, parseNum } from '../i18n.js';
 
 const PREF = 'voltcad.pdfimport';
@@ -115,18 +116,28 @@ export async function runPdfImport(name, buffer, ctx = {}, pre = null) {
     const opts = await optionsDialog(H, name, info, pre);
     if (!opts) return;
     ctx.ensureDrawing?.();
-    const doc = H.modelDoc || H.doc;
+    const doc = H.modelDoc || H.doc, target = pre?.target || doc;
     ctx.busy?.(true, t('PDF çözümleniyor…'));
-    const r = await importPdfDoc(pdf, { ...opts, clipBox: pre?.clipBox, ocgShow: pre?.layHide?.filter((n) => n[0] === '+').map((n) => n.slice(1)), units: doc.units, ltscale: doc.ltscale }, lib);
+    const r = await importPdfDoc(pdf, { ...opts, clipBox: pre?.clipBox, ocgShow: pre?.layHide?.filter((n) => n[0] === '+').map((n) => n.slice(1)), units: spaceUnits(target), ltscale: doc.ltscale }, lib);
     if (!r.entities.length) { H.toast(t('PDF sayfasında vektörel çizim bulunamadı (taranmış PDF olabilir)'), true); return; }
+    const s = r.stats, part = (s.partial || []).join(', '), missed = (s.missed || []).join(', ');
+    if (s.truncated) {
+      ctx.busy?.(false);
+      if (!await H.confirm(t('PDF tam alınamadı'), [
+        t('PDF, bir seferde alınabilecek nesne sayısını aşıyor.'),
+        part ? t('Yarım alınan sayfa: {pages}.', { pages: part }) : '',
+        missed ? t('Hiç alınmayan sayfa: {pages}.', { pages: missed }) : '',
+        t('Daha az sayfa seçmek ya da yalnız gereken PDF katmanlarını işaretlemek eksiği giderebilir.')].filter(Boolean).join(' '), t('Eksik haliyle al'))) return;
+      if (target !== (pre ? H.editor?.doc : H.modelDoc || H.doc)) return;
+    }
     applyPdfImport(doc, r);
-    (pre?.target || doc).addEntities(t('PDF içe aktar: {name}', { name }), r.entities);
+    target.addEntities(t('PDF içe aktar: {name}', { name }), r.entities);
     H.renderLayers?.(); if (!pre) H.renderer?.zoomExtents?.();
-    const s = r.stats, parts = [];
+    const parts = [];
     if (s.lines) parts.push(tn('{n} çizgi', s.lines)); if (s.polylines) parts.push(tn('{n} polyline', s.polylines)); if (s.arcs) parts.push(tn('{n} yay', s.arcs));
     if (s.circles) parts.push(tn('{n} daire', s.circles)); if (s.ellipses) parts.push(tn('{n} elips', s.ellipses)); if (s.hatches) parts.push(tn('{n} dolgu', s.hatches)); if (s.texts) parts.push(tn('{n} yazı', s.texts));
-    const pg = r.pageList.length > 1 ? `s.${r.pageList.join(',')}` : `s.${r.page}/${r.pages}`;
-    H.toast(tn('{name} {pg}: {n} nesne ({parts}), {n2} katman', r.entities.length, { name, pg, parts: parts.join(', '), n2: r.layers.length }) + (cut ? ' — ' + t('PDF dosyasının sonu eksik (yarım kopyalanmış olabilir): sayfa ya da çizgi eksik olabilir.') : ''), cut);
+    const all = r.pageList.filter((p) => !s.missed?.includes(p)), pg = all.length > 1 ? `s.${all.join(',')}` : `s.${r.page}/${r.pages}`;
+    H.toast(tn('{name} {pg}: {n} nesne ({parts}), {n2} katman', r.entities.length, { name, pg, parts: parts.join(', '), n2: r.layers.length }) + (cut ? ' — ' + t('PDF dosyasının sonu eksik (yarım kopyalanmış olabilir): sayfa ya da çizgi eksik olabilir.') : '') + (s.truncated ? ' — ' + t('EKSİK: nesne sınırı aşıldı, sayfaların tamamı alınmadı') : ''), cut || !!s.truncated);
   } catch (err) {
     console.error(err);
     H.toast(t('PDF içe aktarılamadı: {message}', { message: err.message }), true);

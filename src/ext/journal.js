@@ -23,6 +23,7 @@ import { t, tn, tc, numLocale } from '../i18n.js';
 import { parseStyles } from '../textltype.js';
 import { encodeVcad } from '../vcadfile.js';
 import { ensureUid } from '../uid.js';
+import { currentPath, samePath } from '../checkout.js';
 import { forView } from '../infline.js'; // XLINE / RAY
 import { peekModelView } from '../layout/spaceview.js';
 import { vcadCurrent, layerNamed } from '../props/current.js';
@@ -128,17 +129,22 @@ async function saveNamed(name, desc = '') {
   const store = await resolveStore();
   const all = await listVersionsFor(store, docKey(), docName()), nm = name && String(name).trim() ? checkVersionName(name) : defaultVersionName(all);
   guardApprovedName(all, nm);
-  const m = await saveVersion(store, snapshotNative(), { name: nm, desc, user: journal.user, fileName: docName(), docKey: docKey(), journalSeq: journal.seq });
+  const m = await saveVersion(store, snapshotNative(), { name: nm, desc, user: journal.user, fileName: docName(), filePath: currentPath(H()?.app), docKey: docKey(), journalSeq: journal.seq });
   journal.add({ kind: 'version', label: `${m.name} kaydedildi`, cmd: 'SURUM', docKey: m.docKey, docName: docName() });
   refreshPalette();
   return m;
 }
 
 async function findVersion(nameOrId) {
-  const list = await listVersionsFor(await resolveStore(), docKey(), docName());
+  const all = await listVersionsFor(await resolveStore(), docKey(), docName()), own = (m) => m.docKey === docKey();
+  const list = [...all.filter(own), ...all.filter((m) => !own(m))]; // çizimin kendi sürümü, aynı adlı dosyanınkinden önce gelir
   const q = String(nameOrId ?? '').trim();
   return list.find((m) => m.id === q) || list.find((m) => m.name === q) || list.find((m) => m.name.toLocaleLowerCase('tr') === q.toLocaleLowerCase('tr')) || null;
 }
+
+/** Sürümün kaydedildiği dosyanın yeri (biliniyorsa) ve bu çizimden başka bir yerde olup olmadığı */
+const elsewhere = (m) => { const p = currentPath(H()?.app); return !!(m.filePath && p && !samePath(m.filePath, p)); };
+const whereText = (m) => ` ${t('Kaydedildiği tarih: {date}.', { date: fmtT(m.t) })}${m.filePath ? ` ${t('Yeri: {path}', { path: m.filePath })}` : ''}`;
 
 /** Düzenleyicide duran, .vcad'e yazılan ayarlar (snapshotNative): geri yükleme bunları da geri getirir (src/versionrest.js live) */
 function liveOf(h, d) {
@@ -161,9 +167,10 @@ async function restoreVersion(meta, { ask = true } = {}) {
   const h = H(), d = mdoc();
   if (h.app?.inLayout) { msg(t('Sürüm geri yüklemek için Model sekmesine geçin'), true); return false; }
   if (meta.docKey && meta.docKey !== docKey()) {
-    if (ask && sameFileOtherKey(meta, docKey(), docName())) {
-      if (!(await h.confirm(t('Önceki oturumun sürümü'), t('"{name}" aynı dosyanın ({fileName}) önceki bir açılışına ait. DWG ve VoltCAD kimliği taşımayan DXF dosyaları her açılışta yeni nesne kimlikleri (UID) alır; bu yüzden geri yükleme tüm nesneleri silip sürümdekileri yeniden ekler (sonuç sürümle aynıdır, U ile geri alınır).', { name: meta.name, fileName: meta.fileName }), t('Uygula')))) return false;
-    } else if (ask && !(await h.confirm(t('Başka çizimin sürümü'), t('"{name}" başka bir çizime ({fileName}) ait. Yine de bu çizime uygulansın mı? UID\'ler eşleşmeyeceği için çizim büyük ölçüde değişir.', { name: meta.name, fileName: meta.fileName || t('adsız') }), t('Uygula')))) return false;
+    // ad eşleşmesi aynı dosya demek değildir: -SURUM komutu da sorar
+    if (sameFileOtherKey(meta, docKey(), docName()) && !elsewhere(meta)) {
+      if (!(await h.confirm(t('Aynı adlı dosyanın sürümü'), `${t('"{name}" bu çizimle aynı adlı bir dosyada ({fileName}) kaydedilmiş. Bu dosyanın önceki bir açılışı olabilir, aynı adlı başka bir çizim de olabilir. Uygulanırsa çizimdeki tüm nesneler silinir, sürümdekiler eklenir; U ile geri alınır.', { name: meta.name, fileName: meta.fileName })}${whereText(meta)}`, t('Uygula')))) return false;
+    } else if (!(await h.confirm(t('Başka çizimin sürümü'), t('"{name}" başka bir çizime ({fileName}) ait. Yine de bu çizime uygulansın mı? UID\'ler eşleşmeyeceği için çizim büyük ölçüde değişir.', { name: meta.name, fileName: meta.fileName || t('adsız') }) + whereText(meta), t('Uygula')))) return false;
   }
   const native = await loadVersion(await resolveStore(), meta.id);
   registry.sideState?.settle(d); // henüz adımı olmayan katman / ayar / pano değişikliği kendi adımında kalır
@@ -306,7 +313,7 @@ async function renderPalette(el) {
     const act = (label, title, fn, cls = 'btn small') => h('button', { class: cls, type: 'button', title, onclick: async () => { try { await fn(); } catch (err) { msg(err.message, true); } } }, label);
     return h('div', { class: 'vc-ver' + (isPrev ? ' on' : ''), style: 'border:1px solid var(--line,#333);border-radius:6px;padding:6px 8px;margin:0 0 6px' },
       h('div', { style: 'display:flex;justify-content:space-between;gap:6px' }, h('b', {}, m.name), h('span', { class: 'muted', style: 'font-size:11px' }, fmtT(m.t))),
-      h('div', { class: 'muted', style: 'font-size:11px' }, t('{user} · {objects} · {layers} · {bytes}{enc}{other}', { user: m.user || '—', objects: tn('{n} nesne', m.count), layers: tn('{n} katman', m.layers), bytes: formatBytesTr(m.bytes), enc: m.enc === 'gzip' ? ' (gzip)' : '', other: other ? ` · ${m.fileName || t('başka çizim')}` : '' })),
+      h('div', { class: 'muted', style: 'font-size:11px' }, t('{user} · {objects} · {layers} · {bytes}{enc}{other}', { user: m.user || '—', objects: tn('{n} nesne', m.count), layers: tn('{n} katman', m.layers), bytes: formatBytesTr(m.bytes), enc: m.enc === 'gzip' ? ' (gzip)' : '', other: other ? ` · ${(elsewhere(m) && m.filePath) || m.fileName || t('başka çizim')}` : '' })),
       m.desc ? h('div', { style: 'font-size:12px;margin-top:2px' }, m.desc) : null,
       m.approved ? h('div', { style: 'font-size:12px;margin-top:2px;color:var(--ok)' }, t('Onaylı: {by}, {when} — silinemez, adı değiştirilemez', { by: m.approved.by, when: fmtT(m.approved.t) })) : null,
       h('div', { style: 'display:flex;flex-wrap:wrap;gap:4px;margin-top:4px' },
@@ -509,7 +516,9 @@ function versionTool(ed) {
       const m = await findVersion(name);
       if (!m) { msg(t('"{name}" adlı sürüm yok', { name }), true); return; }
       if (op === 'restore') await restoreVersion(m, { ask: false });
-      else { if (preview?.meta.id === m.id) clearPreview(); await deleteVersion(await resolveStore(), m.id); msg(t('Sürüm silindi: {name}', { name: m.name })); refreshPalette(); }
+      else {
+        if (m.docKey !== docKey() && !(await H().confirm(t('Sürümü sil'), `${t('"{name}" ({t}) kalıcı olarak silinsin mi? Bu işlem geri alınamaz.', { name: m.name, t: fmtT(m.t) })} ${t('Sürüm, aynı adlı başka bir dosyaya ait olabilir: {path}', { path: m.filePath || m.fileName })}`, t('Sil')))) return;
+        if (preview?.meta.id === m.id) clearPreview(); await deleteVersion(await resolveStore(), m.id); msg(t('Sürüm silindi: {name}', { name: m.name })); refreshPalette(); }
     } catch (err) { msg(err.message, true); }
   }
   ed.setPrompt(MAIN);

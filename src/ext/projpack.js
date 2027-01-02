@@ -36,6 +36,8 @@ const model = () => H()?.modelDoc || H()?.doc || null;
 const msg = (s, err = false) => { const h = H(); if (h?.app?.message) h.app.message(s, err); else h?.toast?.(s, err); };
 const baseName = () => String(H()?.app?.fileName || model()?.name || 'cizim').replace(/\.[^.]+$/, '').replace(/_rev$/i, '') || 'cizim';
 const PREF = 'voltcad.projpack';
+/** Paftada pencereden (viewport) başka nesne var mı */
+const hasPaperEnts = (L) => (L._doc ? [...L._doc.items.values()].some((it) => it.e.type !== 'VIEWPORT') : !!L.entities?.length);
 const hasPanels = (P) => !!P?.list?.some((p) => p?.circuits?.length);
 
 /** AYD (lümen yöntemi) sonucu yalnız çizimdeki yazıdır; bu rapor nokta nokta hesapları (AYDRAPOR) toplar */
@@ -46,7 +48,7 @@ const pricedCost = () => { try { return costCompute().cost.lines.some((L) => L.u
 // ---------------------------------------------------------------- yerleşik bölümler
 registerPackPart({
   key: 'dxf', label: t('Çizim — DXF 2004'), section: 'drawing', order: 10, defaultOn: true,
-  available: (ctx) => (ctx.doc?.items?.size ? true : t('çizim boş')),
+  available: (ctx) => (ctx.doc?.items?.size || ctx.doc?.layouts?.some(hasPaperEnts) ? true : t('çizim boş')),
   build: async (ctx) => { const data = writeDxf2004(ctx.doc); return [{ name: `${ctx.base}.dxf`, data, mime: 'application/dxf', title: tOut('Çizim (DXF 2004)').replace('2004', acName(dxfVersion(data))) }]; }, // DXF'ten açılan çizim kendi sürümüyle yazılır
 });
 registerPackPart({

@@ -54,10 +54,11 @@ const mdoc = () => getHost().modelDoc || getHost().doc;
 /** Belgenin ağ verisi (normalize edilmiş kopya) */
 export function netOf(doc = mdoc()) { return normalizeNet(doc?.net); }
 /** Geçerli çizim + pano projesi + doc.net'ten model */
-export function currentModel(net = null) {
+/** P: etkin proje yerine kullanılacak pano listesi ve kaynak (rapor kendi listesiyle hesaplar) */
+export function currentModel(net = null, P = getHost().project()) {
   const H = getHost();
-  const G = buildNetGraph(H.modelDoc, H.project());
-  return buildNetModel({ project: H.project(), graph: G, net: net ?? mdoc()?.net });
+  const G = buildNetGraph(H.modelDoc, P);
+  return buildNetModel({ project: P, graph: G, net: net ?? mdoc()?.net });
 }
 /** Etkin modun topolojisi (yük akışı / kısa devre birimleri için) */
 export function activeTopology() {

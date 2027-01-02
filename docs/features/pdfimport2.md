@@ -166,7 +166,8 @@ kapalıysa (bit 4, AutoCAD) dolgular hiç alınmaz (`B`/`b` gibi dolgu + kontur 
   birleştirilmez (AutoCAD'in "collinear dashes" çıkarımı yok).
 - 2 parçalı (yarım daire) Bezier yaklaşımları ~%1,8 hata taşıdığından küçük toleranslarda polyline kalabilir;
   toleransı artırarak tanınabilir.
-- En çok 300 000 nesne alınır.
+- En çok 300 000 nesne alınır. PDF bunu aşıyorsa yarım alınan ve hiç alınmayan sayfalar yazılır, eksik hâliyle alınıp alınmayacağı sorulur.
+- Gizli PDF katmanıyla aynı adlı katman çizimde açıksa gizli içerik ayrı ve kapalı bir katmana (`PDF_Ad_2`) gelir.
 
 ## Programlama arayüzü
 

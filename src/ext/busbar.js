@@ -348,8 +348,11 @@ function fireDialog() {
         if (every || pc || pn.safety) items.push({ pn, row: pn.feeder || {}, label: t('{name} besleme', { name: pn.name }), cat: pc, isFeeder: true });
         for (const c of pn.circuits || []) { const cc = safetyCategory(c, R); if (every || cc || c.safety) items.push({ pn, row: c, label: `${pn.name}/${c.no} ${c.desc || ''}`, cat: cc }); }
       }
+      const autoCats = (it) => (it.cat.all || [it.cat.id]).map((id) => SAFETY_CATS[id].label).join(' + '), autoN = (it) => it.cat?.all?.length || 1;
+      // birden çok kategori listeye sığmaz: adları altında yazılır
+      const catCell = (it) => [catSel(it), it.cat?.auto && autoN(it) > 1 ? h('div', { class: 'muted', style: 'font-size:11px;max-width:32em;white-space:normal', 'data-fr': 'kategoriler' }, autoCats(it)) : ''];
       const catSel = (it) => h('select', { style: 'max-width:26em', onchange: (e) => { const tgt = it.isFeeder ? it.pn : it.row; if (e.target.value === '') delete tgt.safety; else tgt.safety = e.target.value; H.saveProject?.(); calcInputChanged(); build(); } },
-        h('option', { value: '', selected: !(it.isFeeder ? it.pn.safety : it.row.safety) }, it.cat?.auto ? t('(otomatik: {v})', { v: (it.cat.all || [it.cat.id]).map((id) => SAFETY_CATS[id].label).join(' + ') }) : t('(otomatik)')),
+        h('option', { value: '', selected: !(it.isFeeder ? it.pn.safety : it.row.safety) }, it.cat?.auto ? t('(otomatik: {v})', { v: autoN(it) > 1 ? t('birden çok kategori') : autoCats(it) }) : t('(otomatik)')),
         h('option', { value: 'yok', selected: (it.isFeeder ? it.pn.safety : it.row.safety) === 'yok' }, t('Güvenlik servisi değil')),
         ...SAFETY_IDS.map((id) => h('option', { value: id, selected: (it.isFeeder ? it.pn.safety : it.row.safety) === id }, SAFETY_CATS[id].label)));
       const clsIn = (it) => {
@@ -365,7 +368,7 @@ function fireDialog() {
           const k = `${it.pn.name}|${it.isFeeder ? '' : String(it.row.no ?? '')}`;
           const fs = fmap.get(k) || [];
           const pc = parseFireClass(mediaClass(it.row).text), req = R.cats?.[it.cat?.id], rule = req && req.required !== false && (req.minMinutes || req.system); // süre / sistem kuralı yoksa yalnız sınıfın yazıldığı bilinir
-          return h('tr', {}, h('td', {}, it.label), h('td', {}, catSel(it)), h('td', {}, mediaClass(it.row).media === 'busway' ? t('bara kanalı') : t('kablo')), h('td', {}, clsIn(it)),
+          return h('tr', {}, h('td', {}, it.label), h('td', {}, ...catCell(it)), h('td', {}, mediaClass(it.row).media === 'busway' ? t('bara kanalı') : t('kablo')), h('td', {}, clsIn(it)),
             h('td', { style: fs.some((x) => x.severity !== 'unchecked') ? BADC : fs.length ? 'color:var(--unchecked)' : rule ? OKC : '', title: fs.map((x) => x.message).join('\n') }, fs.length ? h('span', {}, h('b', {}, fs.some((x) => x.severity !== 'unchecked') ? t('UYGUN DEĞİL') : t('kontrol edilemedi')), h('div', { class: 'muted', style: 'font-size:11px' }, fs.map((x) => x.code).join(', '))) : pc.recognized ? rule ? t('uygun') : t('sınıf tanımlı') : '—'));
         }));
       body.replaceChildren(top, h('div', { style: 'margin-top:6px' }, cats),

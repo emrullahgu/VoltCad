@@ -137,6 +137,8 @@ test('AKUBOYUT: görev çevrimi düzenleme, KGK ve havalandırma; rapor bölüm�
   // LISP
   const defs = {};
   for (const inst of registry.lispInstallers) inst({ def: (n, f) => { defs[n] = f; } });
+  assert.equal(defs['VC:DCSC-IP'](), null, 'kısa devre verisi girilmedi: örneğin sonucu verilmez'); assert.equal(await exportScCsv(), null);
+  st.sc.Tk_s = 0.9; // veri girildi
   assert.ok(defs['VC:DCSC-IP']() > defs['VC:DCSC-IK']());
   assert.ok(defs['VC:AKU-AH']() > 0);
   assert.ok(defs['VC:AKU-HAVA']() > 0);

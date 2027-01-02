@@ -985,7 +985,7 @@ export function assignTexts(doc, list, o = {}) {
     if (used.has(id)) continue;
     const it = doc.items.get(id);
     const e = it?.e;
-    if (e?.type !== 'TEXT' || !String(e.text ?? '').trim()) continue;
+    if (e?.type !== 'TEXT' || !String(e.text ?? '').trim() || e._circuitLabel || e._autoCable) continue; // devre etiketi devresine bağlı kalır
     if (opt.filter && !opt.filter(it)) continue;
     const p = textAnchor(e);
     if (!p) continue;
@@ -1018,7 +1018,7 @@ export function assignTexts(doc, list, o = {}) {
 /** TEXT → ATTRIB (dünya koordinatında; INSERT.attribs biçimi) */
 export function textToAttrib(e, tag) {
   const a = { type: 'ATTRIB', layer: e.layer || '0', colorIndex: e.colorIndex ?? 256, tag, text: String(e.text ?? ''),
-    startPoint: { x: +e.startPoint?.x || 0, y: +e.startPoint?.y || 0, z: 0 }, endPoint: { x: +(e.endPoint ?? e.startPoint)?.x || 0, y: +(e.endPoint ?? e.startPoint)?.y || 0, z: 0 },
+    startPoint: { x: +e.startPoint?.x || 0, y: +e.startPoint?.y || 0, z: +e.startPoint?.z || 0 }, endPoint: { x: +(e.endPoint ?? e.startPoint)?.x || 0, y: +(e.endPoint ?? e.startPoint)?.y || 0, z: +(e.endPoint ?? e.startPoint)?.z || 0 },
     textHeight: e.textHeight || 2.5, rotation: e.rotation || 0, xScale: e.xScale || 1, halign: e.halign || 0, valign: e.valign || 0, flags: 0 };
   if (e.styleName) a.styleName = e.styleName;
   if (e.obliqueAngle) a.obliqueAngle = e.obliqueAngle;

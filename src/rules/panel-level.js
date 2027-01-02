@@ -110,8 +110,23 @@ export function icnBadText(pn, res, nf, t, src = '') {
   return low ? t('Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA', { ik: nf(low, 2), icn: nf(icn, 1) }) + dev
     : t('Kesme kapasitesi: Ik3 {Ik3} kA > Icn {Icn} kA{v1}', { Ik3: nf(res.Ik3, 2), Icn: nf(icn, 1), v1: dev + ik3ModeText(res, t) + ik3UpperText(res, t) + src });
 }
+/**
+ * Üst panodan alınan Ik3 (pn.Ik3Up: alındığı anki değer): üst panoya elle girilen akım tali panonunkinden küçük olamaz, üst sınırdır.
+ * @returns {null | {stale: boolean}} null: alan üst panodan alınmamış ya da sonradan elle değiştirilmiş; stale: üst pano değişti, sınır artık kanıtlı değil
+ */
+export function ik3FromUp(pn, parent) {
+  if (!(pn?.Ik3Up > 0) || +pn.Ik3 !== +pn.Ik3Up) return null;
+  return { stale: !(+parent?.Ik3 > 0 && +parent.Ik3 <= +pn.Ik3Up + 1e-9 && (+parent.U || 400) === (+pn.U || 400)) };
+}
+/** Tali panoya önerilecek Ik3 üst sınırı (kA) ya da null: yalnız üst panonun değeri elle girilmişse ve ağda başka kaynak yoksa. res: computeProject */
+export function ik3Offer(pn, list, res, net = null) {
+  const par = pn?.parent && list.find((p) => p.name === pn.parent), r = res?.get(pn?.name), rp = par && res?.get(par.name), up = par && ik3FromUp(pn, par);
+  if (!rp || (+pn.Ik3 > 0 && !up?.stale) || r?.Ik3 > 0 || r?.IkUnk || !(+par.Ik3 > 0) || ik3FromUp(par, list.find((p) => p.name === par.parent))?.stale) return null;
+  if ((+par.U || 400) !== (+pn.U || 400) || net?.sources?.length || net?.couplings?.length || rp.srcMiss?.length || rp.IkUnk || rp.ik3Net) return null;
+  return +rp.Ik3 || null;
+}
 /** Boyu girilmemiş besleme kablosu Ik3'ü küçültmez: yazılan değer üst sınırdır */
-export const ik3UpperText = (res, t) => (res?.ik3Upper === 'X' ? t(' (besleme bara kanalının X′ değeri girilmedi: Ik3 üst sınırdır)') : res?.ik3Upper ? t(' (besleme hattının boyu girilmedi: Ik3 üst sınırdır)') : '');
+export const ik3UpperText = (res, t) => (res?.ik3Upper === 'P' ? t(' (üst sınır: {pano} panosunun değeri; gerçek akım daha küçüktür)', { pano: res.ik3UpFrom }) : res?.ik3Upper === 'X' ? t(' (besleme bara kanalının X′ değeri girilmedi: Ik3 üst sınırdır)') : res?.ik3Upper ? t(' (besleme hattının boyu girilmedi: Ik3 üst sınırdır)') : '');
 /** Ik3 ağ modelinin en elverişsiz işletme modundan geldiyse adı (computeProject res.ik3Mode); yoksa '' */
 export const ik3ModeText = (res, t) => (res?.ik3Mode ? t(' (ağ modelinden, işletme modu: {mode}; KISADEVRE)', { mode: t === tOut ? toOut(res.ik3Mode) : res.ik3Mode }) : ''); // program adı ("Normal") belgenin diline çevrilir, kullanıcının verdiği ad kalır
 const missList = (res, t) => res.srcMiss.map((s) => (s.cpl ? netLoadWhy(s.why, t) : altMissText(s, t))).join('; ');
@@ -124,7 +139,7 @@ export function ik3UsedText(res, nf, t) {
 }
 /** Bilinen Ik3 yalnız alt sınır: değeri ve nedeni (computeProject res.srcMiss, res.IkMin) */
 export const ikMinText = (res, t) => t('Ik3 yalnız alt sınır (en az {ik} kA); {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.IkMin / 1000, 2), list: missList(res, t) });
-export const icnWhy = (why, t, res = null) => (why === 'upper' ? t('Kesme kapasitesi kontrol edilemedi: Ik3 en çok {ik} kA, Icn değerini aşabilir', { ik: (t === tOut ? fmtNumOut : fmtNum)(res?.Ik3, 2) }) + ik3UpperText(res, t) : why === 'Ik3' && res?.IkMin > 0 && res.srcMiss?.some((s) => s.cpl) ? t('Kesme kapasitesi kontrol edilemedi: {list}', { list: ikMinText(res, t) }) : why === 'Ik3' && res?.srcMiss?.some((s) => !s.cpl) ? (res.ik3Typed ? t('Kesme kapasitesi kontrol edilemedi: panoya girilen Ik3 ({ik} kA) akımı hesaplanamayan kaynağı kapsamayabilir; {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.ik3Typed, 2), list: missList(res, t) }) : t('Kesme kapasitesi kontrol edilemedi: {list}', { list: missList(res, t) })) : why === 'Ik3' && t !== tOut ? res?.netSrcUnk ? t('Kesme kapasitesi kontrol edilemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde "{button}" düğmesiyle trafo gücünü ve uk değerini girin', { button: t('Kaynak / trafo (IEC 60909)') })
+export const icnWhy = (why, t, res = null) => (why === 'upper' ? t('Kesme kapasitesi kontrol edilemedi: Ik3 en çok {ik} kA, Icn değerini aşabilir', { ik: (t === tOut ? fmtNumOut : fmtNum)(res?.Ik3, 2) }) + ik3UpperText(res, t) : why === 'Ik3' && res?.ik3UpOld ? t('Kesme kapasitesi kontrol edilemedi: üst panodan alınan Ik3 ({ik} kA) artık geçerli değil, üst panonun değeri ya da bağlantısı değişti; PANO penceresinde yeniden alın ya da girin', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.ik3UpOld, 2) }) : why === 'Ik3' && res?.IkMin > 0 && res.srcMiss?.some((s) => s.cpl) ? t('Kesme kapasitesi kontrol edilemedi: {list}', { list: ikMinText(res, t) }) : why === 'Ik3' && res?.srcMiss?.some((s) => !s.cpl) ? (res.ik3Typed ? t('Kesme kapasitesi kontrol edilemedi: panoya girilen Ik3 ({ik} kA) akımı hesaplanamayan kaynağı kapsamayabilir; {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.ik3Typed, 2), list: missList(res, t) }) : t('Kesme kapasitesi kontrol edilemedi: {list}', { list: missList(res, t) })) : why === 'Ik3' && t !== tOut ? res?.netSrcUnk ? t('Kesme kapasitesi kontrol edilemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde "{button}" düğmesiyle trafo gücünü ve uk değerini girin', { button: t('Kaynak / trafo (IEC 60909)') })
   : res?.zeLack?.S ? t('Kesme kapasitesi kontrol edilemedi: Ik3 hesaplanamadı, {pano} panosunun besleme kesiti S (mm²) girilmedi', { pano: res.zeLack.pano })
   : t('Kesme kapasitesi kontrol edilemedi: Ik3 bilinmiyor; PANO penceresinde "Ik3 kA" alanını ya da "{button}" verilerini girin', { button: t('Kaynak / trafo (IEC 60909)') }) : why === 'net' ? t('Kesme kapasitesi kontrol edilemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor') : why === 'Ik3' ? t('Kesme kapasitesi kontrol edilemedi: Ik3 bilinmiyor') : why === 'Icn' ? t('Kesme kapasitesi kontrol edilemedi: Icn girilmedi') : t('Kesme kapasitesi kontrol edilemedi: Ik3 ya da Icn 200 kA üstünde — değer A değil kA girilmeli'));
 /** Panoyu besleyen ek kaynakla kesmenin neden denetlenemediği (protection.js altUnproven why): eksik alan, pencere ve düğme adıyla; neden bilinmiyorsa '' */

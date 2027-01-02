@@ -221,7 +221,7 @@ export function buswayIz(bw, s) {
 /**
  * Bara kanalı denetimi: anma (Ib ≤ In·kT·kH·kM), ΔU, uç kısa devre, Icw (I²t) ve Ipk.
  * @param {object} o {bw, L, Ib, In (korumanın anma ya da ayar akımı, A; verilmişse In ≤ Iz de aranır, null: bilinmiyor), cos, U (ΔU gerilimi: 3F hat, 1F faz-nötr), phase, Un (hat gerilimi, kısa devre), Ta, kH, kM, duMax (%), Zs: {R, X} (kanal başındaki kaynak empedansı Ω, max hesap),
- *                    IkStart (kA, Zs yerine doğrudan), ipStart (kA), tk (s), c}
+ *                    IkStart (kA, Zs yerine doğrudan), ipStart (kA), IkBar / ipBar (kA, kanal sonundaki barada ağın akımı: Zs'li sonuçtan büyükse geçer), tk (s), c}
  * @returns {{ok, errors, warnings, rating, drop, sc, checks: {rating, drop, icw, ipk}}}
  */
 export function buswayCheck(o = {}) {
@@ -260,6 +260,7 @@ export function buswayCheck(o = {}) {
     const s1 = shortCircuit({ R: o.Zs.R + zb.R, X: o.Zs.X + zb.X }, { Un, c });
     if (s1) { IkEnd = s1.Ik3 / 1000; ipEnd = s1.ip / 1000; }
   }
+  if (IkStart != null && o.IkBar > 0) { const up = (a, b) => (pos(b) ? Math.max(a ?? 0, pos(b)) : a); IkStart = up(IkStart, o.IkBar); ipStart = up(ipStart, o.ipBar); IkEnd = up(IkEnd, o.IkBar); ipEnd = up(ipEnd, o.ipBar); }
   const tk = pos(o.tk, pos(bw.tcw, 1));
   let okIcw = null, okIpk = null;
   // tk boş: tipin tcw'si (arayüzde yazılı); geçersiz tk, tcw ya da Icw ile ısıl dayanım denetlenmiş sayılmaz
@@ -313,7 +314,8 @@ export function projectBusways(project, panels = null) {
   try { chain = projectShortCircuit(project?.source, list); } catch { chain = null; }
   const zAt = (name) => (name ? chain?.get?.(name)?.Z : chain?.source?.Z0) || null;
   // ağda başka kaynak varsa kanal başındaki akım zincirdekinden büyüktür (panel.js IkNet, KISADEVRE zarfı)
-  const srcAt = (name) => { const r = name ? panels?.get?.(name) : null; return { ...(r?.IkNet > 0 ? { IkStart: r.IkNet, ipStart: r.ipNet } : { Zs: zAt(name) }), ...(r?.IkMin > 0 && r.srcMiss?.length ? { ikMin: ikMinText(r, t) } : {}) }; };
+  // kök panonun beslemesi (own): kanal başında trafo çıkışı, sonunda panonun barası vardır; baradaki ağ akımı büyükse o aranır
+  const srcAt = (name, own = null) => { const r = name ? panels?.get?.(name) : own; return { ...(name && r?.IkNet > 0 ? { IkStart: r.IkNet, ipStart: r.ipNet } : { Zs: zAt(name), ...(!name && r?.IkNet > 0 ? { IkBar: r.IkNet, ipBar: r.ipNet } : {}) }), ...(r?.IkMin > 0 && r.srcMiss?.length ? { ikMin: ikMinText(r, t) } : {}) }; };
   const refOf = (r) => (r.busway ? normBuswayRef(r.busway, r.L) || { ...(typeof r.busway === 'object' ? r.busway : {}), name: str(r.busway.name || r.busway.type) || '?', In: null } : null); // tipi eksik kanal atlanmaz: bulgu yazılır
   // beslemeyi koruyan cihazlar: üst panodaki çıkış ve panonun ana şalteri; ikisinin büyüğü de Iz'yi aşmamalı (panel.js satır ve feedAmp denetimi)
   const feedSet = (pn, res) => { if (!res) return undefined; const v = panels.get(pn.parent)?.rows?.find((x) => x.virtual && x.no === '→' + pn.name); return Math.max(v?.IrUsed ?? v?.InUsed ?? 0, res.mainIr ?? res.main ?? 0) || null; };
@@ -326,7 +328,7 @@ export function projectBusways(project, panels = null) {
     if (bwF) {
       // pano satırıyla aynı kural (panel.js virtual, feed.pctMax): anma en yüklü fazın ve en elverişsiz işletme modunun akımıyla, ΔU en yüklü fazda
       const In = res?.netLoad?.I ?? 0, Ivd = Math.max(res?.It ?? 0, In), kVd = res?.feed?.pct > 0 ? res.feed.pctMax / res.feed.pct : 1;
-      const check = buswayCheck({ bw: bwF, L: bwF.L, Ib: Math.max(Ivd, res?.Imax ?? 0), In: feedSet(pn, res), Ivd, kVd, ibMin: !!(res?.incomplete?.length || res?.netLoad?.unk?.length), cos: res?.cos ?? 0.9, U: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, ...srcAt(pn.parent || null) });
+      const check = buswayCheck({ bw: bwF, L: bwF.L, Ib: Math.max(Ivd, res?.Imax ?? 0), In: feedSet(pn, res), Ivd, kVd, ibMin: !!(res?.incomplete?.length || res?.netLoad?.unk?.length), cos: res?.cos ?? 0.9, U: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, ...srcAt(pn.parent || null, res) });
       out.push({ where: 'feeder', panel: pn.name, circuit: null, label: t('{name} besleme', { name: pn.name }), bw: bwF, L: bwF.L, check });
     }
     const rows = res?.rows || pn.circuits || [];

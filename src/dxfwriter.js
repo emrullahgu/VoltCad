@@ -12,7 +12,7 @@ import { staticBlockFor, allStateRefs } from './symbols.js';
 import { isTilted } from './ocs.js';
 import { drawingLimits } from './plot/plotcalc.js';
 import { writeR12Mesh } from './dxf/r12poly.js'; // dosya uyumu: çokgen ağı / çok yüzlü ağ
-import { r12Tables, r12TableRecords, unusedBlocks, R12_UNIT_NOTE } from './dxf/r12tables.js';
+import { r12Tables, r12TableRecords, unusedBlocks, R12_UNIT_NOTE, isHidden, R12_HIDDEN_LAYER } from './dxf/r12tables.js';
 import { registry as EXT, blockWriteInfo } from './ext-api.js';
 
 const R2D = 180 / Math.PI;
@@ -38,7 +38,7 @@ function colorCode(e) {
 
 function common(w, type, e, layerOverride) {
   w.g(0, type);
-  w.s(8, layerOverride ?? e.layer ?? '0');
+  w.s(8, w.hide || (layerOverride ?? e.layer ?? '0')); // hide: gizli nesnenin dondurulmuş katmanı
   const lt = w.T?.entity(e);
   if (lt) w.s(6, lt);
   const c = colorCode(e);
@@ -150,6 +150,12 @@ function attAlign(w, t) {
   extr(w, t);
 }
 
+function writeShown(w, e, blocks, lay) {
+  if (!isHidden(e)) return writeEntity(w, e, blocks);
+  w.hide = lay;
+  try { writeEntity(w, { ...e, isVisible: true }, blocks); } finally { w.hide = ''; }
+}
+
 function writeEntity(w, e, blocks) {
   if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
   if (e.type === 'OLE2FRAME' || e.type === 'OLEFRAME') return; // u2-1-ole-fix: R12'de OLE yok; taşınmış (_xf) OLE de patlatılmaz
@@ -186,7 +192,7 @@ function writeEntity(w, e, blocks) {
       common(w, 'ATTDEF', e);
       const t = typeof e.text === 'object' ? e.text : e;
       w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, t.startPoint.z || 0); w.g(40, t.textHeight || 2.5);
-      w.s(1, t.text || ''); w.s(3, e.prompt || e.tag || ''); w.s(2, e.tag || 'TAG'); w.i(70, e.flags || 0);
+      w.s(1, t.text || ''); w.s(3, e.prompt || e.tag || ''); w.s(2, e.tag || 'TAG'); w.i(70, (e.flags || 0) | (e.isVisible === false ? 1 : 0));
       if (t.rotation) w.g(50, t.rotation * R2D);
       attAlign(w, t);
       return;
@@ -210,7 +216,7 @@ function writeEntity(w, e, blocks) {
           const t = typeof a.text === 'object' ? a.text : a;
           common(w, 'ATTRIB', a);
           w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, t.startPoint.z || 0); w.g(40, t.textHeight || 2.5);
-          w.s(1, t.text || ''); w.s(2, a.tag || 'TAG'); w.i(70, a.flags || 0);
+          w.s(1, t.text || ''); w.s(2, a.tag || 'TAG'); w.i(70, (a.flags || 0) | (a.isVisible === false ? 1 : 0));
           if (t.rotation) w.g(50, t.rotation * R2D);
           attAlign(w, t);
         }
@@ -273,6 +279,8 @@ export function writeDxf(doc, view = false) {
   const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? (dynUsed.add(e.name), { ...e, name: staticBlockFor(doc, e) }) : e);
   const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map(dyn);
   const ext = doc.extents(false) || [0, 0, 100, 100];
+  let hidLay = ents.some(isHidden) || [...doc.blocks.values()].some((b) => b.entities?.some(isHidden)) ? R12_HIDDEN_LAYER : '';
+  for (let n = 2; hidLay && doc.layers.has(hidLay) && !doc.layers.get(hidLay).frozen; n++) hidLay = `${R12_HIDDEN_LAYER}_${n}`;
   // HEADER
   if (doc.units > 0) w.s(999, R12_UNIT_NOTE + Math.round(doc.units)); // R12 başlığında birim yok: açıklama satırı (her okuyucu atlar), VoltCAD geri okur
   w.g(0, 'SECTION'); w.g(2, 'HEADER');
@@ -292,12 +300,13 @@ export function writeDxf(doc, view = false) {
   // TABLES
   w.g(0, 'SECTION'); w.g(2, 'TABLES');
   const ltAt = w.out.length; // LTYPE ve STYLE tabloları kullanım belli olunca (yazım sonunda) araya konur
-  w.g(0, 'TABLE'); w.g(2, 'LAYER'); w.i(70, doc.layers.size);
+  w.g(0, 'TABLE'); w.g(2, 'LAYER'); w.i(70, doc.layers.size + (hidLay && !doc.layers.has(hidLay) ? 1 : 0));
   for (const L of doc.layers.values()) {
     const aci = layerAci(L); // ikiz ACI indeksi (10, 50 …) korunur
     w.g(0, 'LAYER'); w.s(2, L.name); w.i(70, (L.frozen ? 1 : 0) | (L.locked ? 4 : 0) | (L.name.includes('|') && blockWriteInfo(null, L.name, doc) ? 48 : 0)); // 48: dış referansa bağımlı
     w.i(62, L.off ? -aci : aci); w.s(6, w.T.ltype(L.lt) || 'CONTINUOUS');
   }
+  if (hidLay && !doc.layers.has(hidLay)) { w.g(0, 'LAYER'); w.s(2, hidLay); w.i(70, 1); w.i(62, 8); w.s(6, 'CONTINUOUS'); }
   w.g(0, 'ENDTAB');
   const stAt = w.out.length;
   w.g(0, 'ENDSEC');
@@ -313,13 +322,13 @@ export function writeDxf(doc, view = false) {
     w.g(0, 'BLOCK'); w.s(8, '0'); w.s(2, name); w.i(70, xr ? xr.flags : name.startsWith('*') ? 1 : (b.entities || []).some((x) => x.type === 'ATTDEF') ? 2 : 0);
     w.g(10, bp.x); w.g(20, bp.y); w.g(30, bp.z || 0); w.s(3, name);
     if (xr?.path) w.s(1, xr.path);
-    for (const be of xr?.noEntities ? [] : b.entities || []) writeEntity(w, dyn(be), doc.blocks);
+    for (const be of xr?.noEntities ? [] : b.entities || []) writeShown(w, dyn(be), doc.blocks, hidLay);
     w.g(0, 'ENDBLK'); w.s(8, '0');
   }
   w.g(0, 'ENDSEC');
   // ENTITIES
   w.g(0, 'SECTION'); w.g(2, 'ENTITIES');
-  for (const e of ents) writeEntity(w, e, doc.blocks);
+  for (const e of ents) writeShown(w, e, doc.blocks, hidLay);
   w.g(0, 'ENDSEC');
   w.g(0, 'EOF');
   const rec = (list) => { const r = new W(); for (const [c, v] of list) if (c >= 70 && c < 80) r.i(c, v); else if (typeof v === 'number') r.g(c, v); else r.s(c, v); return r.out; };

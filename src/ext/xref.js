@@ -29,7 +29,7 @@ import { newId } from '../editor.js';
 import { adoptXrefUnderlays } from '../raster/pdfxref.js';
 import { completeXrefDb } from '../xrefpass.js';
 import { IMAGE_STATUS, onImages, browseImage, pathDialogImage, reloadImages, searchFolder, detachImage, selectImages } from './images.js'; // Ü2.4
-import { UNIT_NAMES } from '../units.js';
+import { UNIT_NAMES, spaceUnits } from '../units.js';
 import { imageList } from '../raster/store.js';
 import { pathKind } from '../raster/paths.js';
 import { t, tn, N_, numLocale, fmtNum, numIn } from '../i18n.js';
@@ -510,8 +510,8 @@ async function attachFlow(prefile = null, { overlay = null } = {}) {
     if ((f.path && x.found && samePath(f.path, x.found)) || (!f.path && x.file && x.file.toUpperCase() === f.name.toUpperCase() && x.hash === parsed.hash)) { existing = n; break; }
   }
   const srcUnits = parsed.db.header?.INSUNITS ?? 0;
-  const k = unitFactor(insSource(srcUnits), dstUnits(doc.units)); // Ü5.5: INSUNITSDEF*
-  const opts = await attachDialog(doc, f, { existing, srcUnits, k, overlay });
+  const to = spaceUnits(leadOf(doc)), k = unitFactor(insSource(srcUnits), dstUnits(to)); // Ü5.5: INSUNITSDEF*; paftada hedef kâğıt birimidir
+  const opts = await attachDialog(doc, f, { existing, srcUnits, to, k, overlay });
   if (!opts) return;
   if (model() !== doc) { msg(t('Başka çizime geçildi; dış referans eklenmedi'), true); return; }
   let prep = null;
@@ -574,7 +574,7 @@ registerTool('xrefplace', (ed) => {
   return tt;
 });
 
-function attachDialog(doc, f, { existing, srcUnits, k, overlay = null }) {
+function attachDialog(doc, f, { existing, srcUnits, to, k, overlay = null }) {
   const h = H(), { h: el } = h;
   const hp = hostPath();
   const defName = existing || uniqueBlockName(doc, xrefNameFromFile(f.name));
@@ -620,7 +620,7 @@ function attachDialog(doc, f, { existing, srcUnits, k, overlay = null }) {
       el('label', { class: 'chk' }, onS, t('Ekleme noktasını ekranda belirt')),
       el('div', { class: 'row' }, el('label', {}, 'X', x), el('label', {}, 'Y', y)),
       el('label', { class: 'chk', title: t('AutoCAD INSUNITS kuralı: kaynak ve hedef birim tanımlıysa ölçek çarpanı uygulanır') }, units,
-        t('Birim dönüşümü: referans {v} → çizim {v1} (×{v2})', { v: INSUNITS_NAME[srcUnits] ?? srcUnits, v1: INSUNITS_NAME[doc.units] ?? doc.units, v2: +k.toPrecision(6) })),
+        t('Birim dönüşümü: referans {v} → çizim {v1} (×{v2})', { v: INSUNITS_NAME[srcUnits] ?? srcUnits, v1: INSUNITS_NAME[to] ?? to, v2: +k.toPrecision(6) })),
       el('p', { class: 'muted' }, t('Ekli: bu çizim başka bir çizime referans verildiğinde birlikte görünür. Bindirme: iç içe taşınmaz. Masaüstünde dosya, yalnız pencereden seçildiği ya da daha önce açıldığı yoldan yeniden okunabilir (güvenlik).')),
       el('div', { class: 'actions' }, el('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: ok }, t('Tamam'))));
@@ -940,7 +940,7 @@ function attachExisting(name) {
   if (!isXrefBlock(b)) return;
   const prims = [], pass = newTessPass();
   try { for (const e of b.entities || []) tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles, pass }, prims); } catch { /* yok say */ }
-  const k = unitFactor(insSource(b._xref.units ?? 0), dstUnits(doc.units)); // XATTACH'ın önerdiği birim ölçeği
+  const k = unitFactor(insSource(b._xref.units ?? 0), dstUnits(spaceUnits(leadOf(doc)))); // XATTACH'ın önerdiği birim ölçeği
   const opts = { name, sx: k, sy: k, rot: 0 };
   S.pendingAttach = {
     opts, bb: primsBBox(prims), base: b.basePoint,

@@ -97,6 +97,7 @@ export class Journal {
     this.listeners = new Set();
     this.lastError = null;
     this.writing = Promise.resolve();
+    this.cleared = new Map(); // docKey → temizlik anındaki sıra: önceki girdiler sonradan yazılmaz
     this._peerAliases = new Map(); // eş etiketi → takma ad (yalnız bellekte; kalıcı değil)
   }
 
@@ -189,7 +190,9 @@ export class Journal {
     this.writing = this.writing.then(async () => {
       const byDoc = new Map();
       for (const e of batch) { if (!byDoc.has(e.docKey)) byDoc.set(e.docKey, []); byDoc.get(e.docKey).push(e); }
-      for (const [docKey, list] of byDoc) {
+      for (const [docKey, all] of byDoc) {
+        const list = all.filter((e) => this.kept(e));
+        if (!list.length) continue;
         try {
           const json = safeJson({ format: JOURNAL_FORMAT, version: JOURNAL_VERSION, entries: list }, { maxStr: this.o.maxStr });
           const rec = await encodeText(json, { compress: this.o.compress !== false });
@@ -199,13 +202,16 @@ export class Journal {
           this.lastError = null;
         } catch (err) {
           this.lastError = err;
-          this.pending.unshift(...list); // sonraki denemede yeniden yazılır
+          this.pending.unshift(...list.filter((e) => this.kept(e))); // sonraki denemede yeniden yazılır
         }
       }
       try { await this.pruneAll(); } catch (err) { this.lastError = err; }
     });
     return this.writing;
   }
+
+  /** Girdi son temizlikten sonra mı eklendi */
+  kept(e) { return e.seq > (this.cleared.get(e.docKey) ?? 0); }
 
   async prune(docKey) {
     const keys = await this.store.keys('oplog', docKey + '/');
@@ -258,9 +264,14 @@ export class Journal {
   async clearPersisted(docKey) {
     this.clearMemory(docKey);
     if (!this.store) return 0;
-    const keys = await this.store.keys('oplog', docKey + '/');
-    for (const k of keys) await this.store.del('oplog', k);
-    return keys.length;
+    this.cleared.set(docKey, this.seq);
+    const run = this.writing.then(async () => { // süren yazma bitmeden silinirse o parça temizlikten sonra depoya düşerdi
+      const keys = await this.store.keys('oplog', docKey + '/');
+      for (const k of keys) await this.store.del('oplog', k);
+      return keys.length;
+    });
+    this.writing = run.then(() => {}, () => {});
+    return run;
   }
 }
 
