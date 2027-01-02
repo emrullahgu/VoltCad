@@ -263,7 +263,7 @@ export function reportSection(D, ctx = {}) {
   for (const [name, st0] of entries) {
     const st = fillDefaults(st0);
     const pn = list.find((p) => p.name === name) || null;
-    if (!pn && name !== MANUAL) continue;
+    if (!pn && name !== MANUAL) { const msg = tOut('"{name}" panosu projede yok; bu ad için istenen bölüm yazılamadı', { name }); D.para(`${tOut('Pano ısıl hesabı — {v} (IEC TR 60890)', { v: name })}: ${msg}`, 8.5, { color: BAD }); sectionFailed(ctx, msg); continue; }
     const res = pn ? (ctx.res?.get?.(pn.name) || panelResult(pn)) : null;
     const a = thermalAnalysis(pn, res, st, thOpts(pn));
     D.heading(tOut('Pano ısıl hesabı — {v} (IEC TR 60890)', { v: pn ? pn.name : tOut('elle girilen kayıp') }), 2);

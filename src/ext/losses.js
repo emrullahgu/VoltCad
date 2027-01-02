@@ -16,7 +16,7 @@ import { t, tnOut, tn, tc, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { girilen } from '../karar.js';
 import { toOut, pctOut, pctUi } from '../i18nout.js';
 import { sectionVerdict, sectionFailed } from '../rules/calcfind.js';
-import { withoutPrices } from '../commercial.js';
+import { lossesWithoutPrices } from '../commercial.js';
 import { lostRouteNote } from '../autocircuit.js';
 
 const KEY = 'losses';
@@ -398,12 +398,13 @@ registerMenuItem({ label: t('Kayıp raporu, trafo/jeneratör seçimi, TOC…'), 
 const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', WARNC = '0.55 0.4 0.05';
 /** Rapor bölümü (test edilebilir: ctx.list / ctx.res / ctx.src verilir) */
 export function reportSection(D, ctx = {}) {
-  let raw = getHost()?.project?.()?.ext?.[KEY];
+  const raw = getHost()?.project?.()?.ext?.[KEY];
   if (!raw?.report) return;
   const bare = !!ctx.meta?.noPrices; // PROJEPAKET, keşif bölümü seçilmedi: fiyat ve teklif karşılaştırması yazılmaz
-  if (bare) raw = { ...withoutPrices(raw), alternatives: [] };
   const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
-  const A = computeAll({ list: ctx.list, res: ctx.res, source: ctx.src !== undefined ? ctx.src : undefined, st: raw });
+  const calc = (st) => computeAll({ list: ctx.list, res: ctx.res, source: ctx.src !== undefined ? ctx.src : undefined, st });
+  const A = calc(bare ? lossesWithoutPrices(raw) : raw);
+  if (bare && raw.sel?.criterion === 'toc' && raw.alternatives?.length) { const s = calc(raw).sel; if (s?.criterion === 'toc') A.sel = { ...s, criterion: '' }; } // tam rapordaki güç, teklif adı olmadan
   const { net, st } = A;
   const cur = net.currency || 'TL';
   D.heading(tOut('Kayıplar ve enerji verimliliği'), 2);

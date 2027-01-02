@@ -93,7 +93,7 @@ registerTool('attdefcl', (ed) => {
     const props = ed.newEntityProps(), [halign, valign] = s.halign || justifyCodes(s.just);
     const a = { ...props, ...makeAttdef({ tag: s.tag, prompt: s.prompt, value: s.value, modes, lockPosition: modes.lockPosition, pt: s.p,
       height: s.height, rotation: (s.deg * Math.PI) / 180, halign, valign, styleName: s.style || undefined, layer: props.layer, colorIndex: props.colorIndex }) };
-    if (s.p2) a.endPoint = { x: s.p2[0], y: s.p2[1], z: 0 };
+    if (s.p2) a.endPoint = { x: s.p2[0] || s.p2[1] ? s.p2[0] : 1e-9, y: s.p2[1], z: 0 }; // tam (0,0) 'nokta yok' demektir
     doc.addEntities(t('Öznitelik tanımı: {tag}', { tag: a.tag }), [a]);
     lastOf.set(doc.undoStack || doc, a);
     ed.finishTool(t('"{tag}" öznitelik tanımı eklendi (yükseklik {h})', { tag: a.tag, h: fmtNum(s.height) }));

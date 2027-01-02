@@ -381,6 +381,9 @@ export function dxfFinalize(w) {
 
 // ---------------------------------------------------------------- yükleme kancası
 
+/** Taşınmamış, ölçeklenmemiş, döndürülmemiş ekleme mi */
+const isPlainRef = (e) => e.type === 'INSERT' && !e.insertionPoint?.x && !e.insertionPoint?.y && !e.rotation && ['xScale', 'yScale', 'zScale'].every((k) => (e[k] ?? 1) === 1);
+
 /**
  * LibreDWG ile okunan çizimde VoltCAD verisini geri yükler (document.load sonunda, reindex öncesi çağrılır).
  * @returns {{fields:number, dynamic:number, arcDims:number, tables:number}}
@@ -465,7 +468,9 @@ export function restoreFromDxf(db, doc) {
   for (const [bname, b] of [...doc.blocks]) {
     if (!/^\*D/i.test(bname)) continue;
     const mk = (b.entities || []).find((x) => x?.type === 'POINT' && voltcadXdata(x)?.has('_restore'));
-    if (!mk || referenced.has(bname)) continue; // okuyucu ölçüyü verdiyse (ileride) tekrar kurulmaz
+    if (!mk) continue;
+    const use = referenced.has(bname) ? refs.filter((q) => q.e.name === bname) : []; // R2000 DWG: ölçü, kendi bloğunun yerinde duran tek eklemesidir (src/dwg/r2000.js)
+    if (referenced.has(bname) && !(use.length === 1 && isPlainRef(use[0].e))) continue; // okuyucu ölçüyü verdiyse (ileride) tekrar kurulmaz
     const d = voltcadXdata(mk, true);
     if (d.get('_restore') !== 'DIMENSION') continue;
     const e = { type: 'DIMENSION' };
@@ -473,6 +478,7 @@ export function restoreFromDxf(db, doc) {
     joinJsonProps(e);
     if (e._kind !== 'arclen' || !arcLenGeom(e)) continue;
     e._native = true;
+    if (use[0]) { if (use[0].e.handle) e.handle = use[0].e.handle; setE(use[0], e); doc.blocks.delete(bname); rep.arcDims++; continue; }
     const r = arcRec.get(bname.toUpperCase());
     if (r) e.handle = r.h;
     // sayfa: kaydın sahibi; işaretteki ad pafta yeniden adlandırılınca eskir

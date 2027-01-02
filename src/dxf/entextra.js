@@ -57,10 +57,11 @@ export function scanExtra(t, r, paper = false) {
   let any = false;
   const put = (k, v) => { x[k] = v; any = true; };
   if (paper && inPaper(r)) put('ps', 1);
+  if ((t === 'TEXT' || t === 'ATTDEF' || t === 'ATTRIB') && +first(r, 11) === 0 && +first(r, 21) === 0 && (+first(r, 72) || +first(r, t === 'TEXT' ? 73 : 74))) put('a0', 1);
   if (t === 'VIEWPORT') { const mv = mviewOf(r); if (mv) put('mv', mv); }
   if (THICK.has(t)) { const th = num(first(r, 39)); if (th) put('th', th); }
   if (t === 'SOLID' || t === 'TRACE') { const z = num(first(r, 30)); if (z) put('el', z); }
-  else if (t === 'HATCH') { const z = num(first(r, 30)); if (z) put('el', z); const bh = hatchHandles(r); if (bh) put('bh', bh); }
+  else if (t === 'HATCH') { const z = num(first(r, 30)); if (z) put('el', z); const bh = hatchHandles(r); if (bh) put('bh', bh); if (parseInt(first(r, 77), 10) === 1) put('dbl', 1); }
   else if (t === 'POLYLINE') { const f = parseInt(first(r, 70), 10) || 0, z = num(first(r, 30)); if (!(f & 88) && z) put('el', z); }
   else if (t === 'ATTDEF' || t === 'ATTRIB') { // 101: çok satırlı öznitelik (metni gömülü MTEXT'te)
     const v = t === 'ATTDEF' && first(r, 1); if (v) put('dv', String(v));
@@ -79,6 +80,13 @@ export function scanExtra(t, r, paper = false) {
   return any ? x : null;
 }
 
+/** Orijine hizalı yazı: belgede tam (0,0) "hizalama noktası yok" demektir (document.js) → 1e-9. a0: kayıtta 11/21 açıkça 0;
+ *  yoksa (DWG) başlangıç noktası yazının boyu kadar yakında olmalı */
+function atOrigin(t, a0) {
+  const a = t.startPoint, b = t.endPoint;
+  if (!(t.halign || t.valign) || !b || b.x || b.y || !a) return;
+  if (a0 || Math.hypot(a.x, a.y) <= (t.textHeight || 0) * (2 + 1.5 * String(t.text ?? '').length * Math.abs(t.xScale || 1))) b.x = 1e-9;
+}
 const hexOf = (v) => { try { return normHandle(typeof v === 'object' && v ? v.value : v); } catch { return null; } };
 
 /**
@@ -115,6 +123,7 @@ export function dwgExtra(lib, ptr, opts = {}) {
     try {
       if (THICK.has(nm)) { const th = thick(nm, tio); if (Number.isFinite(th) && th) put('th', th); }
       if (nm === 'SOLID' || nm === 'TRACE' || nm === 'HATCH') { const z = val(tio, 'elevation'); if (z) put('el', z); }
+      if (nm === 'HATCH' && !val(tio, 'is_solid_fill') && val(tio, 'double_flag')) put('dbl', 1);
       if (nm === 'ATTDEF') { const s = val(tio, 'default_value'); if (typeof s === 'string' && s) put('dv', s); }
       if (nm === 'MTEXT' && val(tio, 'bg_fill_flag') === 1) { const c = val(tio, 'bg_fill_color'), rgb = c?.rgb >>> 0; if ((c?.method || rgb >>> 24) === 0xc2) put('bg', rgbFill(rgb)); } // C2 gerçek renk (C3 ACI): dönüştürücü en yakın ACI'yi ya da koyu mavide yanlış ACI'yi verir
       if (nm === 'MTEXT') { const c = val(tio, 'column_type'); if (c === 1 || c === 2) put('mc', c); }
@@ -185,6 +194,7 @@ export function applyExtra(db, map, seq = null) {
     if (e.type === 'POLYLINE2D' && !e.elevation && e.vertices?.[0]?.z) e.elevation = e.vertices[0].z;
     const tx = isObj(e.text) ? e.text : e; // yazıların kotu nokta z'sine (3B taşıma, düzleştirme ve çizim aynı alanı kullanır)
     if ((e.type === 'TEXT' || e.type === 'ATTDEF' || e.type === 'ATTRIB') && tx.elevation) for (const p of [tx.startPoint, tx.endPoint]) if (p && p.z == null) p.z = tx.elevation;
+    if (e.type === 'TEXT' || e.type === 'ATTDEF' || e.type === 'ATTRIB') atOrigin(tx, x.a0);
     if (e.type === 'ATTDEF' && x.dv != null && isObj(e.text) && e.text.text == null) e.text.text = x.dv;
     if ((e.type === 'ATTRIB' || e.type === 'ATTDEF') && (x.lk || e.lockPositionFlag)) e.lockPosition = e.lockPositionFlag = true; // pencereler ve yazıcı aynı alanı kullanır
     if (x.ma && (e.type === 'ATTRIB' || e.type === 'ATTDEF') && !(e.mtextFlag > 1)) e.mtextFlag = x.ma;
@@ -192,6 +202,7 @@ export function applyExtra(db, map, seq = null) {
     if (e.type === 'MTEXT' && x.bg) e.backgroundFillColor = x.bg; // ACI 1–255 ya da RGB (rgbFill)
     if (e.type === 'MTEXT' && x.mc) e.columnType = x.mc; // VoltCAD tek sütun yazar: kayıp raporu (src/lossreport.js)
     if (e.type === 'MTEXT' && x.mh && !e.rectHeight) e.rectHeight = x.mh;
+    if (e.type === 'HATCH' && x.dbl) e.patternDouble = true;
     if (e.type === 'HATCH' && x.bh?.length === e.boundaryPaths?.length) e._bh = x.bh;
     const pas = (q) => ({ ...(q.xd ? { xd: q.xd } : {}), ...(q.objs ? { xdict: q.xdict, objs: q.objs } : {}) });
     if (x.v && Array.isArray(e.vertices) && x.v.length === e.vertices.length) x.v.forEach((q, i) => {

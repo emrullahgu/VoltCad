@@ -175,13 +175,13 @@ function dimensionWith(P, opts) {
   if (text) R.issues.push({ code: 'lostRoute', severity: 'unchecked', text, out: lostRouteNote(d, P.list, tOut) });
   return R;
 }
-/** Geçerli projede boyutlandırma (uygulamadan) */
-export function runDimension(over = {}) {
+/** Geçerli projede boyutlandırma (uygulamadan). checkOnly: kesit önerilmez, girilen kesitler denetlenir (MESAJLAR DIM.C1…C4 ile aynı) */
+export function runDimension(over = {}, checkOnly = false) {
   const P = project();
   if (!P?.list?.length) throw new Error(t('Pano projesi yok — önce pano cetveli oluşturun'));
   const st = dimState();
   const pv = providers(st);
-  return dimensionWith(P, { ...pv, settings: { ...st.dim, ...over } });
+  return dimensionWith(P, { ...pv, settings: { ...st.dim, ...over }, checkOnly });
 }
 
 // ---------------- pano cetveli düğmesinin devri ----------------
@@ -398,7 +398,17 @@ registerReportSection((D, ctx = {}) => {
     for (const n of r.notes) D.para(tOut('Not: {n}', { n: toOut(n) }), 7.2, { indent: 4, gap: 0.3, color: '0.45 0.3 0.1' });
     if (!r.ok) ctx.issues?.push?.(tOut('Boyutlandırma {pano}/{no}: {v} sağlanmıyor', { pano: r.pano, no: r.no, v: ['c1', 'c2', 'c3', 'c4'].filter((k) => r.criteria[k].status === 'bad').map((k) => toOut(CRITERIA[k])).join(', ') }));
   }
-  const unk = R.rows.filter((r) => r.ok && r.status === 'unchecked');
+  // önerilen kesit projede değildir: yargı girilen kesitlerle verilir (üst kablosu büyütülecek satır da buna dahildir)
+  const now = R.counts.changed ? new Map(runDimension({}, true).rows.map((r) => [`${r.pano}/${r.no}`, r])) : new Map(), nowOf = (r) => now.get(`${r.pano}/${r.no}`) || r;
+  const prop = R.rows.filter((r) => r.changed);
+  if (prop.length) D.para(tOut('Tabloda önerilen kesitler yazılıdır; şu satırlarda projeye uygulanmamıştır: {list}', { list: prop.map((r) => `${r.pano}/${r.no}`).join(', ') }), 8, { bold: true });
+  for (const r of R.rows) {
+    const q = nowOf(r);
+    if (!r.ok || q.ok) continue;
+    const a = { pano: r.pano, no: r.no, v: ['c1', 'c2', 'c3', 'c4'].filter((k) => q.criteria[k].status === 'bad').map((k) => toOut(CRITERIA[k])).join(', ') };
+    reportFinding(ctx, { code: 'DIM.NOW', severity: 'error', message: r.changed && !r.busway ? tOut('Boyutlandırma {pano}/{no}: girilen kesitle {v} sağlanmıyor; önerilen {to} mm² uygulanmadı', { ...a, to: cfg(r.to, ol) }) : tOut('Boyutlandırma {pano}/{no}: girilen kesitlerle {v} sağlanmıyor; önerilen değişiklikler uygulanmadı', a), clause: '', fix: null });
+  }
+  const unk = R.rows.filter((r) => r.ok && nowOf(r).ok && (r.status === 'unchecked' || nowOf(r).status === 'unchecked'));
   if (unk.length) reportFinding(ctx, { code: 'DIM.UNCHECKED', severity: 'unchecked', message: tOut('Boyutlandırma: kontrol edilemeyen ölçütü olan satırlar: {list}', { list: unk.map((r) => `${r.pano}/${r.no}`).join(', ') }), clause: '', fix: null });
   if (R.selectivity.length) {
     D.para(tOut('Seçicilik özeti (TCC bantları; kesin değerlendirme üretici tablosuyla):'), 8, { bold: true });

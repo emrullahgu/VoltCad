@@ -129,7 +129,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
   // ---------- 3. Panolar ----------
   // uygunsuzluklar: metin (issues — eklenti bölümleriyle geriye uyumlu) + bulgu şeması (findings; src/rules/report.js)
   const issues = [], findings = [], optional = []; // optional: sınır değeri girilmemiş isteğe bağlı koşullar (sectionErrors)
-  const RC = { issues, findings };
+  const RC = { issues, findings }, remarks = [];
   D.heading(tOut('3. Pano hesap cetvelleri'));
   order.forEach(({ p }, pi) => {
     const r = res.get(p.name);
@@ -159,7 +159,11 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     ], 8.5, 34);
     if (icn === false) reportFinding(RC, panelReportFinding('PNL.ICN', p.name, icnStatus(p, r).low ? `${p.name}: ${icnBadText(p, r, f, tOut)}` : tOut('{panel}: kesme kapasitesi Ik3 {ik} kA > Icn {icn} kA', { panel: p.name, ik: f(r.Ik3, 2), icn: f(icnStatus(p, r).icn, 1) }) + icnDevText(p, r, tOut) + ik3ModeText(r, tOut) + ik3UpperText(r, tOut)));
     if (r.feedAmp?.okIz === false) reportFinding(RC, panelReportFinding('PNL.FEEDIZ', p.name, p.feeder?.busway ? `${p.name}: ${feedBwText(p, r, f, tOut)}` : tOut('{panel}: besleme kablosu Iz′ {iz} A < ana şalter {main} A', { panel: p.name, iz: f(r.feedAmp.IzC, 1), main: mainAmp(r, f) })));
-    for (const q of panelLevelIssues(p, r, f, tOut, (c) => inOutLang(() => cableConflictText(c)))) if (q.code !== 'PNL.WSTUNK' && q.code !== 'PNL.LFUNK') reportFinding(RC, panelReportFinding(q.code, p.name, `${p.name}: ${q.text}`));
+    for (const q of panelLevelIssues(p, r, f, tOut, (c) => inOutLang(() => cableConflictText(c)))) {
+      const s = q.text.startsWith(`${p.name}: `) ? q.text : `${p.name}: ${q.text}`;
+      if (q.code === 'PNL.RECORD' || q.code === 'PNL.ZENET') remarks.push(s); // koşul denetlendi (girilen değerle / güvenli tarafta): uygunsuzluk değildir
+      else if (q.code !== 'PNL.WSTUNK' && q.code !== 'PNL.LFUNK') reportFinding(RC, panelReportFinding(q.code, p.name, s));
+    }
     const stale = driftFor(drift, list, p).length > 0; // cetvel çizimle uyumsuz: devre "uygun" yazılmaz
     const rows = r.rows.map((c) => {
       const fl = rowFindings(p, c);
@@ -256,6 +260,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
   driftPara();
   if (bad.length) listOf(BAD, tnOut('{n} uygunsuzluk tespit edilmiştir:', '{n} uygunsuzluk tespit edilmiştir:', bad.length), bad);
   if (unk.length) listOf(UNK, tnOut('{n} koşul kontrol edilemedi (eksik girdi); bunlar tamamlanmadan proje uygun sayılmaz:', '{n} koşul kontrol edilemedi (eksik girdi); bunlar tamamlanmadan proje uygun sayılmaz:', unk.length), unk);
+  if (remarks.length) listOf(UNK, tOut('Uygunsuzluk sayılmayan uyarılar:'), remarks.map((message) => ({ message })));
   // MESAJLAR'daki öbür denetimlerin (yangın kablosu, rapora eklenmemiş hesaplar) hataları bu sonuçta yoktur: sayısı yazılır
   let open = 0;
   try { open = EXT.openErrors?.().length || 0; } catch (err) { console.warn('MESAJLAR', err); }

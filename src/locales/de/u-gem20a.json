@@ -1,0 +1,19 @@
+{
+  "reaktif ceza hesabının fatura verisi": "Rechnungsdaten der Blindarbeitsberechnung",
+  "trafo teklifleri": "Transformatorangebote",
+  "fiyat gösteren rapor şablonları ve paftaları": "Berichtsvorlagen und -blätter mit Preisen",
+  "Uygunsuzluk sayılmayan uyarılar:": "Warnungen, die nicht als Nichtkonformität zählen:",
+  "tutar {a}, fire {w}, işçilik {l}": "Betrag {a}, Verschnitt {w}, Arbeitslohn {l}",
+  "Tutarı değişti: {from} → {to}": "Betrag geändert: {from} → {to}",
+  "Fire ya da işçilik payı değişecek kalem: {n}.": "Positionen mit geändertem Verschnitt- oder Lohnanteil: {n}.",
+  "Tabloda önerilen kesitler yazılıdır; şu satırlarda projeye uygulanmamıştır: {list}": "Die Tabelle zeigt die vorgeschlagenen Querschnitte; in diesen Zeilen wurden sie nicht in das Projekt übernommen: {list}",
+  "Boyutlandırma {pano}/{no}: girilen kesitle {v} sağlanmıyor; önerilen {to} mm² uygulanmadı": "Dimensionierung {pano}/{no}: {v} ist mit dem eingegebenen Querschnitt nicht erfüllt; die vorgeschlagenen {to} mm² wurden nicht übernommen",
+  "Boyutlandırma {pano}/{no}: girilen kesitlerle {v} sağlanmıyor; önerilen değişiklikler uygulanmadı": "Dimensionierung {pano}/{no}: {v} ist mit den eingegebenen Querschnitten nicht erfüllt; die vorgeschlagenen Änderungen wurden nicht übernommen",
+  "Fiyat gösteren rapor paftaları pakete girmedi: {list}.": "Berichtsblätter mit Preisen wurden nicht in das Paket aufgenommen: {list}.",
+  "Rapor kitabına fiyat gösteren raporlar yazılmadı: {list}.": "Berichte mit Preisen wurden nicht in das Berichtsbuch geschrieben: {list}.",
+  "Bu projede ticari veri var: {list}. Pakete yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız adında FİYATLI ya da TUTARLARLA yazan bölümü seçerseniz girer.": "Dieses Projekt enthält kaufmännische Daten: {list}. Sie werden nicht in das Paket geschrieben; Ihre eigene Datei bleibt vollständig. Preise gelangen nur hinein, wenn Sie einen Abschnitt mit dem Zusatz MIT PREISEN oder MIT BETRÄGEN auswählen.",
+  "Ticari verileri .vcad kopyasında, paftalarda ve raporlarda bırak (tam kopya)": "Kaufmännische Daten in .vcad-Kopie, Blättern und Berichten belassen (vollständige Kopie)",
+  "Reaktif enerji ceza analizi, FATURA VERİSİ ve TUTARLARLA (PDF)": "Analyse der Blindarbeitskosten, MIT RECHNUNGSDATEN und BETRÄGEN (PDF)",
+  "Bu projede ticari veri var: {list}. Şablona yazılmaz.": "Dieses Projekt enthält kaufmännische Daten: {list}. Sie werden nicht in die Vorlage geschrieben.",
+  "Değişmeyen kalemler (listelenmedi)": "Unveränderte Positionen (nicht aufgeführt)"
+}

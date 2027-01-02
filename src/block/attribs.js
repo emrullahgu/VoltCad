@@ -57,7 +57,7 @@ export function attribsFor(block, ins) {
     return {
       type: 'ATTRIB', layer: d.layer && d.layer !== '0' ? d.layer : ins.layer, colorIndex: ci, ...(d.color != null && (ci < 0 || ci > 256) ? { color: d.color } : {}),
       ...(d.lineType ? { lineType: d.lineType } : {}), ...(d.lineweight != null ? { lineweight: d.lineweight } : {}),
-      tag: d.tag || '', text: typeof t.text === 'string' ? t.text : '', startPoint: { x, y, z: 0 }, endPoint: { x: ex, y: ey, z: 0 },
+      tag: d.tag || '', text: typeof t.text === 'string' ? t.text : '', startPoint: { x, y, z: 0 }, endPoint: { x: (t.halign || t.valign) && !ex && !ey ? 1e-9 : ex, y: ey, z: 0 }, // tam (0,0) 'nokta yok' demektir
       textHeight: (t.textHeight || 1) * h, rotation: rot + (ins.rotation || 0), xScale: h === ay && ax === ay ? t.xScale || 1 : ((t.xScale || 1) * w) / h,
       halign: t.halign || 0, valign: t.valign || 0, flags: d.flags || 0, styleName: t.styleName || 'Standard', ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}),
     };

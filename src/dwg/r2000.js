@@ -111,7 +111,7 @@ export function lwIndex(v) {
 }
 /** Desteklenen DXF varlık türleri (diğerleri raporda "atlandı") */
 export const SUPPORTED_ENTITIES = ['LINE', 'CIRCLE', 'ARC', 'POINT', 'ELLIPSE', 'SPLINE', 'LWPOLYLINE', 'POLYLINE', 'TEXT', 'MTEXT', 'ATTDEF', 'INSERT',
-  'SOLID', 'TRACE', '3DFACE', 'HATCH', 'XLINE', 'RAY', 'LEADER', 'DIMENSION', 'VIEWPORT', 'IMAGE', 'WIPEOUT'];
+  'SOLID', 'TRACE', '3DFACE', 'HATCH', 'XLINE', 'RAY', 'LEADER', 'DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'VIEWPORT', 'IMAGE', 'WIPEOUT'];
 export const SUPPORTED_OBJECTS = ['DICTIONARY', 'ACDBDICTIONARYWDFLT', 'ACDBPLACEHOLDER', 'LAYOUT', 'DICTIONARYVAR', 'XRECORD', 'PLOTSETTINGS', 'SORTENTSTABLE',
   'IMAGEDEF', 'IMAGEDEF_REACTOR', 'RASTERVARIABLES', 'WIPEOUTVARIABLES']; // Ü2.4
 
@@ -427,16 +427,16 @@ class Ctx {
       }
       case 'POLYLINE': return this.convertPolyline(r, o, ext);
       case 'INSERT': return this.convertInsert(r, o, ext);
-      case 'DIMENSION': {
+      case 'DIMENSION': case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': {
         // R2000 yazıcısında ölçü, anonim blok geometrisinin (patlatılmış ölçü) eklemesi olarak yazılır
         const bn = up(r.s(2));
-        if (!bn || !this.brs.has(bn)) { this.skip('DIMENSION', N_('Blok geometrisi olmayan ölçüler atlandı')); return []; }
+        if (!bn || !this.brs.has(bn)) { this.skip(r.type, N_('Blok geometrisi olmayan ölçüler atlandı')); return []; }
         Object.assign(o, { block: this.brs.get(bn).h, ins: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, rotation: 0, extrusion: ZAXIS, hasAttribs: 0 });
         const acad = this.appids.get('ACAD')?.h; // DSTYLE (ölçü stili farkları) eklemede anlamsız
         if (acad) o.eed = o.eed.filter((x) => x.app !== acad);
         this.note(N_('DIMENSION nesneleri blok eklemesi (parçalanmış ölçü) olarak yazıldı'));
         this.dimAsInsert = (this.dimAsInsert || 0) + 1;
-        return [{ key: 'INSERT', handle: h, o, srcType: 'DIMENSION' }];
+        return [{ key: 'INSERT', handle: h, o, srcType: r.type }];
       }
       case 'VIEWPORT': {
         const frozen = r.all(331).map((v) => this.ref(v)).filter(Boolean).map((h2) => ({ h: h2 }));

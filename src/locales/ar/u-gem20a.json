@@ -1,0 +1,19 @@
+{
+  "reaktif ceza hesabının fatura verisi": "بيانات الفواتير في حساب غرامة الطاقة الردّية",
+  "trafo teklifleri": "عروض المحولات",
+  "fiyat gösteren rapor şablonları ve paftaları": "قوالب التقارير ولوحاتها التي تعرض الأسعار",
+  "Uygunsuzluk sayılmayan uyarılar:": "تحذيرات لا تُحتسب عدم مطابقة:",
+  "tutar {a}, fire {w}, işçilik {l}": "المبلغ {a}، الهدر {w}، العمالة {l}",
+  "Tutarı değişti: {from} → {to}": "تغيّر المبلغ: {from} ← {to}",
+  "Fire ya da işçilik payı değişecek kalem: {n}.": "البنود التي ستتغير فيها حصة الهدر أو العمالة: {n}.",
+  "Tabloda önerilen kesitler yazılıdır; şu satırlarda projeye uygulanmamıştır: {list}": "يعرض الجدول المقاطع المقترحة؛ ولم تُطبَّق على المشروع في هذه الصفوف: {list}",
+  "Boyutlandırma {pano}/{no}: girilen kesitle {v} sağlanmıyor; önerilen {to} mm² uygulanmadı": "التحجيم {pano}/{no}: لا يتحقق {v} بالمقطع المُدخل؛ ولم يُطبَّق المقطع المقترح {to} mm²",
+  "Boyutlandırma {pano}/{no}: girilen kesitlerle {v} sağlanmıyor; önerilen değişiklikler uygulanmadı": "التحجيم {pano}/{no}: لا يتحقق {v} بالمقاطع المُدخلة؛ ولم تُطبَّق التغييرات المقترحة",
+  "Fiyat gösteren rapor paftaları pakete girmedi: {list}.": "لم تدخل لوحات التقارير التي تعرض الأسعار في الحزمة: {list}.",
+  "Rapor kitabına fiyat gösteren raporlar yazılmadı: {list}.": "لم تُكتب التقارير التي تعرض الأسعار في كتاب التقارير: {list}.",
+  "Bu projede ticari veri var: {list}. Pakete yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız adında FİYATLI ya da TUTARLARLA yazan bölümü seçerseniz girer.": "يحتوي هذا المشروع على بيانات تجارية: {list}. لا تُكتب في الحزمة؛ ويبقى ملفك الخاص كاملًا. لا تدخل الأسعار إلا إذا حددت قسمًا يحمل عبارة \"مع الأسعار\" أو \"مع المبالغ\".",
+  "Ticari verileri .vcad kopyasında, paftalarda ve raporlarda bırak (tam kopya)": "إبقاء البيانات التجارية في نسخة ‎.vcad واللوحات والتقارير (نسخة كاملة)",
+  "Reaktif enerji ceza analizi, FATURA VERİSİ ve TUTARLARLA (PDF)": "تحليل غرامة الطاقة الردّية، مع بيانات الفواتير ومع المبالغ (PDF)",
+  "Bu projede ticari veri var: {list}. Şablona yazılmaz.": "يحتوي هذا المشروع على بيانات تجارية: {list}. لا تُكتب في القالب.",
+  "Değişmeyen kalemler (listelenmedi)": "البنود التي لم تتغير (غير مدرجة)"
+}

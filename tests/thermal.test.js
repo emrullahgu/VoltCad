@@ -279,7 +279,8 @@ test('rapor bölümü: işaretli pano yazılır, uygunsuzluk Sonuç listesine ek
   proj.ext.thermal.panels[pn.name].report = false;
   const calls2 = [];
   reportSection(new Proxy({}, { get: (_t, k) => (...a) => { calls2.push(k); } }), { list: [pn], issues: [] });
-  assert.equal(calls2.length, 0);
+  assert.deepEqual(calls2, ['para']); // yalnız projede olmayan 'YOK' panosunun iletisi
+  assert.ok(issues.some((t) => /"YOK" panosu projede yok/.test(t)));
   // gerçek PdfDoc ile (tablo satırı nesneleri, kv, para imzaları) hatasız PDF üretilir
   proj.ext.thermal.panels[pn.name].report = true;
   proj.ext.thermal.panels[pn.name].custom = [{ name: 'Güç kaynağı', W: 8, qty: 1 }];

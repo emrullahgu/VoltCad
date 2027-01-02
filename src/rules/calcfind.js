@@ -91,8 +91,8 @@ export function sectionErrors(ctx, title, issues, out = (s) => s) {
   const over = new Map();
   for (const i of issues || []) if (i?.severity === 'unchecked' && i.optional && Array.isArray(ctx?.optional)) ctx.optional.push(out(i.optional));
     else if (i?.severity === 'error' || i?.severity === 'unchecked' || (OPEN_CODES.has(i?.code) && i.severity !== 'info')) reportFinding(ctx, { code: 'RPT.CALC', severity: i.severity === 'error' ? 'error' : 'unchecked', message: `${title}: ${out(i.text)}`, clause: '', fix: null });
-    else if (LIMIT_CODES.has(i?.code) && i.severity !== 'info') over.set(i.code, [...(over.get(i.code) || []), i]);
-  for (const L of over.values()) reportFinding(ctx, { code: 'RPT.CALC', severity: 'warning', message: `${title}: ${out(L[0].textOut ?? L[0].text)}${L.length > 1 ? ` (+${L.length - 1})` : ''}`, clause: '', fix: null }); // ayrıntı bölümde
+    else if ((LIMIT_CODES.has(i?.code) || i?.code === 'msTorque') && i.severity !== 'info') over.set(i.code, [...(over.get(i.code) || []), i]);
+  for (const L of over.values()) reportFinding(ctx, { code: 'RPT.CALC', severity: L[0].code === 'msTorque' ? 'unchecked' /* yük momenti bilinmez */ : 'warning', message: `${title}: ${out(L[0].textOut ?? L[0].text)}${L.length > 1 ? ` (+${L.length - 1})` : ''}`, clause: '', fix: null }); // ayrıntı bölümde
 }
 
 /**

@@ -452,7 +452,7 @@ async function versionsFlow(projectId) {
 // ---------------------------------------------------------------- paylaşım
 async function shareFlow(projectId) {
   const p = (await S.session.listing()).projects.find((x) => x.id === projectId);
-  const found = LINKS.get(H().modelDoc)?.projectId === projectId ? commercialParts({ panels: H().project?.() }) : null; // null: paylaşılan proje açık değil, içinde ne olduğu bilinmiyor
+  const found = LINKS.get(H().modelDoc)?.projectId === projectId ? commercialParts({ panels: H().project?.(), layouts: H().modelDoc?.layouts }) : null; // null: paylaşılan proje açık değil, içinde ne olduğu bilinmiyor
   const maxDays = S.session.boot.limits?.maxShareDays ?? 90;
   const opts = await dlg((f, resolve, close) => {
     const { h } = H();

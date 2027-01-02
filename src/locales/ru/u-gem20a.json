@@ -1,0 +1,19 @@
+{
+  "reaktif ceza hesabının fatura verisi": "данные счетов в расчёте платы за реактивную энергию",
+  "trafo teklifleri": "предложения по трансформаторам",
+  "fiyat gösteren rapor şablonları ve paftaları": "шаблоны и листы отчётов с ценами",
+  "Uygunsuzluk sayılmayan uyarılar:": "Предупреждения, не считающиеся несоответствием:",
+  "tutar {a}, fire {w}, işçilik {l}": "сумма {a}, отходы {w}, работы {l}",
+  "Tutarı değişti: {from} → {to}": "Сумма изменилась: {from} → {to}",
+  "Fire ya da işçilik payı değişecek kalem: {n}.": "Позиции, в которых изменится доля отходов или работ: {n}.",
+  "Tabloda önerilen kesitler yazılıdır; şu satırlarda projeye uygulanmamıştır: {list}": "В таблице указаны предлагаемые сечения; в этих строках они не применены к проекту: {list}",
+  "Boyutlandırma {pano}/{no}: girilen kesitle {v} sağlanmıyor; önerilen {to} mm² uygulanmadı": "Подбор {pano}/{no}: при введённом сечении не выполняется: {v}; предложенные {to} мм² не применены",
+  "Boyutlandırma {pano}/{no}: girilen kesitlerle {v} sağlanmıyor; önerilen değişiklikler uygulanmadı": "Подбор {pano}/{no}: при введённых сечениях не выполняется: {v}; предложенные изменения не применены",
+  "Fiyat gösteren rapor paftaları pakete girmedi: {list}.": "Листы отчётов с ценами не вошли в пакет: {list}.",
+  "Rapor kitabına fiyat gösteren raporlar yazılmadı: {list}.": "Отчёты с ценами не записаны в книгу отчётов: {list}.",
+  "Bu projede ticari veri var: {list}. Pakete yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız adında FİYATLI ya da TUTARLARLA yazan bölümü seçerseniz girer.": "В этом проекте есть коммерческие данные: {list}. Они не записываются в пакет; ваш собственный файл остаётся полным. Цены попадают в пакет, только если выбрать раздел с пометкой С ЦЕНАМИ или С СУММАМИ.",
+  "Ticari verileri .vcad kopyasında, paftalarda ve raporlarda bırak (tam kopya)": "Оставить коммерческие данные в копии .vcad, на листах и в отчётах (полная копия)",
+  "Reaktif enerji ceza analizi, FATURA VERİSİ ve TUTARLARLA (PDF)": "Анализ платы за реактивную энергию, С ДАННЫМИ СЧЕТОВ и СУММАМИ (PDF)",
+  "Bu projede ticari veri var: {list}. Şablona yazılmaz.": "В этом проекте есть коммерческие данные: {list}. В шаблон они не записываются.",
+  "Değişmeyen kalemler (listelenmedi)": "Позиции без изменений (не перечислены)"
+}

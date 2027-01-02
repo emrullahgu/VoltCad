@@ -295,7 +295,7 @@ test('ticarisiz kopya: fiyat, tedarikçi notu ve hak ediş çıkar; teknik veri 
   assert.deepEqual(commercialParts(c), []);
   assert.deepEqual(c.panels.list, n.panels.list); assert.deepEqual(c.entities, n.entities); assert.deepEqual(c.panels.ext.precheck, n.panels.ext.precheck);
   assert.equal(c.panels.ext.boqcost.linear, false); assert.equal(c.panels.ext.catalog.items[0].electrical.Icn_kA, 6);
-  assert.equal(c.panels.ext.losses.alternatives[0].Sr, 400); assert.equal(c.panels.ext.reactive.rows[0].Wa, 100);
+  assert.deepEqual(c.panels.ext.losses.alternatives, []); assert.equal(c.panels.ext.reactive, undefined); // teklifler ve fatura verisi de ticaridir
   // ticari verisi olmayan proje: aynı içerik, boş liste
   const plain = nativeOf({ list: [goodPanel()], cur: 0, meta: META, ext: { boqcost: defaultState() } });
   assert.deepEqual(commercialParts(plain), []);

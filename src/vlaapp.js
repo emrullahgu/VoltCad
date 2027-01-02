@@ -54,7 +54,7 @@ function extendProps() { if (extended) return; extended = true; Object.assign(PR
     types: ['TEXT'], get: (e) => BigInt(e.valign ? 6 + (3 - e.valign) * 3 + (e.halign || 0) : e.halign || 0),
     set: (e, v) => { const a = Number(val(v)); if (!(a >= 0 && a <= 14)) fail(t('Alignment: 0..14 bekleniyordu')); const row = a >= 6 ? 3 - Math.floor((a - 6) / 3) : 0; e.valign = row; e.halign = a >= 6 ? (a - 6) % 3 : a; if (a) e.endPoint = clone(e.startPoint); },
   },
-  TextAlignmentPoint: { types: ['TEXT'], get: (e) => point3Variant([e.endPoint?.x ?? 0, e.endPoint?.y ?? 0, 0]), set: (e, v) => { const p = pt(v), o = e.endPoint || e.startPoint, dx = p[0] - o.x, dy = p[1] - o.y; e.startPoint = { ...e.startPoint, x: e.startPoint.x + dx, y: e.startPoint.y + dy }; e.endPoint = { x: p[0], y: p[1] }; } },
+  TextAlignmentPoint: { types: ['TEXT'], get: (e) => point3Variant([e.endPoint?.x ?? 0, e.endPoint?.y ?? 0, 0]), set: (e, v) => { const p = pt(v), o = e.endPoint || e.startPoint, dx = p[0] - o.x, dy = p[1] - o.y; e.startPoint = { ...e.startPoint, x: e.startPoint.x + dx, y: e.startPoint.y + dy }; e.endPoint = { x: p[0] || p[1] ? p[0] : 1e-9, y: p[1] }; } },
   AttachmentPoint: { types: ['MTEXT'], get: (e) => BigInt(e.attachmentPoint || 1), set: (e, v) => { e.attachmentPoint = num(v); } },
   Width: { types: ['MTEXT'], get: (e) => e.rectWidth || 0, set: (e, v) => { e.rectWidth = num(v); } },
   ConstantWidth: { types: ['LWPOLYLINE', 'POLYLINE2D'], get: (e) => e.constantWidth || 0, set: (e, v) => { e.constantWidth = num(v); for (const q of e.vertices || []) { delete q.startWidth; delete q.endWidth; } } },

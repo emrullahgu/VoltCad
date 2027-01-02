@@ -29,6 +29,8 @@ export function decodeDxfText(s) {
       try { const v = parseInt(h, 16); return new TextDecoder(enc, { fatal: true }).decode(new Uint8Array([v >> 8, v & 0xff])); } catch { return m; }
     });
 }
+/** R2000 yazıcısının blok eklemesi olarak yazdığı ölçü türleri (src/dwg/r2000.js) */
+const DIM_INSERT = ['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION'];
 /** DWG dxfname → karşılaştırma adı (DXF adı) */
 export function dxfNameOf(dwgName) {
   const n = up(dwgName);
@@ -52,7 +54,7 @@ export function expectedFromDxf(src, opt = {}) {
   const visit = (e) => {
     const t = e.type;
     if (!native && !SUPPORTED_ENTITIES.includes(t) && !SUB.includes(t)) { unsupported[t] = (unsupported[t] || 0) + 1; return; }
-    add(t === 'DIMENSION' && !native ? 'INSERT' : t, e.handle);
+    add(DIM_INSERT.includes(t) && !native ? 'INSERT' : t, e.handle);
     if (t === 'LWPOLYLINE' && e.handle) { const f = e.i(70, 0); plines.set(normH(e.handle), (f & 1) | (f & 384 ? 128 : 0)); } // 256: forkprep.js'in çatala verdiği biçim
     if (t === 'INSERT' && e.handle) { const p = e.pt(10); inserts.set(normH(e.handle), [p.x, p.y, p.z, e.n(41, 1), e.n(42, 1), e.n(43, 1), e.n(50) * Math.PI / 180]); }
     for (const c of e.children || []) visit(c);
@@ -113,10 +115,10 @@ export function compareInventories(exp, got, wrep = {}) {
   for (const t of [...new Set([...Object.keys(exp.types), ...Object.keys(got.types)])].sort()) {
     const src = exp.types[t] || 0;
     // DIMENSION atlanırsa INSERT beklentisinden düşülür
-    const sk = (skipped[t] || 0) + (t === 'INSERT' ? (skipped.DIMENSION || 0) : 0);
+    const sk = (skipped[t] || 0) + (t === 'INSERT' ? DIM_INSERT.reduce((n, d) => n + (skipped[d] || 0), 0) : 0);
     const expected = Math.max(0, src - sk); const actual = got.types[t] || 0;
     // çatal yolunda JS yazıcı listesinde olmayan türler "yumuşak" denetlenir (fark → uyarı)
-    const soft = !!exp.native && !SUPPORTED_ENTITIES.includes(t) && !SUB.includes(t);
+    const soft = !!exp.native && (!SUPPORTED_ENTITIES.includes(t) && !SUB.includes(t) || /^(ARC|LARGE_RADIAL)_DIMENSION$/.test(t));
     rows.push({ type: t, source: src, skipped: sk, expected, actual, ok: expected === actual, soft });
   }
   for (const [t, n] of Object.entries(exp.unsupported)) rows.push({ type: t, source: n, skipped: n, expected: 0, actual: got.types[t] || 0, ok: !(got.types[t]), unsupported: true });

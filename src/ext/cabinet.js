@@ -25,7 +25,7 @@ import { lossExtras } from '../cabinet/checks.js';
 import { schemForPanel, schemConsistency, doorPlacements, SCHEM_CODES, schemClause } from '../cabinet/schemdev.js';
 import { linePath } from '../editor.js';
 import { ensureUid, newUid, validUid } from '../uid.js';
-import { reportFinding, sectionVerdict } from '../rules/calcfind.js';
+import { reportFinding, sectionFailed, sectionVerdict } from '../rules/calcfind.js';
 import { t, N_, tOut, tc, tcOut, withOutLang } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { toOut, clauseOut } from '../i18nout.js';
@@ -478,7 +478,7 @@ export function reportSection(D, ctx = {}) {
   for (const [name, cab] of Object.entries(s.panels)) {
     if (!cab?.report) continue;
     const pn = list.find((p) => p.name === name) || list.find((p) => cab.uid && p.uid === cab.uid && !s.panels[p.name]); // adı değişen pano uid ile bulunur (cabinetOf)
-    if (!pn) continue;
+    if (!pn) { const msg = tOut('"{name}" panosu projede yok; bu ad için istenen bölüm yazılamadı', { name }); D.para(`${tOut('Pano yerleşimi ve IEC 61439 kontrolleri — {name}', { name })}: ${msg}`, 8.5, { color: BAD }); sectionFailed(ctx, msg); continue; }
     const res = ctx.res?.get?.(pn.name) || panelResult(pn);
     const A = analyzeFor(pn, res, normalizeCabinet(cab));
     const R = A.rating, e = A.enc;

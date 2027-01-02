@@ -1,0 +1,19 @@
+{
+  "reaktif ceza hesabının fatura verisi": "dane z faktur w obliczeniu opłat za energię bierną",
+  "trafo teklifleri": "oferty transformatorów",
+  "fiyat gösteren rapor şablonları ve paftaları": "szablony i arkusze raportów z cenami",
+  "Uygunsuzluk sayılmayan uyarılar:": "Ostrzeżenia nieliczone jako niezgodności:",
+  "tutar {a}, fire {w}, işçilik {l}": "kwota {a}, odpad {w}, robocizna {l}",
+  "Tutarı değişti: {from} → {to}": "Zmieniona kwota: {from} → {to}",
+  "Fire ya da işçilik payı değişecek kalem: {n}.": "Pozycje, których udział odpadu lub robocizny się zmieni: {n}.",
+  "Tabloda önerilen kesitler yazılıdır; şu satırlarda projeye uygulanmamıştır: {list}": "Tabela podaje proponowane przekroje; w tych wierszach nie zastosowano ich w projekcie: {list}",
+  "Boyutlandırma {pano}/{no}: girilen kesitle {v} sağlanmıyor; önerilen {to} mm² uygulanmadı": "Dobór {pano}/{no}: przy wprowadzonym przekroju nie jest spełnione: {v}; proponowanych {to} mm² nie zastosowano",
+  "Boyutlandırma {pano}/{no}: girilen kesitlerle {v} sağlanmıyor; önerilen değişiklikler uygulanmadı": "Dobór {pano}/{no}: przy wprowadzonych przekrojach nie jest spełnione: {v}; proponowanych zmian nie zastosowano",
+  "Fiyat gösteren rapor paftaları pakete girmedi: {list}.": "Arkusze raportów z cenami nie weszły do pakietu: {list}.",
+  "Rapor kitabına fiyat gösteren raporlar yazılmadı: {list}.": "Raportów z cenami nie zapisano w zbiorze raportów: {list}.",
+  "Bu projede ticari veri var: {list}. Pakete yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız adında FİYATLI ya da TUTARLARLA yazan bölümü seçerseniz girer.": "Ten projekt zawiera dane handlowe: {list}. Nie są zapisywane w pakiecie; własny plik pozostaje kompletny. Ceny trafiają do pakietu tylko po wybraniu sekcji z dopiskiem Z CENAMI lub Z KWOTAMI.",
+  "Ticari verileri .vcad kopyasında, paftalarda ve raporlarda bırak (tam kopya)": "Pozostaw dane handlowe w kopii .vcad, arkuszach i raportach (pełna kopia)",
+  "Reaktif enerji ceza analizi, FATURA VERİSİ ve TUTARLARLA (PDF)": "Analiza opłat za energię bierną, Z DANYMI Z FAKTUR i KWOTAMI (PDF)",
+  "Bu projede ticari veri var: {list}. Şablona yazılmaz.": "Ten projekt zawiera dane handlowe: {list}. Nie są zapisywane w szablonie.",
+  "Değişmeyen kalemler (listelenmedi)": "Pozycje bez zmian (niewymienione)"
+}

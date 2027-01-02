@@ -1,0 +1,19 @@
+{
+  "reaktif ceza hesabının fatura verisi": "무효전력량 할증 계산의 청구서 데이터",
+  "trafo teklifleri": "변압기 견적",
+  "fiyat gösteren rapor şablonları ve paftaları": "가격을 표시하는 보고서 템플릿과 시트",
+  "Uygunsuzluk sayılmayan uyarılar:": "부적합으로 세지 않는 경고:",
+  "tutar {a}, fire {w}, işçilik {l}": "금액 {a}, 손실 {w}, 노무비 {l}",
+  "Tutarı değişti: {from} → {to}": "금액이 바뀌었습니다: {from} → {to}",
+  "Fire ya da işçilik payı değişecek kalem: {n}.": "손실분 또는 노무비 비율이 바뀌는 항목: {n}.",
+  "Tabloda önerilen kesitler yazılıdır; şu satırlarda projeye uygulanmamıştır: {list}": "표에는 제안된 단면적이 적혀 있으며, 다음 행에서는 프로젝트에 적용되지 않았습니다: {list}",
+  "Boyutlandırma {pano}/{no}: girilen kesitle {v} sağlanmıyor; önerilen {to} mm² uygulanmadı": "선정 {pano}/{no}: 입력한 단면적으로는 {v}을(를) 만족하지 않습니다. 제안된 {to} mm²는 적용되지 않았습니다",
+  "Boyutlandırma {pano}/{no}: girilen kesitlerle {v} sağlanmıyor; önerilen değişiklikler uygulanmadı": "선정 {pano}/{no}: 입력한 단면적으로는 {v}을(를) 만족하지 않습니다. 제안된 변경은 적용되지 않았습니다",
+  "Fiyat gösteren rapor paftaları pakete girmedi: {list}.": "가격을 표시하는 보고서 시트는 패키지에 넣지 않았습니다: {list}.",
+  "Rapor kitabına fiyat gösteren raporlar yazılmadı: {list}.": "가격을 표시하는 보고서는 보고서 모음에 쓰지 않았습니다: {list}.",
+  "Bu projede ticari veri var: {list}. Pakete yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız adında FİYATLI ya da TUTARLARLA yazan bölümü seçerseniz girer.": "이 프로젝트에는 상업 데이터가 있습니다: {list}. 패키지에는 기록되지 않으며 원본 파일은 그대로 유지됩니다. 가격은 이름에 \"가격 포함\" 또는 \"금액 포함\"이 있는 섹션을 선택한 경우에만 들어갑니다.",
+  "Ticari verileri .vcad kopyasında, paftalarda ve raporlarda bırak (tam kopya)": ".vcad 사본, 시트 및 보고서에 상업 데이터 유지(전체 사본)",
+  "Reaktif enerji ceza analizi, FATURA VERİSİ ve TUTARLARLA (PDF)": "무효전력량 할증 분석, 청구서 데이터 및 금액 포함(PDF)",
+  "Bu projede ticari veri var: {list}. Şablona yazılmaz.": "이 프로젝트에는 상업 데이터가 있습니다: {list}. 템플릿에는 쓰지 않습니다.",
+  "Değişmeyen kalemler (listelenmedi)": "변경 없는 항목(목록에 없음)"
+}

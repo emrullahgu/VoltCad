@@ -1,0 +1,19 @@
+{
+  "reaktif ceza hesabının fatura verisi": "无功罚款计算的账单数据",
+  "trafo teklifleri": "变压器报价",
+  "fiyat gösteren rapor şablonları ve paftaları": "显示价格的报告模板和图纸",
+  "Uygunsuzluk sayılmayan uyarılar:": "不计为不合规的警告：",
+  "tutar {a}, fire {w}, işçilik {l}": "金额 {a}，损耗 {w}，人工 {l}",
+  "Tutarı değişti: {from} → {to}": "金额已变化：{from} → {to}",
+  "Fire ya da işçilik payı değişecek kalem: {n}.": "损耗或人工份额将变化的条目：{n}。",
+  "Tabloda önerilen kesitler yazılıdır; şu satırlarda projeye uygulanmamıştır: {list}": "表中列出的是建议截面；以下各行尚未应用到项目：{list}",
+  "Boyutlandırma {pano}/{no}: girilen kesitle {v} sağlanmıyor; önerilen {to} mm² uygulanmadı": "选型 {pano}/{no}：按输入的截面不满足 {v}；建议的 {to} mm² 未应用",
+  "Boyutlandırma {pano}/{no}: girilen kesitlerle {v} sağlanmıyor; önerilen değişiklikler uygulanmadı": "选型 {pano}/{no}：按输入的截面不满足 {v}；建议的更改未应用",
+  "Fiyat gösteren rapor paftaları pakete girmedi: {list}.": "显示价格的报告图纸未放入文件包：{list}。",
+  "Rapor kitabına fiyat gösteren raporlar yazılmadı: {list}.": "显示价格的报告未写入报告册：{list}。",
+  "Bu projede ticari veri var: {list}. Pakete yazılmaz; kendi dosyanız tam kalır. Fiyatlar yalnız adında FİYATLI ya da TUTARLARLA yazan bölümü seçerseniz girer.": "此项目含有商业数据：{list}。这些数据不会写入文件包；您自己的文件保持完整。只有选择名称中带有“含价格”或“含金额”的部分时，价格才会进入。",
+  "Ticari verileri .vcad kopyasında, paftalarda ve raporlarda bırak (tam kopya)": "在 .vcad 副本、图纸和报告中保留商业数据（完整副本）",
+  "Reaktif enerji ceza analizi, FATURA VERİSİ ve TUTARLARLA (PDF)": "无功电能罚款分析，含账单数据和含金额 (PDF)",
+  "Bu projede ticari veri var: {list}. Şablona yazılmaz.": "此项目含有商业数据：{list}。这些数据不会写入样板。",
+  "Değişmeyen kalemler (listelenmedi)": "未变化的条目（未列出）"
+}
