@@ -1,5 +1,5 @@
 // Çizime yerleştirilen şemaların güncelliği: KORUMA grafiği kuralı, yazdırmadan önceki uyarı ve SEMAGUNCELLE (eskiyenleri yerinde yeniden çizer).
-// Saf mantık: src/panelmark.js · Türleri kaydeden: cabinet.js (tek hat + cetvel, kolon), mvprot.js (KORUMA), pvelec.js (GESSLD), bu dosya (METRAJ) · Belge: docs/features/pano-tutarlilik.md
+// Saf mantık: src/panelmark.js · Türleri kaydeden: cabinet.js (tek hat + cetvel, kolon), mvprot.js (KORUMA), tccview.js (TCC), pvelec.js (GESSLD), bu dosya (METRAJ) · Belge: docs/features/pano-tutarlilik.md
 import { registry, registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
 import { registerPack, listPacks, evaluate, createContext } from '../rules.js';
 import { PLACED, PLACED_FLAG, parsePlaced, FRONT, hash, stalePlaced, unmarkedPlaced, redrawPlaced } from '../panelmark.js';
@@ -45,6 +45,22 @@ registerPack({
       })),
     ],
   }, {
+    code: 'TCC.CIZIMESKI', scope: 'project', severity: 'warning', title: t('Çizimdeki TCC grafiği eski'), fix: t('SEMAGUNCELLE ile yerinde yenileyin'), fixCmd: 'SEMAGUNCELLE',
+    check: (_, ctx) => {
+      const old = stalePlaced(ctx.doc, nowOf(ctx), ['tcc']), marked = (ctx.doc?.order || []).map((id) => ctx.doc.items.get(id)?.e).find((e) => e?.[PLACED_FLAG] && parsePlaced(e[PLACED_FLAG])?.kind === 'tcc'), drift = marked ? PLACED.tcc?.drift(ctx) : '';
+      return [
+        ...old.map((x) => ({
+          key: `tcc|${x.uid}`, refs: { uids: x.uid ? [x.uid] : [] },
+          message: x.gone ? t('Çizimdeki TCC grafiğinin cihazları projede yok') : t('Çizimdeki TCC grafiği eski: cihazlar, ayarlar ya da kısa devre akımları grafikten sonra değişti'),
+        })),
+        ...(drift ? [{ key: 'tcc|ik', refs: { uids: marked.uid ? [marked.uid] : [] }, message: `${t('Çizimdeki TCC grafiği')}: ${drift}`, fix: t('TCC penceresinde "Ik al" ile yenileyip SEMAGUNCELLE çalıştırın'), fixCmd: 'TCC' }] : []),
+        ...unmarkedPlaced(ctx.doc).filter((x) => x.kind === 'tcc').map((x) => ({
+          severity: 'unchecked', key: `eski|tcc|${x.uid}`, refs: { uids: x.uid ? [x.uid] : [] }, fix: t('Grafiği silip TCC penceresinden yeniden yerleştirin'), fixCmd: 'TCC',
+          message: t('{what}: güncelliği kontrol edilemedi (eski sürümde yerleştirilmiş ya da başlığı silinmiş)', { what: t('TCC grafiği') }),
+        })),
+      ];
+    },
+  }, {
     code: 'METRAJ.CIZIMESKI', scope: 'project', severity: 'warning', title: t('Çizimdeki METRAJ tablosu eski'), fix: t('SEMAGUNCELLE ile yerinde yenileyin'), fixCmd: 'SEMAGUNCELLE',
     check: (_, ctx) => [
       ...stalePlaced(ctx.doc, nowOf(ctx), ['metraj']).map((x) => ({
@@ -78,7 +94,7 @@ registerPack({
 
 // ---------------- yazdırmadan önce ----------------
 /** Çizimdeki sonuç, yazı ya da şemanın eskidiğini (ya da güncelliğinin bilinmediğini) söyleyen kurallar */
-export const STALE_CODES = new Set(['PANO.CIZIMESKI', 'PANO.SEMAESKI', 'PROT.CIZIMESKI', 'METRAJ.CIZIMESKI', 'GES.CIZIMESKI', 'AYDG.BAYAT', 'ARC.LABEL', 'LPS.STALE', 'PVE.SLD']);
+export const STALE_CODES = new Set(['PANO.CIZIMESKI', 'PANO.SEMAESKI', 'PROT.CIZIMESKI', 'TCC.CIZIMESKI', 'METRAJ.CIZIMESKI', 'GES.CIZIMESKI', 'AYDG.BAYAT', 'ARC.LABEL', 'LPS.STALE', 'PVE.SLD']);
 /** Yazdırma uyarısı ('' : hepsi güncel). Kapatılmış ve yok sayılmış bulgular sayılmaz */
 registry.staleDrawing = () => {
   const H = getHost(), doc = H?.modelDoc, project = H?.project?.() || null;
@@ -92,7 +108,7 @@ registry.staleDrawing = () => {
 };
 
 // ---------------- SEMAGUNCELLE ----------------
-const KIND = { tek: N_('tek hat ve cetvel'), kolon: N_('kolon şeması'), koruma: N_('KORUMA grafiği'), ges: N_('FV tek hat şeması'), gorunus: N_('pano ön görünüşü'), metraj: N_('METRAJ tablosu') };
+const KIND = { tek: N_('tek hat ve cetvel'), kolon: N_('kolon şeması'), koruma: N_('KORUMA grafiği'), tcc: N_('TCC grafiği'), ges: N_('FV tek hat şeması'), gorunus: N_('pano ön görünüşü'), metraj: N_('METRAJ tablosu') };
 const WHY = {
   gone: N_('kaynağı projede yok'), old: N_('eski sürümde yerleştirilmiş, parçaları tanınmıyor; silip yeniden yerleştirin'), locked: N_('kilitli katman'),
   moved: N_('çoğu silinmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin'), error: N_('hesaplanamadı'), edited: N_('blok elle değiştirilmiş; silip yeniden yerleştirin'),

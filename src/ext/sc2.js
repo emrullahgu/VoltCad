@@ -54,8 +54,8 @@ export function commitSc(next, label = t('Kısa devre ayarları')) {
   return after;
 }
 /** Geçerli çizim + pano projesi + ağ modeli + ayarlarla tüm etkin modlarda hesap */
-export function computeSc(settings = null) {
-  const M = currentModel();
+export function computeSc(settings = null, project = undefined) {
+  const M = currentModel(null, project);
   const A = analyze(M);
   const R = scAnalyze(M, { modes: A.modes, topo: A.topo, settings: settings ?? scSettings() });
   return { M, A, R };
@@ -279,7 +279,7 @@ registerReportSection((D, ctx = {}) => {
   const H = getHost();
   const S = scSettings();
   if (!S.report || !H?.project) return;
-  const { R } = computeSc(S);
+  const P = H.project(), { R } = computeSc(S, P && (ctx.list || ctx.src !== undefined) ? { ...P, list: ctx.list || P.list, source: ctx.src !== undefined ? ctx.src : P.source } : undefined); // raporun öbür bölümleriyle aynı pano listesi
   if (!R.buses.length) return;
   const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v / 1000).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
   const mn = (id) => R.modes.find((m) => m.id === id)?.name || '';

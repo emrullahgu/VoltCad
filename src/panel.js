@@ -19,7 +19,7 @@ import { earthingResolver, altSourceMap, altUnproven, disconnectTime, isFinalCir
 import { toOut } from './i18nout.js';
 import { rowKst } from './net/kst.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
-import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ik3ModeText, ik3Low, ownDevText, recordNote, mainModeNote, trafoRank, phaseDemand, worstPhase, withstandNote, loadFlowNote, mainAmp, feedBwText } from './rules/panel-level.js';
+import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ik3ModeText, ik3Low, ownDevText, recordNote, mainModeNote, trafoRank, phaseDemand, worstPhase, withstandNote, loadFlowNote, mainAmp, feedBwText, ik3FromUp, ik3UpperText } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, localeNum, getOutLang, getLang, tcOut, withOutLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { textUnits } from './pdftext.js';
@@ -485,6 +485,8 @@ export function computeProject(list, src = null) {
       if (own && icnStatus(pn, { ...res, Ik3: own }).ok === false) { eff.Ik3 = own; ikNet = null; } else { ikUnk = true; ik3Auto = false; eff.Ik3 = ''; }
       res = computePanel(eff, virtual);
     }
+    const up = ik3Auto || ikNet || ikUnk ? null : ik3FromUp(pn, byName.get(pn.parent)); // üst panodan alınan değer
+    if (up?.stale) { eff.Ik3 = ''; res = computePanel(eff, virtual); res.ik3UpOld = +pn.Ik3; } else if (up) { res.ik3Upper = 'P'; res.ik3UpFrom = pn.parent; }
     res.rootFeed = !(pn.parent && byName.has(pn.parent)); // beslemesi üst panoda satır olarak denetlenmiyor
     if (!res.rootFeed) res.feedLim = numOr(byName.get(pn.parent).limit, VD_DEFAULTS.limit); // beslemenin sınırı üst panonunkidir (rowLimits)
     if (!res.rootFeed) res.upSys = sysOf(pn.parent).sys; // besleme hattının PEN denetimi
@@ -893,7 +895,7 @@ export function panelCsv(pn, list = null, src = null, { drift = '' } = {}) {
   if (sysText(res)) rows.push([tOut('Şebeke'), sysText(res)]);
   rows.push([tOut('Üst pano'), pn.parent || '—'], [tOut('Kaynaktan Σ%e (pano girişi)'), res.cumFeed == null ? '' : f(known(res, res.cumFeed))], [tOut('Kurulu güç (kW)'), f(res.Pk)], [tOut('Eşzamanlılık'), res.demand ? tOut('{k} (talep profili: {profile})', { k: f(res.demand.k, 3), profile: res.demand.profileName }) : f(res.ks)], [tOut('Talep gücü (kW)'), f(res.Pt)], [tOut('Talep akımı (A)'), lowI(res, f(res.It, 1))], [tOut('Ana şalter (A)'), mainAmp(res, f) ?? ''],
     ['L1 / L2 / L3 (kW)', `${f(res.phases.L1)} / ${f(res.phases.L2)} / ${f(res.phases.L3)}`], [tOut('Dengesizlik (%)'), f(res.unbalance, 1)],
-    [tOut('Döşeme / ortam / gruplama'), `${pn.method || 'C'} / ${isBuried(pn.method) ? tOut('toprak {t}', { t: f(pn.groundTemp ?? 20) }) : f(pn.ambient ?? 30)} °C / ${tOut('{n} devre ({mode})', { n: pn.group || 1, mode: groupModesOut()[pn.groupMode] || groupModesOut().bunch })}`], [tOut('Ik3 panoda / Icn (kA)'), `${ik3Low(res) != null ? `≥ ${f(ik3Low(res), 3)}` : res.ik3Auto && res.Ik3 > 0 ? `${f(res.Ik3, 3)} (IEC 60909)${ik3ModeText(res, tOut)}` : pn.Ik3 ? f(pn.Ik3, 3) : '-'} / ${pn.Icn ? f(icnStatus(pn, res).icn ?? pn.Icn, 3) + icnDevText(pn, res, tOut) : '-'}`], ['Ze (Ω)', res.Ze != null ? `${f(res.Ze, 3)}${res.zeDerived ? ` (${res.zeFrom === 'üst pano' ? tOut('Üst pano') : res.zeFrom})${ik3ModeText({ ik3Mode: res.zeMode }, tOut)}` : ''}` : pn.Ze === '' || pn.Ze == null ? tOut('girilmedi') : f(pn.Ze, 3)], [tOut('I"k1min panoda (kA)'), res.Ik1min ? f(res.Ik1min / 1000, 3) : ''], [tOut('Ana KAK'), mainRcdLabel(pn) || '—'], [tOut('Besleme şekli'), (SUPPLY_SRC[res.supply || pn.supply] ? tOut(SUPPLY_SRC[res.supply || pn.supply]) : tOut('belirtilmedi'))],
+    [tOut('Döşeme / ortam / gruplama'), `${pn.method || 'C'} / ${isBuried(pn.method) ? tOut('toprak {t}', { t: f(pn.groundTemp ?? 20) }) : f(pn.ambient ?? 30)} °C / ${tOut('{n} devre ({mode})', { n: pn.group || 1, mode: groupModesOut()[pn.groupMode] || groupModesOut().bunch })}`], [tOut('Ik3 panoda / Icn (kA)'), `${ik3Low(res) != null ? `≥ ${f(ik3Low(res), 3)}` : res.ik3Auto && res.Ik3 > 0 ? `${f(res.Ik3, 3)} (IEC 60909)${ik3ModeText(res, tOut)}` : pn.Ik3 ? f(pn.Ik3, 3) + (res.ik3Upper === 'P' ? ik3UpperText(res, tOut) : '') : '-'} / ${pn.Icn ? f(icnStatus(pn, res).icn ?? pn.Icn, 3) + icnDevText(pn, res, tOut) : '-'}`], ['Ze (Ω)', res.Ze != null ? `${f(res.Ze, 3)}${res.zeDerived ? ` (${res.zeFrom === 'üst pano' ? tOut('Üst pano') : res.zeFrom})${ik3ModeText({ ik3Mode: res.zeMode }, tOut)}` : ''}` : pn.Ze === '' || pn.Ze == null ? tOut('girilmedi') : f(pn.Ze, 3)], [tOut('I"k1min panoda (kA)'), res.Ik1min ? f(res.Ik1min / 1000, 3) : ''], [tOut('Ana KAK'), mainRcdLabel(pn) || '—'], [tOut('Besleme şekli'), (SUPPLY_SRC[res.supply || pn.supply] ? tOut(SUPPLY_SRC[res.supply || pn.supply]) : tOut('belirtilmedi'))],
     [tOut('Iz kaynağı'), tOut('IEC 60364-5-52 Tablo B.52.2–B.52.5 (A1–D2), B.52.10 / B.52.12 (E, F), Cu; kθ B.52.14 (hava) / B.52.15 (toprak), kg B.52.17')]);
   return '﻿' + [head, ...rows].map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
@@ -920,7 +922,7 @@ export function riserEntities(doc, list, at, h, src = null) {
     line(bx, y, bx + BW, y); line(bx + BW, y, bx + BW, y - BH); line(bx + BW, y - BH, bx, y - BH); line(bx, y - BH, bx, y);
     text(p.name, cx, y - BH * 0.3, h * 1.4, 1);
     text(`Pk=${f(r.Pk)} kW  Pt=${f(r.Pt)} kW`, cx, y - BH * 0.58, h * 0.85, 1);
-    text(tOut('Ana şalter 3x{a} A', { a: mainAmp(r, f) ?? '?' }) + `   Σ%e=${feedPctText(r, f, true)}${r.Ik3 ? `   Ik3=${f(r.Ik3)} kA` : ''}`, cx, y - BH * 0.82, h * 0.85, 1);
+    text(tOut('Ana şalter 3x{a} A', { a: mainAmp(r, f) ?? '?' }) + `   Σ%e=${feedPctText(r, f, true)}${r.Ik3 ? `   Ik3${r.ik3Upper === 'P' ? '≤' : '='}${f(r.Ik3)} kA` : ''}`, cx, y - BH * 0.82, h * 0.85, 1);
     const k = kids(p);
     if (!k.length) return;
     const busY = y - BH - GY * 0.35;

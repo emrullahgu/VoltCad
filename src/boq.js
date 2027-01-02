@@ -173,7 +173,8 @@ export function projectBoq(all, doc = null, src = null) {
   const rows = [];
   const add = (map, key, qty) => map.set(key, (map.get(key) || 0) + qty);
   const cables = new Map(), titles = new Map(), mcb = new Map(), rcd = new Map(), rcbo = new Map(), mains = new Map(), spd = new Map();
-  const addCable = (c) => { const k = normCable(lineName(c)); if (!titles.has(k)) titles.set(k, cableTitle(lineName(c))); add(cables, k, lineLen(c)); };
+  const addCable = (c) => { if (!(lineLen(c) > 0)) return; const k = normCable(lineName(c)); // boyu girilmemiş hat notta adıyla yazılır (lineNotes), 0 m satırı olmaz
+    if (!titles.has(k)) titles.set(k, cableTitle(lineName(c))); add(cables, k, lineLen(c)); };
   const device = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? tOut('Kompakt şalter (MCCB) {In} A {poles}', { In, poles: three ? '3P' : '1P' }) : tOut('Otomatik sigorta (MCB) {curve}{In} A {poles}', { curve, In: In ?? '?', poles: three ? '3P' : '1P' }));
   const res = list.length ? computeProject(list, src) : new Map();
   for (const pn of list) {

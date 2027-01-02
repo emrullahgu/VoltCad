@@ -58,6 +58,10 @@ export function unusedBlocks(doc, used, dynUsed) {
   return out;
 }
 
+/** R12'de görünürlük grubu (60) yoktur: gizli nesne (AutoCAD dinamik bloğunun öbür durumları da) dondurulmuş bir katmana yazılır, yoksa görünür olurdu */
+export const R12_HIDDEN_LAYER = 'GIZLI-NESNELER';
+export const isHidden = (e) => e?.isVisible === false && !e._src && e.type !== 'ATTDEF' && e.type !== 'VIEWPORT'; // ATTDEF'in kendi gizlilik bayrağı var
+
 /** R12'nin taşıyamadığı çizim verisi: birim (kod), yazdırılmayan katmanlar, çizgi kalınlığı ve gerçek renk (katman / nesne sayısı), saydamlık, gruplar */
 export function r12DocLoss(doc, ents = []) {
   const L = [...(doc?.layers?.values() || [])];

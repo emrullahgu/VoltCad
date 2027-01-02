@@ -18,6 +18,7 @@ import { fileOf, isRaster, clipOn, clipInverted, clipPixels, imgU, imgV, imgOrig
 import { rebuildImages } from '../raster/store.js';
 import { rasterState } from '../raster/state.js';
 import { unitToMeter } from '../calc.js';
+import { spaceUnits } from '../units.js';
 import { t, tn, tc, parseNum } from '../i18n.js';
 
 const H = () => getHost();
@@ -83,7 +84,7 @@ export async function attachPdf(f = null) {
   const doc = model();
   if (!f || !doc) return;
   if (!f.bytes) { msg(f.why === 'big' ? t('PDF çok büyük (en çok 64 MB): {name}', { name: f.name }) : t('PDF okunamadı: {name}', { name: f.name }), true); return; }
-  const { h: el } = h, units = doc.units;
+  const { h: el } = h, units = spaceUnits(h.editor.doc || doc); // paftaya eklenen altlık kâğıt birimindedir
   let pdf = null, r = null;
   try {
     pdf = await openUnderlayPdf(f.bytes);
@@ -230,7 +231,7 @@ function importsHidden(e) {
 async function importUnder() {
   const ids = needPdf(), h = H(), m = model();
   if (!ids.length) return;
-  const e = h.editor.doc.items.get(ids[0]).e, rec = rasterState(m.blocks).files.get(underKey(e)), pre = importPreset(e, m.units);
+  const e = h.editor.doc.items.get(ids[0]).e, rec = rasterState(m.blocks).files.get(underKey(e)), pre = importPreset(e, spaceUnits(h.editor.doc));
   if (rec?.st !== 'ok' || !rec.with) { msg(t('PDF dosyası yüklenmemiş; Dış referanslar paletinden (XREF) gösterin'), true); return; }
   if (!pre) { msg(t('Altlık aynalanmış ya da en ve boyda farklı ölçeklenmiş; çizgiye çevrilemez'), true); return; }
   if (importsHidden(e) && !(await h.confirm(t('Kırpılmış altlık'), t('Altlığın ters ya da dikdörtgen olmayan kırpması içe aktarmada uygulanamaz: şu an gizli olan çizgiler ve yazılar da alınır. Bunu istemiyorsanız önce PDFCLIP ile dikdörtgen bir sınır çizin.'), t('Yine de içe aktar')))) return;

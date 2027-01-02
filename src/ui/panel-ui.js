@@ -15,7 +15,7 @@ import { rowDataProblem } from '../rules/panel-rows.js';
 import { given } from '../verdict.js';
 import { renamePanel, removePanel, circuitTracker, removeCircuit, fieldEdits, replaceProject } from '../panelkeys.js';
 import { MED_GROUPS } from '../medical.js';
-import { icnStatus, icnWhy, icnBadText, loopMissText, loopRules, mainCircuitText, mainModeText, mainModeNote, mainCbText, iiAssumedText, zeMismatchText, icnDevText, ik3ModeText, ik3UsedText, ownDevText, recordNote, ownLoopText, zeLackText, srcAssumeText, withstandNote, loadFlowNote, mainAmp } from '../rules/panel-level.js';
+import { icnStatus, icnWhy, icnBadText, loopMissText, loopRules, mainCircuitText, mainModeText, mainModeNote, mainCbText, iiAssumedText, zeMismatchText, icnDevText, ik3ModeText, ik3UsedText, ownDevText, recordNote, ownLoopText, zeLackText, srcAssumeText, withstandNote, loadFlowNote, mainAmp, ik3Offer, ik3UpperText } from '../rules/panel-level.js';
 import { t, tc, tOut, tn, fmtNum, numLocale, lowerFirst } from '../i18n.js';
 import { rowKey } from '../loadwords.js';
 import { CMIN } from '../ampacity.js';
@@ -340,8 +340,14 @@ export function panelDialog({ focusPick = false } = {}) {
         r.zeNet != null ? h('div', { class: 'bad', 'data-ze': 'fark' }, zeMismatchText(pn, r, (v) => fmt(v, 4), t)) : '',
         defaultsNote(),
         h('div', {}, ...valueGroup(h, t('Kaynaktan pano girişine Σ%e = {cumFeed}{parent}   En kötü devre sonu Σ%e = ', { cumFeed: r.cumUnk ? '?' : fmt(r.cumFeed ?? r.feed.pct, 2), parent: pn.parent ? t(' (üst pano: {parent})', { parent: pn.parent }) : t(' (doğrudan kaynaktan beslenir)') }), (() => { const real = r.rows.filter((x) => !x.virtual); const m = Math.max(...real.map((x) => x.cumMax ?? x.cum ?? 0), 0); const bad = real.some((x) => x.limT != null && x.cumMax > x.limT + 1e-9), unk = !real.length || real.some((x) => !x.spare && (x.limT == null || x.cumMax == null)); return h('span', { class: bad ? 'bad' : unk ? '' : 'ok', style: unk && !bad ? UNK : '' }, real.some((x) => x.cum != null) ? fmt(m, 2) : '—'); })()), +pn.limitTotal > 0 ? t('  (Σ sınırı %{limitTotal})', { limitTotal: fmt(pn.limitTotal, 1) }) : SUPPLY[r.supply] ? t('  (Σ sınırı: {supply} — aydınlatma/priz %{light}, motor/diğer %{motor})', { supply: lowerFirst(SUPPLY[r.supply].label), light: fmt(SUPPLY[r.supply].aydinlatma, 1), motor: fmt(SUPPLY[r.supply].motor, 1) }) : t('  (Σ sınırı yok)')),
+        (() => { // üst panonun değeri yalnız tıklanınca yazılır
+          const par = pn.parent && !(r.Ik3 > 0) && C.project.list.find((p) => p.name === pn.parent);
+          const v = par ? ik3Offer(pn, C.project.list, new Map([[pn.name, r], [par.name, C.projectResult(par)]]), H().modelDoc?.net) : null;
+          return v ? h('div', { 'data-ik3': 'ust' }, t('{pano} panosunun Ik3 değeri {ik} kA. Bu panodaki akım ondan büyük olamaz, üst sınır olarak kullanılabilir.', { pano: pn.parent, ik: fmt(v, 2) }), ' ',
+            h('button', { class: 'btn small', type: 'button', onclick: () => { pn.Ik3 = pn.Ik3Up = v; ik3In.value = String(v); rows(); } }, t('Üst sınır olarak al ({ik} kA)', { ik: fmt(v, 2) }))) : '';
+        })(),
         r.rows.length && icnStatus(pn, r).ok == null ? (panelStatus(pn, r).level.some((q) => q.text === icnWhy(icnStatus(pn, r).why, t, r)) ? '' : h('div', { style: UNK }, icnWhy(icnStatus(pn, r).why, t, r))) : // aşağıdaki "Kontrol edilemeyen" listesindeyse bir kez yazılır
-        r.rows.length && icnStatus(pn, r).low ? h('div', { class: 'bad' }, icnBadText(pn, r, fmt, t)) : r.Ik3 > 0 ? h('div', {}, t('Kesme kapasitesi: Ik3 {Ik3} kA{auto} ', { Ik3: fmt(r.Ik3, 2), auto: ik3ModeText(r, t) || r.IkNet ? ik3ModeText(r, t) || t(' (Ik3 ağ kısa devre hesabından, KISADEVRE)') : r.ik3Auto ? ' ' + t('(IEC 60909 zincirinden)') : '' }), h('span', { class: icnStatus(pn, r).ok ? 'ok' : 'bad' }, (icnStatus(pn, r).ok ? t('≤ Icn {Icn} kA UYGUN', { Icn: fmt(icnStatus(pn, r).icn, 1) }) : t('> Icn {Icn} kA — daha yüksek kesme kapasiteli cihaz veya kaskad (üretici tablosu) gerekir', { Icn: fmt(icnStatus(pn, r).icn ?? 0, 1) })) + icnDevText(pn, r, t)), r.IkMotor > 0 ? h('span', { class: icnStatus(pn, r).ok && icnStatus(pn, r).icn < r.Ik3 + r.IkMotor ? 'bad' : '' }, t(' — motor katkısı hariç (en çok +{v} kA; KISADEVRE)', { v: fmt(r.IkMotor, 2) })) : '') : '',
+        r.rows.length && icnStatus(pn, r).low ? h('div', { class: 'bad' }, icnBadText(pn, r, fmt, t)) : r.Ik3 > 0 ? h('div', {}, t('Kesme kapasitesi: Ik3 {Ik3} kA{auto} ', { Ik3: fmt(r.Ik3, 2), auto: ik3ModeText(r, t) || r.IkNet ? ik3ModeText(r, t) || t(' (Ik3 ağ kısa devre hesabından, KISADEVRE)') : r.ik3Auto ? ' ' + t('(IEC 60909 zincirinden)') : r.ik3Upper === 'P' ? ik3UpperText(r, t) : '' }), h('span', { class: icnStatus(pn, r).ok ? 'ok' : 'bad' }, (icnStatus(pn, r).ok ? t('≤ Icn {Icn} kA UYGUN', { Icn: fmt(icnStatus(pn, r).icn, 1) }) : t('> Icn {Icn} kA — daha yüksek kesme kapasiteli cihaz veya kaskad (üretici tablosu) gerekir', { Icn: fmt(icnStatus(pn, r).icn ?? 0, 1) })) + icnDevText(pn, r, t)), r.IkMotor > 0 ? h('span', { class: icnStatus(pn, r).ok && icnStatus(pn, r).icn < r.Ik3 + r.IkMotor ? 'bad' : '' }, t(' — motor katkısı hariç (en çok +{v} kA; KISADEVRE)', { v: fmt(r.IkMotor, 2) })) : '') : '',
         (() => {
           const ps = panelStatus(pn, r), dr = drift(), ld = labelDiff();
           const all = r.rows.map((x) => ({ x, is: rowIssues(pn, x) }));
@@ -478,6 +484,7 @@ export function panelDialog({ focusPick = false } = {}) {
           if (lu.changes.length) doc.commit(t('Linye etiketleri güncellendi'), lu.changes);
           labs = null;
           rows();
+          edits.mark(); // adımı C.save yazdı: soru beklerken alınan eski görüntüyle aynı değişiklik ikinci kez adım olmasın
           toast(`${r.added.length ? t('Eklenen devre: {list}. ', { list: r.added.join(', ') }) : ''}${r.changes.length ? r.changes.join('; ') : lu.changes.length ? '' : t('Değişiklik yok')}${lu.changes.length || lu.skipped.length ? ` ${labelReport(doc, lu)}` : ''}${un ? t(' — {un} yük sembolü henüz bir devreye atanmamış (DEVRE komutu)', { un }) : ''}`);
         });
       } }, t('Çizimden güncelle')),

@@ -19,6 +19,7 @@ import { drawChartPdf, PALETTE } from '../mvprot.js';
 import { computeProject, mainSelDevice } from '../panel.js';
 import { rowSelDevice, rowDeviceText } from '../selectivity.js';
 import { CLASS3, ICN3 } from '../tcc/gg.js';
+import { tccMark, tagDrawing, PLACED } from '../panelmark.js';
 import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
 import { splitCircuitKey } from '../netgraph.js';
@@ -569,6 +570,15 @@ function openWindow() {
   });
 }
 
+// yerleştirilen grafiğin güncel işareti ve yeniden çizimi (src/panelmark.js); h = grafik genişliği, ilk yazısı W/90 boyunda (KORUMA ile aynı çizici)
+const placedStudy = (ctx) => { const raw = ctx.project?.ext?.[KEY]; if (!raw?.devices?.length) return null; const st = normalizeStudy(structuredClone(raw)); return { st, chart: runStudy(st, { suggest: false }).chart }; };
+PLACED.tcc = {
+  k: 1 / 90,
+  now: (ctx) => { const q = placedStudy(ctx); return q ? tccMark(q.chart, q.st) : null; },
+  draw: (ctx, _, at, Wd) => { const q = placedStudy(ctx); if (!ctx.doc.layers.has('E-TCC')) ctx.doc.addLayer('E-TCC', '#ffffff'); return tagDrawing(tccEntities(q.chart, { x: at[0], y: at[1], W: Wd, H: Wd * 2 / 3 }), at, Wd, tccMark(q.chart, q.st)); },
+  drift: (ctx) => { const st = ctx.project?.ext?.[KEY]; return st?.devices?.length ? ikDriftText(st) : ''; }, // grafik çalışmayla aynı, çalışmanın akımı panodan eski
+};
+
 // Not: EGRI çekirdekte SPLINE'ın Türkçe kısaltmasıdır (editor.js) — burada kullanılmaz.
 registerCommand(['TCC', 'TCCVIEW', 'ZAMANAKIM', 'ZAMANAKİM', 'AKIMEGRI', 'AKIMEĞRİ'], 'tccview');
 registerAction('tccview', () => { openWindow(); });
@@ -583,9 +593,9 @@ registerTool('tccplace', (ed) => {
     setP() { ed.setPrompt(t('TCC — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik {v}; yeni genişlik için sayı yazın)', { v: fmtNum(tt.W, 2) })); },
     onValue(s) { const v = typedPoint(s) ? NaN : parseNum(s); if (v > 0) { tt.W = v; tt.setP(); return true; } return false; },
     onPoint(p) {
-      const R = runStudy(tccState(), { suggest: false });
+      const st = tccState(), R = runStudy(st, { suggest: false });
       const [Wd, Hd] = tt.size();
-      const ents = tccEntities(R.chart, { x: p[0], y: p[1], W: Wd, H: Hd });
+      const ents = tagDrawing(tccEntities(R.chart, { x: p[0], y: p[1], W: Wd, H: Hd }), p, Wd, tccMark(R.chart, st));
       const doc = ed.doc;
       if (!doc.layers.has('E-TCC')) doc.addLayer('E-TCC', '#ffffff');
       doc.addEntities(t('Zaman–akım grafiği (TCC)'), ents);

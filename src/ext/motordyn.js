@@ -272,7 +272,7 @@ export function renderDyn(el) {
   add(t('İşletme modu'), selIn(st, 'mode', [[null, t('Motor kalkışı / yük akışı modu')], ...modes.filter((m) => !m.implicit).map((m) => [m.id, m.name])]));
   add(t('Adım dt [s] / en çok [s]'), h('span', {}, numIn(st, 'dt', { style: 'width:52px' }), ' / ', numIn(st, 'tMax', { style: 'width:52px' })), t('RK4 sabit adım; tMax içinde bitmezse "zaman aşımı"'));
   add(t('Son hız n/ns / sonra [s]'), h('span', {}, numIn(st, 'endFrac', { style: 'width:52px' }), ' / ', numIn(st, 'tAfter', { style: 'width:52px' })), t('Hızlanma süresi bu hıza ulaşma anıdır; benzetim "sonra" kadar sürer (kararlı gerilim dc için)'));
-  add(t('Ağ yeniden çözüm eşiği'), numIn(st, 'netTol', { step: '0.001' }), t('Motor empedansı bu bağıl orandan çok değişince ağ yeniden çözülür (0: her adım)'));
+  add(t('Ağ yeniden çözüm eşiği'), numIn(st, 'netTol', { step: '0.001', style: 'width:84px' }), t('Motor empedansı bu bağıl orandan çok değişince ağ yeniden çözülür (0: her adım)'));
   add(t('Şebeke frekansı [Hz]'), selIn(st, 'f', [[50, '50'], [60, '60']]));
   add(t('Varsayılan H [s] / T_LR/Tn / Tmax/Tn / sN'), h('span', {}, numIn(st, 'H', { style: 'width:44px' }), ' ', numIn(st, 'tlr', { style: 'width:44px' }), ' ', numIn(st, 'tk', { style: 'width:44px' }), ' ', numIn(st, 'sN', { style: 'width:44px' })), t('Motor satırında girilmemişse (kabul bulgusu)'));
   add(t('Varsayılan yük momenti'), h('span', {}, selIn(st.load, 'type', Object.entries(LOAD_TYPES).filter(([k]) => k !== 'curve').map(([k, v]) => [k, v.label])), ' t0 ', numIn(st.load, 't0', { style: 'width:44px' }), ' tn ', numIn(st.load, 'tn', { style: 'width:44px' })), 'TL = Tn·[t0 + (tn − t0)·(ω/ωn)^k]');

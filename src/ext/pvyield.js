@@ -9,7 +9,7 @@
 // ext-api: registerPvYieldProvider ile son sonuç (ya da ctx.run ile yeni hesap) diğer birimlere verilir.
 import { boxMax } from '../ui/numinput.js';
 import {
-  registerCommand, registerAction, registerMenuItem, registerReportSection, registerPvYieldProvider, getWeather, extData, extPart, isExtStart, isExtFresh, getHost, registerDocState,
+  registerCommand, registerAction, registerMenuItem, registerReportSection, registerPvYieldProvider, getWeather, extData, extPart, isExtStart, isExtFresh, getHost, registerInit, onActiveDoc, registerDocState,
 } from '../ext-api.js';
 import { registerExtBlank, extUnused } from '../extblank.js';
 import { runYield, YIELD_DEFAULTS, PVWATTS_LOSSES, combinedLossPct, waterfallGroups, yieldIncomplete, normalizeSystem } from '../pv/yield.js';
@@ -40,6 +40,7 @@ const VERSION = 1;
 let fallback = null;
 let last = null; // {res, self, load, at, inputs}
 registerDocState({ key: 'pvyield', save: () => last, restore: (doc, st) => { last = st || null; } }); // Ü5.9
+registerInit(() => onActiveDoc((k, info) => { if (k === 'load' && !info?.switch) last = null; })); // dosya aynı sekmede yeniden açıldı: kaydedilmemiş oturumun sonucu kalmasın
 
 const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : parseNum(String(v)); return Number.isFinite(n) ? n : null; };

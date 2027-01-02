@@ -230,7 +230,7 @@ function applyResult(ed) {
     const b = ensureSymbolBlock(tmp, m.name);
     if (b) addBlocks.push(b);
   }
-  const plan = planConversion(doc, list, { ...o, newId, filter: usable(doc) });
+  const plan = planConversion(doc, list, { ...o, newId, filter: usable(doc), textIds: S.scopeIds || undefined });
   if (!plan.inserts.length) { ed.app.message?.(t('Nesneler değişmiş — yeniden arayın'), true); return; }
   // ATTRIB etiketleri için eksik ATTDEF'ler blok tanımına eklenir (yetim öznitelik kalmaz); mevcut tanım değişirse geri alınır
   const swapBlocks = []; // [eski, yeni]
@@ -344,7 +344,7 @@ function renderPanel(el) {
       : `${S.ident ? t('Tanınan blok: {label}', { label: shownLabel(S.ident) }) : t('Yeni blok: {name}', { name: S.name })} · ${templateSummary(T)}`,
     h('br'), t('{length} eşleşme · {length2} şüpheli · {lastMs} ms{v}', { length: R.matches.length, length2: R.suspicious.length, lastMs: nf(S.lastMs, 0), v: R.truncated ? t(' · süre sınırı aşıldı') : '' })));
   const list = selectedList();
-  const texts = o.attrs ? assignTexts(doc, list, { ...o, filter: usable(doc) }) : new Map();
+  const texts = o.attrs ? assignTexts(doc, list, { ...o, filter: usable(doc), textIds: S.scopeIds || undefined }) : new Map();
   const nText = [...texts.values()].reduce((s, a) => s + a.length, 0);
   el.append(h('div', { class: 'row', style: 'gap:4px;margin:6px 0' },
     btn(t('Uygula ({listCount})', { listCount: list.length }), t('Eşleşmeleri bloğa çevir — tek geri alma adımı'), () => H.editor.run('blockifyapply'), 'btn primary'),

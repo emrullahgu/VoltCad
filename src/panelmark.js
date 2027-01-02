@@ -34,7 +34,7 @@ export function oldTextSame(texts, res, nf) {
 }
 /** Kolon şeması işareti (bütün panolar) */
 export const riserMark = (list, res) => `kolon|${hash(JSON.stringify(list.map((p) => [...boxSig(p, res.get(p.name)), r2(res.get(p.name)?.Ik3), ...(res.get(p.name)?.cumUnk ? ['?'] : [])])))}|`; // bilinmeyen düşüm "?" yazılır; bilinende eski sürümün işareti aynı kalır
-export const parsePlaced = (v) => { const m = /^(tek|kolon|koruma|ges|gorunus|metraj)\|([0-9a-z]{2,20})\|([^]*)$/.exec(typeof v === 'string' ? v : ''); return m ? { kind: m[1], sig: m[2], name: m[3] } : null; };
+export const parsePlaced = (v) => { const m = /^(tek|kolon|koruma|tcc|ges|gorunus|metraj)\|([0-9a-z]{2,20})\|([^]*)$/.exec(typeof v === 'string' ? v : ''); return m ? { kind: m[1], sig: m[2], name: m[3] } : null; };
 
 /** KORUMA grafiği işareti. m: chartModel sonucu; hatalı modelde null */
 export const chartMark = (m, st) => {
@@ -43,9 +43,15 @@ export const chartMark = (m, st) => {
   return `koruma|${hash(JSON.stringify([st?.title || '', devs, n(m.Ub), n(m.I0), n(m.I1), n(m.T0), n(m.T1), m.curves.map((c) => c.pts.map((q) => q.map(n))), m.vlines.map((v) => [n(v.I), v.dev || '']), m.marks.map((k) => [n(k.I), n(k.t), k.shape])]))}|`;
 };
 
+/** TCC grafiği işareti. m: runStudy().chart; yazılar dile göre değiştiğinden cihazlar adlarıyla, eğriler sayılarıyla girer */
+export const tccMark = (m, st) => {
+  const n = (v) => (Number.isFinite(+v) ? +(+v).toPrecision(5) : null), P = (l) => l.map((q) => q.map(n));
+  return `tcc|${hash(JSON.stringify([m.title, (st?.devices || []).map((d) => d.name || ''), n(m.Ub), n(m.I0), n(m.I1), n(m.T0), n(m.T1), m.curves.map((c) => P(c.pts)), (m.bands || []).map((b) => [P(b.lo), P(b.hi)]), m.vlines.map((v) => n(v.I)), m.marks.map((k) => [n(k.I), n(k.t), k.shape])]))}|`;
+};
+
 /**
  * Yerleştirilen çizim türleri: {whole: silinen bölüm de geri çizilir (eksik şema eski sayılır), k: işaretli yazının boyu / h, now(ctx, ad) → güncel işaret | null, draw(ctx, ad, [x, y], h) → nesneler}.
- * Kaydeden: src/ext/cabinet.js, mvprot.js, pvelec.js, placed.js. ctx: kural bağlamı (src/rules.js createContext)
+ * Kaydeden: src/ext/cabinet.js, mvprot.js, tccview.js, pvelec.js, placed.js. ctx: kural bağlamı (src/rules.js createContext)
  */
 export const PLACED = {};
 /**
@@ -139,10 +145,10 @@ export function stalePlaced(doc, now, kinds = ['tek', 'kolon']) {
   return out;
 }
 
-const BY_LAYER = { 'E-KOLON': 'kolon', 'E-KORUMA-TCC': 'koruma', 'E-METRAJ': 'metraj' };
+const BY_LAYER = { 'E-KOLON': 'kolon', 'E-KORUMA-TCC': 'koruma', 'E-TCC': 'tcc', 'E-METRAJ': 'metraj' };
 /** İşareti olmayan (eski sürümde yerleştirilmiş ya da başlığı silinmiş) çizimler: güncelliği bilinemez. [{kind, text, uid, name?}]; name: FV şemasının tasarımı, güncelliği yazılarından bilinir (sldDrift) */
 export function unmarkedPlaced(doc) {
-  const out = [], seen = { 'E-KOLON': null, 'E-KORUMA-TCC': null, 'E-METRAJ': null }, ges = new Map(); let fv = null; // fv: tasarım kimliği yazılmamış (rc.5 ve öncesi) FV şeması
+  const out = [], seen = { 'E-KOLON': null, 'E-KORUMA-TCC': null, 'E-TCC': null, 'E-METRAJ': null }, ges = new Map(); let fv = null; // fv: tasarım kimliği yazılmamış (rc.5 ve öncesi) FV şeması
   for (const id of doc?.order || []) {
     const e = doc.items.get(id)?.e;
     if (e?.type !== 'TEXT') continue;
