@@ -230,6 +230,12 @@ export const REQUIRED_FUSES = Object.freeze({
   OnlyLoadAppFromAsar: true,                      // 5: yalnız app.asar yüklenir (yanına konan app/ klasörü yok sayılır)
   GrantFileProtocolExtraPrivileges: false,        // 7: file:// sayfalarına ek ayrıcalık yok (uygulama app:// kullanır)
 });
+/**
+ * Linux farkı: çerez şifrelemesi açıkken Chromium, kullanıcı hiçbir şey saklamadan açılışta sistem anahtarlığını açtırır
+ * ("yeni anahtarlık için parola seçin" penceresi). Program çerez kullanmaz; API anahtarı ve lisans kasası (safeStorage) bu
+ * fuse'a bağlı değildir. Paketleme komutu: --linux … -c.electronFuses.enableCookieEncryption=false
+ */
+export const LINUX_FUSES = Object.freeze({ EnableCookieEncryption: false });
 export const FUSE_INDEX = Object.freeze({ RunAsNode: 0, EnableCookieEncryption: 1, EnableNodeOptionsEnvironmentVariable: 2, EnableNodeCliInspectArguments: 3,
   EnableEmbeddedAsarIntegrityValidation: 4, OnlyLoadAppFromAsar: 5, LoadBrowserProcessSpecificV8Snapshot: 6, GrantFileProtocolExtraPrivileges: 7 });
 /** package.json build.electronFuses anahtarları (electron-builder adlandırması) → FuseV1Options adı */
@@ -249,9 +255,9 @@ export function checkFuseConfig(cfg) {
 }
 
 /** FuseState (48 '0' kapalı, 49 '1' açık, 114 'r' kaldırılmış, 144 devral) → okunan teldeki sorunlar */
-export function checkFuseWire(wire) {
+export function checkFuseWire(wire, { linux = false } = {}) {
   const problems = [];
-  for (const [name, want] of Object.entries(REQUIRED_FUSES)) {
+  for (const [name, want] of Object.entries(linux ? { ...REQUIRED_FUSES, ...LINUX_FUSES } : REQUIRED_FUSES)) {
     const v = wire ? wire[FUSE_INDEX[name]] : undefined;
     const on = v === 49, off = v === 48;
     if (want ? !on : !off) problems.push(`${name}: ${want ? 'açık' : 'kapalı'} olmalı (okunan: ${v === undefined ? 'yok' : v === 114 ? 'kaldırılmış' : v === 144 ? 'devral' : v === 49 ? 'açık' : v === 48 ? 'kapalı' : v})`);
@@ -291,7 +297,7 @@ async function verifyFuses(dir, { all = false } = {}) {
     const bin = electronBinaryFor(a);
     if (!bin) { console.log(`HATA  ${path.relative(ROOT, a)}: yürütülebilir dosya bulunamadı`); bad++; continue; }
     const wire = await getCurrentFuseWire(bin);
-    const problems = checkFuseWire(wire);
+    const problems = checkFuseWire(wire, { linux: !/\.(exe|app)$/i.test(bin) });
     console.log(`${problems.length ? 'HATA' : 'tamam'}  fuse  ${path.relative(ROOT, bin)}`);
     for (const p of problems) console.log('   - ' + p);
     if (problems.length) bad++;

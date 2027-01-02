@@ -93,6 +93,15 @@ Ham yoldan verilmiş kapı rızası KVKK kaydı içermez. Gizleyen yol ilk kulla
 
 `isAsyncEncryptionAvailable()` `false` dönerse (her platformda) aynı oturumluk davranış uygulanır.
 
+Linux'ta sistem anahtarlığını açmak parola penceresi gösterebilir (ilk kullanımda "yeni anahtarlık için parola seçin"). Bu yüzden:
+
+- Kayıtlı anahtar yokken program açılışta ve ayar penceresinde anahtarlığı açmaz. `status` yalnız arka uç adını ve kayıt sayısını verir.
+- Anahtarlık "Şifreli sakla" düğmesine basınca açılır. Kayıtlı anahtar varsa program açılışında da açılabilir.
+- Sistem penceresinde vazgeçerseniz anahtar saklanmaz; program bunu yazar. Anahtar yalnız o oturumda kullanılır. Saklamak için
+  programı yeniden başlatıp anahtarı yeniden girin.
+- Anahtarlık açılmadığında Chromium sabit bir anahtarla şifreleyebilir (çıktı `v10` ile başlar). Bu koruma sağlamaz; program böyle bir
+  çıktıyı diske yazmaz.
+
 ## Web kasası
 
 - Varsayılan: anahtar yalnız sekmenin belleğindedir (`createMemoryKeyStore`).

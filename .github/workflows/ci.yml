@@ -111,7 +111,8 @@ jobs:
           - name: Linux
             os: ubuntu-latest
             # kurulum klasörü boşluksuz: Chromium'un setuid korumalı alanı "/opt/VoltCad 2027" yolunu boşlukta böler
-            args: --linux --x64 -c.productName=VoltCad
+            # çerez şifrelemesi Linux'ta kapalı: açıkken Chromium her açılışta sistem anahtarlığını açtırır (docs/features/guvenlik-sertlestirme.md)
+            args: --linux --x64 -c.electronFuses.enableCookieEncryption=false -c.productName=VoltCad
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:

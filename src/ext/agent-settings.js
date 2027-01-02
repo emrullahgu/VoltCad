@@ -317,7 +317,7 @@ function keysSection(h, repaint, state) {
         await persistKey(c.id, k, { persist: canPersist });
         toast(canPersist ? t('Anahtar şifrelenerek saklandı') : t('Anahtar yalnız bu oturum için bellekte tutuluyor'));
       } catch (err) {
-        toast(err?.code === 'NO_KEYRING' || /NO_KEYRING/.test(String(err?.message)) ? t('Anahtar diske yazılmadı: güvenli anahtarlık yok. Yalnız bu oturum boyunca bellekte tutulur.') : (err?.message || String(err)), true);
+        toast(err?.code === 'NO_KEYRING' || /NO_KEYRING/.test(String(err?.message)) ? t('Anahtar saklanmadı: sistemin parola kasası açılamadı. Anahtar yalnız bu oturumda kullanılır. Saklamak için programı yeniden başlatıp anahtarı yeniden girin.') : (err?.message || String(err)), true);
       }
       repaint();
     };
