@@ -11,7 +11,7 @@ import { exportSvg, renderImage, printCanvas } from './exporters.js';
 import { trackSave, watchSaveFailures } from './savefail.js';
 import { ACI } from './colors.js';
 import { cleanMText } from './geometry.js';
-import { DOWNLOAD_URL } from './config.js';
+import { APP_NAME, DOWNLOAD_URL } from './config.js';
 import { SYMBOLS, symbolSvg, countBlocks, SYMBOL_LAYERS, ensureSymbolBlock, DYNAMIC_SYMBOLS, ensureDynamicSymbol, makeVisibilityBlock } from './symbols.js';
 import { tess, translate } from './geometry.js';
 import { unitToMeter } from './calc.js';
@@ -871,7 +871,7 @@ function updateStatus() {
 }
 function updateTitle() {
   if (typeof renderLayoutTabs === 'function' && layoutBar && layoutBar.classList.contains('hidden') === !!app.fileName) renderLayoutTabs();
-  const t = `${app.fileName ? app.fileName + (doc.dirty ? ' •' : '') + ' — ' : ''}VoltCad 2026`;
+  const t = `${app.fileName ? app.fileName + (doc.dirty ? ' •' : '') + ' — ' : ''}${APP_NAME}`;
   document.title = t;
   desktop?.setState?.({ title: t, dirty: anyDirty(), ask: !!EXT.fileTabs?.asksOnClose() }); // ask: kapanışta çizim çizim uygulama sorar (Ü5.9)
   btnSave.title = saver.describe(); // Ü2.5: Ctrl+S'in nereye, hangi biçimde yazacağı

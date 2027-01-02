@@ -1,6 +1,6 @@
 {
   "name": "voltcad-viewer",
-  "productName": "VoltCad 2026",
+  "productName": "VoltCad 2027",
   "version": "0.9.0-rc.9",
   "description": "DWG/DXF görüntüleyici ve revizyon editörü (web + Windows)",
   "type": "module",
@@ -23,8 +23,8 @@
     "electron": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --x64 --publish never",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
-    "dist:linux": "npm run build && electron-builder --linux -c.productName=VoltCad-2026 --publish never",
-    "dist:all": "npm run build && electron-builder --win --mac --publish never && electron-builder --linux -c.productName=VoltCad-2026 --publish never",
+    "dist:linux": "npm run build && electron-builder --linux -c.productName=VoltCad --publish never",
+    "dist:all": "npm run build && electron-builder --win --mac --publish never && electron-builder --linux -c.productName=VoltCad --publish never",
     "verify:release": "node tools/build-electron.mjs --verify-release release",
     "verify:fuses": "node tools/build-electron.mjs --verify-fuses release",
     "release:sums": "node tools/release-sign.mjs sums release",
@@ -46,7 +46,7 @@
   },
   "build": {
     "appId": "tr.voltcad.viewer",
-    "productName": "VoltCad 2026",
+    "productName": "VoltCad 2027",
     "extraMetadata": {
       "homepage": "https://github.com/emrullahgu/VoltCad",
       "desktopName": "voltcad-viewer.desktop"
@@ -144,7 +144,8 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "VoltCad-2026-${version}-${arch}-win.${ext}"
+      "executableName": "VoltCad",
+      "artifactName": "VoltCad-2027-${version}-${arch}-win.${ext}"
     },
     "nsis": {
       "installerIcon": "build/icon.ico",
@@ -154,10 +155,10 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "language": "1055",
-      "artifactName": "VoltCad-2026-Setup-${version}-${arch}.${ext}"
+      "artifactName": "VoltCad-2027-Setup-${version}-${arch}.${ext}"
     },
     "portable": {
-      "artifactName": "VoltCad-2026-Portable-${version}-${arch}.${ext}"
+      "artifactName": "VoltCad-2027-Portable-${version}-${arch}.${ext}"
     },
     "mac": {
       "target": [
@@ -185,7 +186,7 @@
       "entitlementsInherit": "build/entitlements.mac.plist",
       "darkModeSupport": true,
       "minimumSystemVersion": "13.0",
-      "artifactName": "VoltCad-2026-${version}-${arch}-mac.${ext}",
+      "artifactName": "VoltCad-2027-${version}-${arch}-mac.${ext}",
       "extendInfo": {
         "NSHumanReadableCopyright": "GPL-3.0-or-later",
         "NSLocalNetworkUsageDescription": "VoltCAD, yalnızca siz ortak çalışma oturumu açtığınızda yerel ağdaki çalışma arkadaşlarınızı bulmak ve çizimi paylaşmak için yerel ağı kullanır. / VoltCAD uses the local network only when you start a collaboration session, to find colleagues on your LAN and share the drawing.",
@@ -209,7 +210,7 @@
       }
     },
     "dmg": {
-      "title": "VoltCad 2026 ${version}",
+      "title": "VoltCad 2027 ${version}",
       "writeUpdateInfo": false
     },
     "linux": {
@@ -237,11 +238,11 @@
       "maintainer": "VoltCAD <noreply@voltcad.invalid>",
       "vendor": "VoltCAD",
       "synopsis": "DWG/DXF görüntüleyici ve elektrik proje editörü",
-      "description": "Elektrik projelerine odaklı DWG / DXF çizim, revizyon ve hesap aracı (VoltCad 2026).",
-      "artifactName": "VoltCad-2026-${version}-${arch}-linux.${ext}",
+      "description": "Elektrik projelerine odaklı DWG / DXF çizim, revizyon ve hesap aracı (VoltCad 2027).",
+      "artifactName": "VoltCad-2027-${version}-${arch}-linux.${ext}",
       "desktop": {
         "entry": {
-          "Name": "VoltCad 2026",
+          "Name": "VoltCad 2027",
           "GenericName": "CAD Viewer",
           "GenericName[tr]": "CAD Görüntüleyici",
           "Keywords": "CAD;DWG;DXF;elektrik;electrical;"

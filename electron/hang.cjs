@@ -4,6 +4,7 @@
 'use strict';
 const path = require('node:path');
 const { t } = require('./i18n.cjs'); // çıkarıcı işareti: from 'i18n'
+const { APP_NAME } = require('./platform.cjs');
 
 const SNOOZE = 60000; // "Bekle" denince yeniden sormadan önce (kapatma denemesi beklemez)
 
@@ -21,7 +22,7 @@ function createHangGuard({ win, dialog, lossy, restart, close, now = () => Date.
     let r = null;
     try {
       r = await dialog.showMessageBox(win, {
-        type: 'warning', buttons: [t('Bekle'), t('Yeniden başlat'), t('Kapat')], defaultId: 0, cancelId: 0, noLink: true, signal: ac.signal, title: 'VoltCad 2026',
+        type: 'warning', buttons: [t('Bekle'), t('Yeniden başlat'), t('Kapat')], defaultId: 0, cancelId: 0, noLink: true, signal: ac.signal, title: APP_NAME,
         message: t('Çizim penceresi yanıt vermiyor.'),
         detail: t('Büyük bir işlem sürüyor olabilir; beklerseniz tamamlanabilir.') + (lossy() ? '\n\n' + t('Yeniden başlatınca kaydedilmemiş çizimler için son kurtarma kaydı sunulur (yaklaşık bir dakika öncesine kadar).') : ''),
       });
@@ -67,7 +68,7 @@ function createErrorSink({ fs: fsx, dir, show, now = () => new Date() }) {
     if (told) return;
     told = true;
     try {
-      Promise.resolve(show({ type: 'error', buttons: [t('Tamam')], noLink: true, title: 'VoltCad 2026', message: t('Programda beklenmeyen bir hata oluştu.'),
+      Promise.resolve(show({ type: 'error', buttons: [t('Tamam')], noLink: true, title: APP_NAME, message: t('Programda beklenmeyen bir hata oluştu.'),
         detail: t('Çiziminizi kaydedip programı yeniden başlatın. Ayrıntı şu dosyaya yazıldı: {path}', { path: file }) })).catch(() => {});
     } catch { /* pencere yok */ }
   };

@@ -50,8 +50,20 @@
 !macro customInit
   !insertmacro vcEachExt vcRemember
 !macroend
+; Program dosyasının adı 2026 sürümüne kadar yılla değişirdi, artık "VoltCad.exe" (package.json win.executableName). Gezgin'de
+; "Birlikte aç" ile elle seçilmiş eski program dosyası bu klasördeyse kaydı yeni dosyaya çevrilir; yoksa varsayılan ölü kalırdı.
+; Başka klasördeki (taşınabilir) kopyanın kaydına dokunulmaz.
+!macro vcMoveOpenWith OLDEXE
+  ReadRegStr $R9 HKCU "Software\Classes\Applications\${OLDEXE}\shell\open\command" ""
+  ${if} $R9 == `"$INSTDIR\${OLDEXE}" "%1"`
+    WriteRegStr HKCU "Software\Classes\Applications\${OLDEXE}\shell\open\command" "" `"$appExe" "%1"`
+  ${endIf}
+!macroend
+
 !macro customInstall
   !insertmacro vcEachExt vcRestore
+  !insertmacro vcMoveOpenWith "VoltCad 2026.exe"
+  !insertmacro vcMoveOpenWith "VoltCAD Viewer.exe"
   !insertmacro UPDATEFILEASSOC
 !macroend
 !macro customUnInstall

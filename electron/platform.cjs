@@ -6,6 +6,9 @@ const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 const { t, tc } = require('./i18n.cjs'); // menü / soru metinleri (çıkarıcı işareti: from 'i18n')
 
+/** Ürünün görünen adı (package.json productName ve src/config.js ile aynı; tests/ad2027.test.js denetler) */
+const APP_NAME = 'VoltCad 2027';
+
 /** Komut satırından / dosya ilişkilendirmesinden / Finder'dan açılabilen dosyalar */
 const ARG_EXT = /\.(dwg|dxf|vcad|pdf|lsp|scr)$/i;
 
@@ -90,7 +93,7 @@ function iconPath(appDir, { exists = () => true, platform = process.platform } =
  * en küçük menü kurulur (uygulama menüsü ilk sırada). Çizim kısayolları (Cmd+O/S/P/Z…) oluşturucuda karşılanır ve
  * preventDefault edilir; menü öğesi olarak tekrarlanmaz (çift çalışmasın).
  */
-function menuTemplate(platform = process.platform, { appName = 'VoltCad 2026', isPackaged = true } = {}) {
+function menuTemplate(platform = process.platform, { appName = APP_NAME, isPackaged = true } = {}) {
   if (platform !== 'darwin') return null;
   const view = [
     { role: 'resetZoom', label: t('Gerçek boyut') }, { role: 'zoomIn', label: t('Yakınlaştır') }, { role: 'zoomOut', label: t('Uzaklaştır') },
@@ -178,18 +181,44 @@ function dialogDefaultPath(dir, name, platform = process.platform) {
 }
 
 /**
- * Uygulamanın adı "VoltCAD Viewer" iken oluşan kullanıcı klasörü. Ad değişince (VoltCad 2026) Electron varsayılanı yeni bir
- * boş klasör olurdu: ayarlar, kurtarma kopyaları ve eklentiler kaybolmuş görünürdü. Yalnız varsayılan klasör çevrilir;
- * --user-data-dir ile verilen klasöre dokunulmaz.
+ * Kullanıcı klasörü (ayarlar, kurtarma kopyaları, eklentiler, lisans). Electron varsayılanı ürün adından türer; ad her yıl
+ * değişince boş bir klasör açılır ve her şey kaybolmuş görünürdü. Bu yüzden klasör adı yılsız ve değişmezdir: 0.8'den beri
+ * bütün sürümler, yeni kurulum da, "VoltCAD Viewer" kullanır. Eski ve yeni program aynı klasörü paylaştığı için tek örnek
+ * kilidi ikisi arasında da geçerlidir. Ad DEĞİŞTİRİLMEZ.
+ * Yalnız varsayılan klasör çevrilir; --user-data-dir ile verilen klasöre dokunulmaz.
  */
 const DATA_DIR_NAME = 'VoltCAD Viewer';
-function pinUserData(app) {
+/** Yedek arama: asıl klasörde profil yokken, içinde gerçekten profil olan bir klasör (eski sürüm bunu açılışta boş oluşturur) */
+const OLD_DATA_DIRS = ['VoltCad 2026'];
+const PROFILE_FILES = ['voltcad-profile.json', 'IndexedDB', 'Local Storage', 'trusted-paths.json', 'autosave', 'plugins'];
+/** Klasörde kullanıcı profili var mı. Okunamayan (izin, kilit) girdi VAR sayılır: erişilemeyen profil yerine başkası açılmaz. */
+function hasProfile(fsx, dir) {
+  return PROFILE_FILES.some((n) => { try { fsx.statSync(path.join(dir, n)); return true; } catch (e) { return !!e && e.code !== 'ENOENT' && e.code !== 'ENOTDIR'; } });
+}
+function dataDirName(fsx, appData) {
+  if (hasProfile(fsx, path.join(appData, DATA_DIR_NAME))) return DATA_DIR_NAME;
+  return OLD_DATA_DIRS.find((n) => hasProfile(fsx, path.join(appData, n))) || DATA_DIR_NAME;
+}
+function pinUserData(app, fsx = require('node:fs')) {
   try {
-    const cur = app.getPath('userData'), name = app.getName();
-    if (name === DATA_DIR_NAME || cur !== path.join(app.getPath('appData'), name)) return false;
-    app.setPath('userData', path.join(app.getPath('appData'), DATA_DIR_NAME));
+    const cur = app.getPath('userData'), name = app.getName(), appData = app.getPath('appData');
+    if (name === DATA_DIR_NAME || cur !== path.join(appData, name)) return false;
+    app.setPath('userData', path.join(appData, dataDirName(fsx, appData)));
+    if (!OLD_DATA_DIRS.includes(name)) { try { fsx.rmdirSync(cur); } catch { /* yok ya da boş değil */ } } // getPath'in oluşturduğu boş klasör (rmdir dolu klasörü silmez)
     return true;
   } catch { return false; }
 }
 
-module.exports = { pinUserData, DATA_DIR_NAME, ARG_EXT, filesFromArgv, fileFromArgv, pathKey, resolveAppPath, iconPath, menuTemplate, closePrompt, quitOnAllClosed, dialogDir, dirExists, dialogDefaultPath };
+/**
+ * macOS Anahtar Zinciri ve Linux parola kasası, safeStorage anahtarını açılıştaki uygulama adıyla saklar. Ad değişince kayıtlı
+ * yapay zekâ anahtarı ve lisans oturumu çözülemezdi: 'ready'ye kadar eski ad verilir, dönen işlev görünen adı geri koyar.
+ * Windows'ta anahtar kullanıcı klasöründedir (Local State), gerek yoktur.
+ */
+const SECRET_APP_NAME = 'VoltCad 2026';
+function holdSecretName(app, platform = process.platform) {
+  if (platform === 'win32' || typeof app.setName !== 'function' || app.getName() !== APP_NAME) return () => {};
+  app.setName(SECRET_APP_NAME);
+  return () => app.setName(APP_NAME);
+}
+
+module.exports = { APP_NAME, SECRET_APP_NAME, holdSecretName, hasProfile, dataDirName, pinUserData, DATA_DIR_NAME, ARG_EXT, filesFromArgv, fileFromArgv, pathKey, resolveAppPath, iconPath, menuTemplate, closePrompt, quitOnAllClosed, dialogDir, dirExists, dialogDefaultPath };
