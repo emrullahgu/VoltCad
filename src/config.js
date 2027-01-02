@@ -1,5 +1,6 @@
 // Dağıtım ayarları
-export const APP_NAME = 'VoltCad 2026';
+/** Ürünün görünen adı (package.json productName ve electron/platform.cjs ile aynı; tests/ad2027.test.js denetler) */
+export const APP_NAME = 'VoltCad 2027';
 // GitHub Pages üzerinde çalışırken depo adresi otomatik bulunur (kullanici.github.io/depo)
 function detectRepo() {
   const h = location.hostname;

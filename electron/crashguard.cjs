@@ -4,6 +4,7 @@
 //   - Yanıt vermeme: "Bekle / Zorla yeniden başlat". Pencere kendine gelirse soru kendiliğinden kapanır.
 // Durum ve iletişim kutusu dışarıdan verilir; sınamalar: tests/crashguard.test.js
 'use strict';
+const { APP_NAME } = require('./platform.cjs');
 
 /**
  * @param {{win, dialog, t: Function, onLost: () => void, reload: () => void, close: () => void}} o
@@ -21,7 +22,7 @@ function guardWindow({ win, dialog, t, onLost, reload, close, quiet = false }) {
     if (quiet || win.isDestroyed()) return;
     if (forced) { forced = false; reload(); return; }
     const r = await dialog.showMessageBox(win, {
-      type: 'error', buttons: [t('Yeniden aç'), t('Kapat')], defaultId: 0, cancelId: 1, noLink: true, title: 'VoltCad 2026',
+      type: 'error', buttons: [t('Yeniden aç'), t('Kapat')], defaultId: 0, cancelId: 1, noLink: true, title: APP_NAME,
       message: reason === 'oom' ? t('Bellek yetmediği için çizim penceresi kapandı.') : t('Çizim penceresi beklenmedik biçimde kapandı.'),
       detail: t('Diskteki dosyalarınız değişmedi. Kaydedilmemiş çalışmanın son otomatik kaydı saklandı; pencere yeniden açılınca Çizim Kurtarma Yöneticisi ile geri alabilirsiniz.'),
     });
@@ -35,7 +36,7 @@ function guardWindow({ win, dialog, t, onLost, reload, close, quiet = false }) {
     let r = null;
     try {
       r = await dialog.showMessageBox(win, {
-        type: 'warning', buttons: [t('Bekle'), t('Zorla yeniden başlat')], defaultId: 0, cancelId: 0, noLink: true, title: 'VoltCad 2026', signal: mine.signal,
+        type: 'warning', buttons: [t('Bekle'), t('Zorla yeniden başlat')], defaultId: 0, cancelId: 0, noLink: true, title: APP_NAME, signal: mine.signal,
         message: t('Program yanıt vermiyor.'),
         detail: t('Büyük bir işlem sürüyor olabilir; beklerseniz hiçbir şey kaybolmaz. Zorla yeniden başlatırsanız son otomatik kayıttan sonraki değişiklikler kaybolur.'),
       });

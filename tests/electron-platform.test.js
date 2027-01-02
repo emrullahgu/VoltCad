@@ -371,9 +371,9 @@ test('Ü5.9 birden çok kaydedilmemiş çizim: soru oluşturucuda çizim çizim 
 
 test('pinUserData: ad değişse de varsayılan kullanıcı klasörü aynı kalır; --user-data-dir klasörüne dokunulmaz', () => {
   const mk = (name, userData) => { const set = []; return { set, getName: () => name, getPath: (k) => (k === 'appData' ? path.join('u', 'Roaming') : userData), setPath: (k, v) => set.push([k, v]) }; };
-  const a = mk('VoltCad 2026', path.join('u', 'Roaming', 'VoltCad 2026'));
+  const a = mk('VoltCad 2027', path.join('u', 'Roaming', 'VoltCad 2027'));
   assert.equal(P.pinUserData(a), true); assert.deepEqual(a.set, [['userData', path.join('u', 'Roaming', 'VoltCAD Viewer')]]);
-  const b = mk('VoltCad 2026', path.join('tmp', 'deneme')); assert.equal(P.pinUserData(b), false); assert.deepEqual(b.set, []);
+  const b = mk('VoltCad 2027', path.join('tmp', 'deneme')); assert.equal(P.pinUserData(b), false); assert.deepEqual(b.set, []);
   const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.build.productName, 'VoltCad 2026'); assert.equal(pkg.build.appId, 'tr.voltcad.viewer', 'aynı kimlik: eski kurulumun üzerine güncellenir');
+  assert.equal(pkg.build.productName, 'VoltCad 2027'); assert.equal(pkg.build.appId, 'tr.voltcad.viewer', 'aynı kimlik: eski kurulumun üzerine güncellenir');
 });

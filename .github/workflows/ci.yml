@@ -110,8 +110,8 @@ jobs:
             args: --mac --x64 --arm64 --dir
           - name: Linux
             os: ubuntu-latest
-            # kurulum klasörü boşluksuz: Chromium'un setuid korumalı alanı "/opt/VoltCad 2026" yolunu boşlukta böler
-            args: --linux --x64 -c.productName=VoltCad-2026
+            # kurulum klasörü boşluksuz: Chromium'un setuid korumalı alanı "/opt/VoltCad 2027" yolunu boşlukta böler
+            args: --linux --x64 -c.productName=VoltCad
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
