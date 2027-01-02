@@ -4,7 +4,7 @@
 // Nesne adı (Ename.id): sayı → belge nesnesi; "A|id|k" öznitelik, "S|id" SEQEND, "V|id|k" 3B çoklu çizgi köşesi,
 // "B|blok" blok kaydı, "E|blok|k" blok içeriği, "T|TABLO|ad" tablo kaydı.
 import {
-  Cons, Ename, PickSet, LispError, T, truthy, asList, bool, str, int, listOf, toNum, toPoint, car, cdr, equal, show, wcmatch, sym,
+  Cons, Ename, PickSet, LispError, T, truthy, asList, bool, str, int, listOf, toNum, toPoint, car, cdr, equal, show, wcmatch, sym, matchKw,
 } from './lisp.js';
 import { cleanMText, LW_TABLE } from './geometry.js';
 import { ACI, nearestAci, setLayerColor } from './colors.js';
@@ -487,7 +487,8 @@ export function installEntityFns(ip) {
       default: return null;
     }
   });
-  const erased = new Map(); // id → son hâli (entdel ikinci çağrıda geri getirir)
+  const erasedIn = new WeakMap(); // çizim → (id → son hâli): entdel ikinci çağrıda geri getirir. Anahtar geri alma yığınıdır: başka çizimde ya da açılan yeni dosyada eski nesne geri gelmez
+  const erasedOf = (D) => { const k = D.undoStack || D; let m = erasedIn.get(k); if (!m) erasedIn.set(k, m = new Map()); return m; };
   // AutoCAD kuralı: geçersiz ya da kilitli katmandaki kayıt hata fırlatmaz; nil döner, ERRNO ayarlanır (neden yazdırılır). Korumalı ajan yorumlayıcısında hata açıkça görünür
   const soft = (n, code, f) => d(n, (a) => { try { return f(a); } catch (err) { if (host.noTableWrites || !(err instanceof LispError) || err.lispCancel || err.hard) throw err; errno(code); host.print?.(`\n${n.toLowerCase()}: ${err.message.replace(/^ent(mod|make|del): /, '')}`); return null; } });
   const list = (l, n) => { if (!Array.isArray(l)) throw Object.assign(new LispError(t('{fn}: hatalı bağımsız değişken tipi: liste bekleniyordu: {x}', { fn: n, x: show(l) })), { hard: true }); return l; };
@@ -495,9 +496,10 @@ export function installEntityFns(ip) {
     if (!(en instanceof Ename)) throw Object.assign(new LispError(t('hatalı nesne adı: {x}', { x: show(en) })), { hard: true });
     const r = resolve(en);
     if (r?.kind === 'dict') return r.del() ? en : null;
-    if (r?.kind === 'item') { locked(r.it); erased.set(r.id, structuredClone(r.e)); doc().deleteIds('LISP entdel', [r.id]); return en; }
+    if (r?.kind === 'item') { locked(r.it); erasedOf(doc()).set(r.id, structuredClone(r.e)); doc().deleteIds('LISP entdel', [r.id]); return en; }
     if (r) throw new LispError(t('entdel: yalnız ana nesneler silinebilir'));
-    const e = erased.get(en.id); if (!e) return null;
+    const erased = erasedOf(doc()), e = erased.get(en.id); if (!e) return null;
+    locked({ e });
     erased.delete(en.id); doc().commit('LISP entdel', [{ id: en.id, before: null, after: e }]);
     return en;
   });
@@ -627,7 +629,7 @@ export function installEntityFns(ip) {
   const pick = async (msg) => {
     const g = ip.takeInitget();
     const p = await host.getPoint(msg ?? t('Nesne seçin: '), null, { ...g, kw: g.kw.map((k) => k.ret), local: g.kw }, false, true); // r6: seçim kutusu, yakalama yok
-    if (typeof p === 'string') { const k = ip.matchKw(g.kw, p); if (k) return k; errno(7); return null; }
+    if (typeof p === 'string') { const k = matchKw(g.kw, p); if (k) return k; errno(7); return null; }
     if (!Array.isArray(p)) { errno(52); return null; }
     const id = host.editor.hitTest(p[0], p[1], host.editor.tol(8));
     if (id == null) { errno(7); return null; }

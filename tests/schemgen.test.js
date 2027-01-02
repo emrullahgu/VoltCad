@@ -353,3 +353,14 @@ test('eklenti: komutlar, kalıcılık kancası, XDATA alanı; SEMAURET ve SEMAKI
   assert.equal(r3.lead, pd);
   assert.throws(() => X.runGenerate({ circuits: [] }, host(new CadDocument(), [])), /devre yok/);
 });
+
+test('SEMAKILIT: bir sayfanın kilidini geri almak öteki sayfanın sonradan konan kilidini bozmaz', () => {
+  const md = new CadDocument();
+  generate(md, { circuits: SIX }, { pid: fixedPid() });
+  const [A, B] = md.layouts, lock = () => md.vcSchemgen.pages.map((p) => p.locked);
+  setPageLock(md, A, true); setPageLock(md, B, true);
+  pdOf(md, A).undo();
+  assert.deepEqual(lock(), [false, true, false]);
+  pdOf(md, A).redo();
+  assert.deepEqual(lock(), [true, true, false]);
+});

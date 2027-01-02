@@ -419,3 +419,13 @@ test('plan: elle eklenmemiş kart sayfası silinmiş kartla kaldırılır; sayfa
   applyPages(md, plan);
   assert.equal(md.layouts.length, 1 + 3);
 });
+
+test('sayfa kilidini geri almak sonradan girilen alarm kurallarını ve öteki sayfanın kilidini silmez', () => {
+  const md = new CadDocument(); md.vcPlc = sample();
+  generatePages(md, {});
+  const [A, B] = md.layouts, page = (L) => md.vcPlcPages.pages.find((p) => p.name === L.name).locked;
+  setPageLock(md, A, true); setPageLock(md, B, true);
+  md.vcPlcPages = { ...md.vcPlcPages, alarmRules: [{ code: 'K1' }] };
+  md.paperDoc(A).undo();
+  assert.deepEqual([page(A), page(B), md.vcPlcPages.alarmRules], [false, true, [{ code: 'K1' }]]);
+});

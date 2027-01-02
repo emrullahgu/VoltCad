@@ -49,6 +49,8 @@ const modelDoc = () => getHost()?.modelDoc || null;
 /** Proje deposu (doc.vcVmac; yoksa boş) */
 export function store(md = modelDoc()) { return md?.vcVmac || { lib: [], inst: [] }; }
 function setStore(md, v) { if (v && (v.lib.length || v.inst.length)) md.vcVmac = v; else delete md.vcVmac; }
+/** Kütüphane değişir, yerleştirilmiş örneklerin kayıtları kalır (onların adımı başka sekmenin yığınında olabilir) */
+const setLib = (md, lib) => setStore(md, { lib: [...lib], inst: store(md).inst });
 const ls = () => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } };
 /** Kullanıcı kütüphanesi (bu bilgisayar) */
 export function userMacros() {
@@ -121,14 +123,11 @@ function sized(H, width, build) {
 export function addToProject(macro, H = getHost()) {
   const md = H.modelDoc;
   const m = normalizeMacro(macro);
-  const before = md.vcVmac ? structuredClone(md.vcVmac) : undefined;
-  const cur = store(md);
-  const lib = [...cur.lib];
+  const was = store(md).lib, lib = [...was];
   const i = lib.findIndex((x) => x.name.toLocaleLowerCase('tr') === m.name.toLocaleLowerCase('tr'));
   if (i >= 0) lib[i] = m; else lib.push(m);
-  const after = { lib, inst: [...cur.inst] };
-  setStore(md, after);
-  md.commit(t('Makro kütüphanesi: {name}', { name: m.name }), [], { undo: () => { setStore(md, before ? structuredClone(before) : { lib: [], inst: [] }); schedulePanel(); }, redo: () => { setStore(md, structuredClone(after)); schedulePanel(); }, journal: { cmd: 'SEMAMAKROKAYDET' } });
+  setLib(md, lib);
+  md.commit(t('Makro kütüphanesi: {name}', { name: m.name }), [], { undo: () => { setLib(md, was); schedulePanel(); }, redo: () => { setLib(md, lib); schedulePanel(); }, journal: { cmd: 'SEMAMAKROKAYDET' } });
   md.dirty = true;
   schedulePanel();
   return i >= 0 ? i : lib.length - 1;
@@ -136,12 +135,11 @@ export function addToProject(macro, H = getHost()) {
 /** Proje kütüphanesinden siler (tek geri alma adımı) */
 export function removeFromProject(index, H = getHost()) {
   const md = H.modelDoc;
-  const cur = store(md);
-  if (!cur.lib[index]) return false;
-  const before = structuredClone(cur);
-  const after = { lib: cur.lib.filter((_, i) => i !== index), inst: [...cur.inst] };
-  setStore(md, after);
-  md.commit(t('Makro silindi: {name}', { name: before.lib[index].name }), [], { undo: () => { setStore(md, structuredClone(before)); schedulePanel(); }, redo: () => { setStore(md, structuredClone(after)); schedulePanel(); } });
+  const was = store(md).lib;
+  if (!was[index]) return false;
+  const lib = was.filter((_, i) => i !== index);
+  setLib(md, lib);
+  md.commit(t('Makro silindi: {name}', { name: was[index].name }), [], { undo: () => { setLib(md, was); schedulePanel(); }, redo: () => { setLib(md, lib); schedulePanel(); } });
   md.dirty = true;
   schedulePanel();
   return true;
@@ -180,15 +178,13 @@ export function placeMacro(macro, opt = {}, H = getHost()) {
   addBlocks(sd, plan.missingBlocks); // blok tanımları geri almada kalır (ensurePotBlock / sembol blokları gibi)
   const ids = plan.inst.entities.map(() => newId());
   const changes = plan.inst.entities.map((e, i) => ({ id: ids[i], before: null, after: e, keepUid: true }));
-  const before = md.vcVmac ? structuredClone(md.vcVmac) : undefined;
-  const cur = store(md);
   const rec = { id: plan.inst.instance, name: m.name, variant: plan.variant, valueSet: opt.valueSet ?? m.defaultValueSet ?? '', dts: plan.dtMap, space: sd === md ? 'Model' : (md.layouts || []).find((L) => L._doc === sd)?.name || '', at: [+opt.at?.x || 0, +opt.at?.y || 0], n: ids.length };
-  const after = { lib: [...cur.lib], inst: [...cur.inst, rec].slice(-2000) };
-  setStore(md, after);
+  const put = (on) => { const s = store(md), inst = s.inst.filter((x) => x.id !== rec.id); setStore(md, { lib: s.lib, inst: on ? [...inst, rec] : inst }); }; // yalnız bu kayıt: adım pafta yığınındadır, arada başka sekmede eklenen makrolar korunur
+  put(true);
   const dtText = Object.values(plan.dtMap).join(', ');
   sd.commit(`MAKROYERLES: ${m.name}${dtText ? ` (${dtText})` : ''}`, changes, {
-    undo: () => { setStore(md, before ? structuredClone(before) : { lib: [], inst: [] }); schedulePanel(); },
-    redo: () => { setStore(md, structuredClone(after)); schedulePanel(); },
+    undo: () => { put(false); schedulePanel(); },
+    redo: () => { put(true); schedulePanel(); },
     journal: { cmd: 'MAKROYERLES' },
   });
   md.dirty = true;

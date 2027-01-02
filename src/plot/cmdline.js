@@ -21,6 +21,8 @@ const YN = [{ key: 'Yes', tr: 'Evet' }, { key: 'No', tr: 'Hayır' }];
 const isModel = (s) => !s.layout || s.layout === 'Model';
 const toFileName = (s) => deviceKind(s.setup.device) === 'file' || s.toFile;
 const unquote = (v) => String(v ?? '').trim().replace(/^"(.*)"$/, '$1').trim();
+/** Yazılan ad: Türkçe ya da İngilizce büyük harf kuralıyla aynıysa kabul edilir ("iso a4" = "ISO A4", "işlik" = "İŞLİK") */
+const sameName = (a, b) => a.toLocaleUpperCase('tr') === b.toLocaleUpperCase('tr') || a.toUpperCase() === b.toUpperCase();
 const yn = (r, d) => (r.type === 'enter' ? d : r.type === 'keyword' ? r.id === 'yes' : null);
 
 /** -PLOT adımları. state: {detailed, layout, setup (normalize edilmiş), w0, toFile, file, save, proceed} */
@@ -34,7 +36,7 @@ export function plotSteps() {
         const v = unquote(r.value ?? r.text);
         const names = ['Model', ...(c.layouts || [])];
         if (v === '?') return { list: names };
-        const hit = names.find((n) => n.toLocaleUpperCase('tr') === v.toLocaleUpperCase('tr'));
+        const hit = names.find((n) => sameName(n, v));
         if (!hit) return { error: t('"{v}" adlı pafta yok.', { v }) };
         s.layout = hit; if (s.onLayout) s.onLayout(hit); return ok();
       } },
@@ -44,7 +46,7 @@ export function plotSteps() {
         const v = unquote(r.value);
         const list = c.pageSetups || [];
         if (v === '?') return { list: list.map((x) => x.name) };
-        const hit = list.find((x) => x.name.toLocaleUpperCase('tr') === v.toLocaleUpperCase('tr'));
+        const hit = list.find((x) => sameName(x.name, v));
         if (!hit) return { error: t('"{v}" adlı sayfa ayarı yok.', { v }) };
         s.setup = normalizePageSetup(hit); return ok();
       } },

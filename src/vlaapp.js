@@ -154,6 +154,8 @@ export function installVlaApp(lisp, host, base) {
     if (k === 'REC' && rec(o).tbl === 'LAYER') { const f = by(LAYER, n); if (!f?.set) known(name); commitLayer(doc(), host, `VLA ${name}`, layer(o), (L) => f.set(L, v)); return null; }
     return known(name);
   };
+  /** putX'in yazabildiği özellik mi */
+  const canPut = (o, name) => (kindOf(o) === 'DOC' ? name.toUpperCase() === 'ACTIVELAYER' : kindOf(o) === 'REC' && rec(o).tbl === 'LAYER' && !!by(LAYER, name)?.set);
 
   // ------------------------------------------------------------ yöntemler
   const props = () => ({ layer: '0', colorIndex: 256, isVisible: true, ...(host.editor?.newEntityProps?.() || {}) });
@@ -270,5 +272,5 @@ export function installVlaApp(lisp, host, base) {
   d('VLAX-DUMP-OBJECT', ([o]) => { const e = kindOf(o) === 'ent' ? ref(o).e : null; if (e) for (const [k, P] of Object.entries(PROPS)) if ((!P.types || P.types.includes(e.type)) && (!P.when || P.when(e))) { let v; try { v = lisp.vlaGet(o, k); } catch { continue; } host.print?.(`\n;   ${k} = ${show(toLisp(v))}`); } return T; });
   for (const [k, v] of Object.entries({ acHatchPatternTypeUserDefined: 0, acHatchPatternTypePreDefined: 1, acHatchPatternTypeCustomDefined: 2, acExtendNone: 0, acExtendThisEntity: 1, acExtendOtherEntity: 2, acExtendBoth: 3, acActiveViewport: 0, acAllViewports: 1, acModelSpace: 1, acPaperSpace: 0, acAlignmentLeft: 0, acAlignmentCenter: 1, acAlignmentRight: 2, acAlignmentAligned: 3, acAlignmentMiddle: 4, acAlignmentFit: 5, acAlignmentTopLeft: 6, acAlignmentTopCenter: 7, acAlignmentTopRight: 8, acAlignmentMiddleLeft: 9, acAlignmentMiddleCenter: 10, acAlignmentMiddleRight: 11, acAlignmentBottomLeft: 12, acAlignmentBottomCenter: 13, acAlignmentBottomRight: 14 })) lisp.globals.set(sym(k), BigInt(v));
 
-  return { kindOf, ref, getX, putX, isRef: (o) => o instanceof VlaObject && typeof o.id === 'string', isEnt: (o) => kindOf(o) === 'ent', objectName, ifaceOf: (id) => (id.startsWith('X|') ? IFACE[id.slice(2)] : id.startsWith('T|LAYER') ? 'IAcadLayer' : id.startsWith('B|') ? 'IAcadBlock' : id.startsWith('A|') ? 'IAcadAttributeReference' : 'IAcadObject') };
+  return { kindOf, ref, getX, putX, canPut, isRef: (o) => o instanceof VlaObject && typeof o.id === 'string', isEnt: (o) => kindOf(o) === 'ent', objectName, ifaceOf: (id) => (id.startsWith('X|') ? IFACE[id.slice(2)] : id.startsWith('T|LAYER') ? 'IAcadLayer' : id.startsWith('B|') ? 'IAcadBlock' : id.startsWith('A|') ? 'IAcadAttributeReference' : 'IAcadObject') };
 }
