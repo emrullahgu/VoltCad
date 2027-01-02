@@ -15,7 +15,7 @@ import { pickRegion } from '../gaptol.js';
 import { gapTolOption, gapTolEnter } from './gaptol.js';
 import '../raster/register.js'; // Ü2.4: IMAGE + IMAGEDEF okuma / DXF yazımı (docs/features/resimler.md)
 import { makeWipeout } from '../wipeout.js';
-import { slopeText, distanceInfo, pathLength, polygonInfo, radiusInfo, arcAngle, angleAtVertex, angleBetweenLines, lineSegmentAt, polySegmentAt, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
+import { slopeText, areaZText, distanceInfo, pathLength, polygonInfo, radiusInfo, arcAngle, angleAtVertex, angleBetweenLines, lineSegmentAt, polySegmentAt, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
 import { MATCH_PROPS, defaultMatchSettings, matchProps, settingsSummary } from '../matchprop.js';
 import { colorValue, colorText, lwIndex, LW_OPTIONS, transValue } from '../props/common.js';
 import { prompt } from '../prompt.js';
@@ -409,7 +409,7 @@ export function measureGeomTool(ed) {
     },
 
     // ---- alan ----
-    areaResult(A, P, label, ring, closed = true, islands = []) {
+    areaResult(A, P, label, ring, closed = true, islands = [], note = '') {
       // açık nesne (yay, açık polyline/spline): alan uçları birleştiren kirişle; boy kirişi içermez (AutoCAD "Length")
       const lines = [`${label}`, t('Alan: {value}', { value: areaText(ed, A) }), closed ? t('Çevre: {value}', { value: lenText(ed, P) }) : t('Uzunluk (kiriş hariç): {value}', { value: lenText(ed, P) })];
       if (tool.areaMode) {
@@ -417,13 +417,14 @@ export function measureGeomTool(ed) {
         tool.areaRings.push({ ring, islands, sign: tool.areaMode });
         lines.push(tn('{v} → Toplam alan: {value} ({n} ölçüm)', total.items.length, { v: tool.areaMode > 0 ? t('Eklendi') : t('Çıkarıldı'), value: areaText(ed, total.total) }));
       } else tool.areaRings = [{ ring, islands, sign: 0 }];
+      if (note) lines.push(note);
       const pts = ptsOf(ring);
       tool.show(lines, { pts, closed: true, at: centroid(pts) });
     },
     areaPolygon() {
       if (tool.pts.length < 3) { msg(ed, t('Alan için en az 3 köşe gerekli'), true); return; }
       const g = polygonInfo(tool.pts);
-      tool.areaResult(g.area, g.perimeter, tn('Çokgen ({n} köşe)', tool.pts.length), tool.pts.flat());
+      tool.areaResult(g.area, g.perimeter, tn('Çokgen ({n} köşe)', tool.pts.length), tool.pts.flatMap((p) => [p[0], p[1]]), true, [], areaZText(tool.pts.map((p) => p[2] || 0), (z) => lenText(ed, z)));
       tool.pts = []; tool.phase = 'start'; tool.refresh();
     },
     areaObject(p) {

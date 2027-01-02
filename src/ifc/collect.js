@@ -19,6 +19,7 @@ import { isMccbRow, isMccbMain } from '../selectivity.js';
 import { worldVerts } from '../geometry.js';
 import { symbolInfo, getAttr, parsePowerW, LINYE_LAYER, circuitOfRoute, routeLabels } from '../electrical.js';
 import { effectiveBlockName, getTag } from '../devtag.js';
+import { cableShown } from '../cabletext.js';
 import { parseCable, estimateCableOd, normTray, isTrayPathType, TRAY_KEY } from '../tray3d.js';
 import { pathOfEntity, sweepProfile, getElevation } from '../model3d.js';
 import { flattenBulgeLoop } from '../kernel3d/profile.js';
@@ -365,7 +366,8 @@ export function collectExport(doc, o = {}) {
       if (pts.every((p) => Math.abs(p[2]) < 1e-9)) pts = pts.map((p) => [p[0], p[1], H.cable]);
       const [panel, no] = ck ? [ck.slice(0, ck.lastIndexOf('/')), ck.slice(ck.lastIndexOf('/') + 1)] : [null, null];
       const pc = panel ? project?.list?.find((q) => q.name === panel)?.circuits?.find((c) => String(c.no) === String(no)) : null;
-      const cab = parseCable(pc?.cable);
+      const bw = !!pc?.busway, kablo = bw ? cableShown(pc, tOut) : pc?.cable; // bara kanalında tip adı: satırda kalan eski kablo adı, kesiti ve kataloğu yazılmaz
+      const cab = bw ? null : parseCable(kablo);
       const odMm = +pc?.od > 0 ? +pc.od : estimateCableOd({ cores: cab?.cores ?? 3, S: cab?.S ?? pc?.S ?? 2.5, extra: cab?.extra })?.od || 10;
       const r = odMm / 2000;
       const L = pathLen(pts);
@@ -375,9 +377,9 @@ export function collectExport(doc, o = {}) {
       if (o.cableBody === 'swept') body = { kind: 'disk', pts: local, r };
       else if (o.cableBody !== 'none') { try { const m = tubeMesh(local.map((q) => [q[0], q[1], q[2] - r]), r); body = { kind: 'mesh', pos: m.pos, tri: m.tri, closed: true }; } catch (err) { skipped.badGeometry++; warnings.push(t('Kablo gövdesi üretilemedi ({id}): {msg}', { id: ck || id, msg: err.message })); } }
       items.push({
-        key: keyOf(e, id), uid: e.uid || null, cls: 'IfcCableSegment', pre: 'CABLESEGMENT', name: ck ? `${ck} ${pc?.cable || ''}`.trim() : tOut('Kablo'), desc: pc?.desc || tOut('Linye güzergâhı'),
-        typeKey: `IfcCableSegment|CABLESEGMENT|${pc?.cable || ''}`, typeName: pc?.cable || tOut('Kablo'), at: p0, rot: 0, body, axis: local, circuit: ck,
-        p: { uid: e.uid || null, source: `VoltCAD ${e.type} (${e.layer})`, layer: e.layer, panel, circuit: ck, circuitNo: no, cable: pc?.cable || null, S: cab?.S ?? (+pc?.S || null), cores: cab?.cores ?? null, od: odMm / 1000, length: L, catalogId: pc?.cableCatalogId || null, reference: pc?.cableCatalogId || pc?.cable || null },
+        key: keyOf(e, id), uid: e.uid || null, cls: 'IfcCableSegment', pre: 'CABLESEGMENT', name: ck ? `${ck} ${kablo || ''}`.trim() : tOut('Kablo'), desc: pc?.desc || tOut('Linye güzergâhı'),
+        typeKey: `IfcCableSegment|CABLESEGMENT|${kablo || ''}`, typeName: kablo || tOut('Kablo'), at: p0, rot: 0, body, axis: local, circuit: ck,
+        p: { uid: e.uid || null, source: `VoltCAD ${e.type} (${e.layer})`, layer: e.layer, panel, circuit: ck, circuitNo: no, cable: kablo || null, S: bw ? null : cab?.S ?? (+pc?.S || null), cores: cab?.cores ?? null, od: bw ? null : odMm / 1000, length: L, catalogId: bw ? null : pc?.cableCatalogId || null, reference: (!bw && pc?.cableCatalogId) || kablo || null },
       });
     }
   }

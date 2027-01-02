@@ -260,7 +260,7 @@ function view({ onPlace = null } = {}) {
     cab.extra.forEach((x, i) => full(h('div', { class: 'row', style: 'gap:4px' },
       h('input', { value: x.name || '', placeholder: t('Ad'), style: 'flex:1', onchange: (e) => { x.name = e.target.value; update(); } }),
       h('input', { type: 'number', min: '0', step: '1', value: String(x.modules ?? ''), placeholder: tc('pano', 'modül'), title: t('Modül sayısı (DIN 43880)'), style: 'width:60px', onchange: (e) => { x.modules = +e.target.value || ''; update(); } }),
-      h('input', { type: 'number', min: '1', step: '1', value: String(x.qty ?? 1), title: t('Adet'), style: 'width:50px', onchange: (e) => { x.qty = +e.target.value || 1; update(); } }),
+      h('input', { type: 'number', min: '1', step: '1', value: String(x.qty ?? 1), title: t('Adet'), style: 'width:50px', onchange: (e) => { x.qty = e.target.value.trim(); update(); } }),
       h('button', { class: 'btn small', type: 'button', onclick: () => { cab.extra.splice(i, 1); persist(); build(); } }, '×'))));
     full(h('button', { class: 'btn small', type: 'button', onclick: () => { cab.extra.push({ name: tOut('Ek cihaz'), modules: 2, qty: 1 }); persist(); build(); } }, t('+ Ek cihaz')));
     full(chk(cab, 'report', t('Elektrik hesap raporuna ekle (3A. Ek hesaplar)')));

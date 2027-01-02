@@ -13,7 +13,7 @@ import { distOpts, angOpts, msg, nonNeg } from './util.js';
  * @param {object} c {title(), widths, dir0, w0, onFirst() (tüm noktalar geri alındı), onEnter(), onClose()?, onTotal()?, totalFrom (Toplam seçeneğinin göründüğü en az nokta sayısı), onWidth(w)}
  */
 export function polyPath(ed, tl, c) {
-  const S = { v: [], w0: c.w0 || 0, w1: c.w0 || 0, arc: false, fn: null, base: null }, last0 = ed.lastPoint || [0, 0];
+  const S = { v: [], z: [], w0: c.w0 || 0, w1: c.w0 || 0, arc: false, fn: null, base: null }, last0 = ed.lastPoint || [0, 0];
   const P = (i) => { const q = S.v.at(i); return [q.x, q.y]; };
   const cur = () => P(-1);
   const lastDir = () => (S.v.length > 1 ? endDir(P(-2), P(-1), S.v.at(-2).bulge) : c.dir0 ?? 0);
@@ -21,18 +21,19 @@ export function polyPath(ed, tl, c) {
   /** Geçerli noktayla çakışan nokta yön vermez: ileti, istem sürer */
   const apart = (p) => { const ok = dist(cur(), p) > 0; if (!ok) msg(ed, t('Noktalar çakışık'), true); return ok; };
 
-  function start(p) { S.v = [{ x: p[0], y: p[1], bulge: 0 }]; ask(); }
-  function add(q, b = 0) {
+  function start(p) { S.v = [{ x: p[0], y: p[1], bulge: 0 }]; S.z = [p[2] || 0]; ask(); }
+  /** z: gösterilen noktanın kotu; hesapla bulunan noktada bilinmez (null) */
+  function add(q, b = 0, z = null) {
     const a = S.v.at(-1);
     if (b && dist(cur(), q) < 1e-12) { msg(ed, t('Noktalar çakışık'), true); return ask(); }
     a.bulge = b;
     if (S.w0 || S.w1) { a.startWidth = S.w0; a.endWidth = S.w1; }
     S.w0 = S.w1; // AutoCAD: sonraki parçalar bitiş genişliğiyle sürer
-    S.v.push({ x: q[0], y: q[1], bulge: 0 });
+    S.v.push({ x: q[0], y: q[1], bulge: 0 }); S.z.push(z);
     ask();
   }
   function undo() {
-    S.v.pop();
+    S.v.pop(); S.z.pop();
     const a = S.v.at(-1);
     ed.lastPoint = a ? [a.x, a.y] : last0; // "@" kalan uçtan ölçülür
     if (!a) { c.onFirst(); return; }
@@ -45,7 +46,7 @@ export function polyPath(ed, tl, c) {
   /** fn: imleç/nokta → {q, b}; önizleme ve kabul aynı işlevi kullanır */
   function pointPrompt(text, fn, opts = {}) {
     S.fn = fn;
-    prompt(ed, tl, text, { title: title(), ...opts, onPoint: (p, ev) => { const r = fn(p, ev); if (!r) { msg(ed, t('Bu noktayla yay çizilemez'), true); return; } add(r.q, r.b); } });
+    prompt(ed, tl, text, { title: title(), ...opts, onPoint: (p, ev) => { const r = fn(p, ev); if (!r) { msg(ed, t('Bu noktayla yay çizilemez'), true); return; } add(r.q, r.b, r.q === p ? p[2] || 0 : null); } });
   }
   const flip = (r, ev) => (r && ev?.ctrlKey ? { q: r.q, b: flipBulge(r.b) } : r);
 

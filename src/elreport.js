@@ -233,7 +233,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     const open = () => { if (!opened) { opened = true; D.heading(tOut('3A. Ek hesaplar')); } };
     const DX = new Proxy(D, { get: (t, k) => (typeof t[k] === 'function' ? (...a) => { open(); return t[k](...a); } : t[k]) });
     for (const fn of EXT.reportSections) {
-      const ctx = { list, res, meta, src, order, f, issues, findings, optional };
+      const ctx = { list, res, meta, src, order, f, issues, findings, optional, remarks };
       try { fn(DX, ctx); } catch (err) {
         // yarım kalan bölümün denetimleri sonuca katılmamıştır: rapor "tüm koşullar sağlanmaktadır" diyemez
         const msg = tOut('Bölüm oluşturulamadı: {msg}', { msg: err?.message || String(err) });

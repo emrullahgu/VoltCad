@@ -47,6 +47,8 @@ export function lineChecks(s, r, T = t) {
   add('dU', T(N_('Gerilim düşümü')), '', ['len', 'I', 'cosfi', 'U', 'dUlim'], [], (miss) => {
     if (!has(miss, 'len', 'I', 'cosfi', 'U')) return null;
     const cos = n('cosfi'), pct = (100 * RT3 * n('I') * n('len') * (Z.R1 * cos + Z.X * Math.sqrt(1 - cos * cos))) / (n('U') * 1000), lim = n('dUlim'), ok = lim == null ? null : pct <= lim + 1e-9;
+    // R20 boşken direnç ρ/S'dir, gerçeğinden küçüktür: bulunan düşüm alt sınırdır
+    if (ok && !(+c.R20 > 0)) return { ok: null, invalid: true, pct, text: T(N_('R20 girilmedi, %e ≥ {v}; gerçekte daha büyük olur'), { v: nf(pct) }) };
     return { ok, pct, text: `%e = ${nf(pct)}${lim == null ? '' : ` ${ok ? '≤' : '>'} ${nf(lim)}`} (${nf(n('len'), 0)} m, ${nf(n('I'), 0)} A)` };
   });
   add('Ik', T(N_('İletkenin kısa devre ısıl dayanımı')), 'IEC 60949', ['Ik', 'tk'], [], (miss) => {

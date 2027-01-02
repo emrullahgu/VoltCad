@@ -29,7 +29,7 @@ export function checklistStatus(item, allChecks = [], userState = {}) {
   let st = 'manual';
   if (rel.length) {
     const bad = rel.filter((c) => c.ok !== true);
-    st = bad.some((c) => c.severity === 'error') ? 'error' : bad.some((c) => c.severity === 'warning') ? 'warning' : bad.some((c) => c.severity === 'unchecked') ? 'unchecked' : 'ok';
+    st = bad.some((c) => c.severity === 'error') ? 'error' : bad.some((c) => c.severity === 'warning') ? 'warning' : bad.some((c) => c.ok == null || c.severity === 'unchecked') ? 'unchecked' : 'ok';
   }
   if (st === 'manual' && userState?.[item.id]?.done) st = 'done';
   return { status: st, label: tOut(STATUS[st]), checks: rel.length, note: userState?.[item.id]?.note || '' };

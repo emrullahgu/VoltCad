@@ -13,6 +13,9 @@ import { labelData, labelEntities, labelsPdf, LABEL_LAYER, arcValue, arcMarkText
 import { arcRulePack } from '../rules/arc.js';
 import { registerPack, getPack } from '../rules.js';
 import { reportFinding } from '../rules/calcfind.js';
+import { releaseOnLoad, staleMark } from '../ui/studytab.js';
+import { normalizeLfSettings } from '../net/loadflow.js';
+import { normalizeSc } from '../net/shortcircuit.js';
 import { lookup as catLookup } from './catalog.js';
 import { linePath } from '../editor.js';
 import { t, tc, tOut, N_, getLang, getOutLang, numLocale, decimalSep } from '../i18n.js';
@@ -293,7 +296,10 @@ registerExportItem({ label: t('Ark parlaması sonuçları (CSV)…'), kbd: 'ARKC
 registerExportItem({ label: t('Ark parlaması etiketleri (PDF)…'), kbd: 'ARKETIKETPDF', run: () => { exportLabelsPdf(); } });
 
 let tabEl = null;
-function renderTab(el) {
+/** Ark hesabının okuduğu ayarlar: kendi çalışması, kısa devre, yük akışı, TCC ve OG koruma cihazları */
+const watch = staleMark(() => [peekState(), normalizeSc((getHost()?.modelDoc || getHost()?.doc)?.sc2 || null), normalizeLfSettings(ext().loadflow || {}), ext().tcc?.devices ?? null, ext().mvprot?.devices ?? null], { button: t('Yenile') });
+function renderTab(el) { cizTab(el); watch(el); }
+function cizTab(el) {
   tabEl = el;
   const H = getHost();
   if (!H) return;
@@ -320,6 +326,7 @@ function renderTab(el) {
     ...R.issues.filter((i) => i.severity === 'error' || i.severity === 'warning').slice(0, 8).map((i) => h('p', { style: `font-size:11px;margin:2px 0;${SEV_STYLE[i.severity]}` }, i.text)));
 }
 registerTab({ key: 'arc', label: t('Ark'), render: (el) => renderTab(el) });
+releaseOnLoad({ key: KEY, panel: () => tabEl, clear() {}, render: renderTab });
 
 // ---------------------------------------------------------------- elektrik hesap raporu
 registerReportSection((D, ctx = {}) => {

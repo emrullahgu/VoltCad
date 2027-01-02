@@ -1,0 +1,11 @@
+{
+  "{n} katmanın saydamlığı R2000'de yok; yazılmadı": "{n} 個の画層の透過性は R2000 でサポートされていません; 書き込みませんでした",
+  "{n} bölge (REGION) kapalı polyline olarak yazıldı": "{n} 個のリージョン（REGION）を閉じたポリラインとして書き込みました",
+  "Mahaller": "スペース",
+  "Eski sürümün kaydı, güncelliği bilinmiyor": "旧バージョンの記録のため、最新かどうか不明です",
+  "Rapora alınmayan mahaller (kullanıcı ayarı): {list}": "レポートに含めないスペース（ユーザー設定）: {list}",
+  "Noktalar farklı yükseklikte (Z {a} … {b}): alan ve çevre plandaki izdüşümündür": "点の高さが異なります（Z {a} … {b}）: 面積と周長は平面への投影の値です",
+  "R20 girilmedi, %e ≥ {v}; gerçekte daha büyük olur": "R20 が未入力です。%e ≥ {v}、実際の値はこれより大きくなります",
+  "{line}; uygunluk kontrol edilemedi: R20 girilmedi, akım kapasitesi gerçekte daha küçük olur": "{line}; 適合性は確認不可: R20 が未入力で、実際の許容電流は小さくなります",
+  "yalnız iç hava sıcaklığı; standarda göre hesapla doğrulama sayılmaz: {v}": "内部空気温度のみ。規格に基づく計算による検証とは見なされません: {v}"
+}

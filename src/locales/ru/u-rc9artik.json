@@ -1,0 +1,11 @@
+{
+  "{n} katmanın saydamlığı R2000'de yok; yazılmadı": "В R2000 не поддерживается прозрачность слоёв ({n}); прозрачность не записана",
+  "{n} bölge (REGION) kapalı polyline olarak yazıldı": "Области (REGION), записанные как замкнутые полилинии: {n}",
+  "Mahaller": "Помещения",
+  "Eski sürümün kaydı, güncelliği bilinmiyor": "Запись из более старой версии, актуальность неизвестна",
+  "Rapora alınmayan mahaller (kullanıcı ayarı): {list}": "Помещения, не включённые в отчёт (настройка пользователя): {list}",
+  "Noktalar farklı yükseklikte (Z {a} … {b}): alan ve çevre plandaki izdüşümündür": "Точки лежат на разной высоте (Z {a} … {b}): площадь и периметр относятся к проекции на план",
+  "R20 girilmedi, %e ≥ {v}; gerçekte daha büyük olur": "R20 не введено, %e ≥ {v}; фактическое значение больше",
+  "{line}; uygunluk kontrol edilemedi: R20 girilmedi, akım kapasitesi gerçekte daha küçük olur": "{line}; соответствие проверить нельзя: R20 не введено, фактический допустимый ток меньше",
+  "yalnız iç hava sıcaklığı; standarda göre hesapla doğrulama sayılmaz: {v}": "только температура внутреннего воздуха; не считается проверкой расчётом по стандарту: {v}"
+}

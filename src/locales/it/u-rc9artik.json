@@ -1,0 +1,11 @@
+{
+  "{n} katmanın saydamlığı R2000'de yok; yazılmadı": "R2000 non supporta la trasparenza di {n} layer; dato omesso",
+  "{n} bölge (REGION) kapalı polyline olarak yazıldı": "{n} regioni (REGION) scritte come polilinee chiuse",
+  "Mahaller": "Spazi",
+  "Eski sürümün kaydı, güncelliği bilinmiyor": "Dato di una versione precedente, non è noto se sia aggiornato",
+  "Rapora alınmayan mahaller (kullanıcı ayarı): {list}": "Spazi non inclusi nella relazione (impostazione utente): {list}",
+  "Noktalar farklı yükseklikte (Z {a} … {b}): alan ve çevre plandaki izdüşümündür": "I punti sono a quote diverse (Z {a} … {b}): area e perimetro sono quelli della proiezione in pianta",
+  "R20 girilmedi, %e ≥ {v}; gerçekte daha büyük olur": "R20 non inserito, %e ≥ {v}; il valore reale è maggiore",
+  "{line}; uygunluk kontrol edilemedi: R20 girilmedi, akım kapasitesi gerçekte daha küçük olur": "{line}; conformità non verificabile: R20 non inserito, la portata reale è minore",
+  "yalnız iç hava sıcaklığı; standarda göre hesapla doğrulama sayılmaz: {v}": "solo temperatura dell’aria interna; non vale come verifica mediante calcolo secondo la norma: {v}"
+}

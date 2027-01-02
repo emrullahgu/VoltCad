@@ -26,7 +26,7 @@ import {
 import { DEFAULT_REGS, parseRegsJson, DURUM_TR, REG_KINDS } from '../net/dgregs.js';
 import { cableLookup } from './loadflow.js';
 import { normalizeDesign } from '../pv/strings.js';
-import { studyStamp } from '../ui/studytab.js';
+import { releaseOnLoad, staleMark, studyStamp } from '../ui/studytab.js';
 import * as CAT from './catalog.js';
 import { t, tn, tOut, numLocale, localeNum, getOutLang, tc, tcOut } from '../i18n.js';
 import { ayarYaz, geriAl, alanDenetimi } from '../karar.js';
@@ -221,7 +221,9 @@ const SEVM = { error: '✖', warning: '⚠', info: 'ℹ', unchecked: '?' };
 const NOTE = t('Bağlantı Görüşü Ön Değerlendirmesi: eviriciler sabit güç enjeksiyonu olarak faz bazında yük akışına (YUKAKISI ayarları: θ, R20, eşzamanlılık) katılır. Gerilim yükselmesi "en yüksek üretim + en düşük yük" ile "üretim yok + en düşük yük" durumlarının farkıdır; OG bağlantı noktası için ΔU ≈ (R·P + X·Q)/U² yaklaşımı S"kQ min ile kullanılır. Evirici kısa devre katkısı akım sınırlı (k·Ir, üretici verisi) kabul edilir ve KISADEVRE ayarlarıyla hesaplanır. Eşikler "TR lisanssız üretim" kümesindedir ve tamamı kullanıcı doğrulamalıdır; sonuç resmî başvuru formu ya da EDAŞ bağlantı görüşü değildir.');
 
 /** Sekmeyi açmak çizimi değiştirmiş saymaz: render'ın doldurduğu boş ayarlar başlangıçtır */
-export const render = (el) => extOpen([KEY], () => ciz(el));
+export const render = (el) => { extOpen([KEY], () => ciz(el)); watch(el); };
+const watch = staleMark(() => [dgRead(), normalizeLfSettings(getHost()?.project?.()?.ext?.loadflow || {}), normalizeSc(mdocOf(getHost())?.sc2 || null), designPowers(getHost()?.project?.())]);
+releaseOnLoad({ key: KEY, panel: () => panelEl, clear: () => { memo = { key: null, val: null }; }, render });
 function ciz(el) {
   const H = getHost();
   if (!H?.h) return;

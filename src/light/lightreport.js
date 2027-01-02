@@ -367,7 +367,7 @@ export function assembleModel(I = {}) {
       rulesLabel: str(tOut(E.rules?.surum || E.rulesLabel || ''), 80), verified: E.rules?.kullanici_dogruladi === true, nLum: +E.nLum || 0, at: str(E.at, 30),
       lines: E.lines || [], findings: (E.findings || []).map((f) => ({ severity: f.severity, message: str(f.message, 240), clause: str(f.clause, 40) })),
       glare: (E.results || []).filter((x) => x?.kind === 'glare').map((g) => ({ typeId: g.typeId, h: g.h, Imax: g.Imax, limit: g.limit, ok: g.ok ?? null })),
-      issues: (E.issues || []).map((s) => str(s, 200)),
+      issues: (E.issues || []).map((s) => str(s, 200)), stale: !!E.stale, error: str(E.error || '', 200),
       disclaimer: str(E.disclaimer || '', 600),
     };
   }
@@ -388,7 +388,7 @@ export function assembleModel(I = {}) {
     MF: { values: MFs, maint: I.maint?.lines?.length ? { lines: I.maint.lines.map((l) => str(l, 300)), tablesLabel: str(I.maint.tablesLabel, 120), verified: !!I.maint.verified } : null },
     grid: { rule: gridRule, default: fin(P0.spacing) ? +P0.spacing : null, wp: fin(P0.wp) ? +P0.wp : null },
     rules: { label: rulesLabel, verified: rulesJ?.dogrulandi === true, profiles: [...profiles.values()] },
-    types, rooms, skipped, ugrOther: ugrRuns.filter((u) => !ugrUsed.has(u)), energy, emergency, warnings, options: opts,
+    types, rooms, skipped, unverified: eski, ugrOther: ugrRuns.filter((u) => !ugrUsed.has(u)), energy, emergency, warnings, options: opts,
     parts: parts.map((p) => ({ key: str(p.key, 40), label: str(p.label, 80) })),
   };
 }
@@ -538,6 +538,36 @@ const oldText = (R) => (R.fail ? tOut('{name}: bir bölümü BAYAT; güncel sonu
   : tOut('{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { name: roomOut(R.name), list: oldList(R) }));
 /** Mahalin gösterilen sonucu: bilinen uygunsuzluk, son karar verilmese de ✗ */
 export const roomResult = (R) => (R.fail ? false : R.ok);
+/**
+ * Kapaktaki genel sonuç: mahal sayıları ve mahal dışındaki denetimler (acil aydınlatma, enerji sınırı, mahale bağlanmamış UGR,
+ * güncel olmayan ya da güncelliği bilinmeyen kayıt). Elektrik raporunun "4. Sonuç" kuralı: ok yalnız her şey denetlenip sağlandıysa true.
+ * @param {object} M assembleModel sonucu  @param {Function} T çevirmen (belge: tOut, pencere: t)
+ * @returns {{ok: boolean|null, nOk: number, nBad: number, bad: string[], unk: string[]}}
+ */
+export function coverResult(M, T = tOut) {
+  const rooms = M.rooms || [], nOk = rooms.filter((R) => R.ok === true).length, nBad = rooms.filter((R) => roomResult(R) === false).length, bad = [], unk = [];
+  const few = (list) => { const l = [...new Set(list.filter(Boolean))]; return l.slice(0, 3).join('; ') + (l.length > 3 ? ` (+${l.length - 3})` : ''); };
+  const add = (to, key, title, list) => { if (list.length) to.push(T(key, { title, list: few(list) })); };
+  const NO = N_('{title}: uygun değil — {list}'), UNK = N_('{title}: kontrol edilemedi — {list}'), OLD = N_('{title}: sonuç güncel değil, yeniden hesaplayın — {list}');
+  const names = (list) => list.map((x) => roomOut(x.name)), E = M.emergency;
+  if (E) {
+    const title = T(N_('Acil aydınlatma')), sev = (s) => (E.findings || []).filter((f) => s.includes(f.severity)).map((f) => toOut(f.message)), lines = (ok) => (E.lines || []).filter((l) => l.ok === ok).map((l) => l.text);
+    const no = sev(['error', 'warning']), q = sev(['unchecked']);
+    add(bad, NO, title, no.length ? no : lines(false));
+    add(unk, UNK, title, E.error ? [E.error] : q.length ? q : lines(null));
+    if (E.stale) add(unk, OLD, title, ['ACILDENETIM']);
+  }
+  const en = M.energy?.source ? M.energy.rows : [], enT = T(N_('Enerji'));
+  add(bad, NO, enT, names(en.filter((r) => r.ok === false)));
+  add(unk, OLD, enT, names(en.filter((r) => r.stale)));
+  add(unk, UNK, enT, names(en.filter((r) => r.limit != null && r.ok == null && !r.stale)));
+  const old = (R) => R.stale || R.old?.length;
+  for (const src of new Set(rooms.map((R) => R.src))) add(unk, OLD, src, names(rooms.filter((R) => R.src === src && old(R))));
+  add(unk, OLD, 'UGRNOKTA', names((M.ugrOther || []).filter((u) => u.stale)));
+  add(unk, UNK, T(N_('Mahaller')), names(rooms.filter((R) => roomResult(R) == null && !old(R))));
+  add(unk, UNK, T(N_('Eski sürümün kaydı, güncelliği bilinmiyor')), M.unverified || []);
+  return { ok: nBad || bad.length ? false : !rooms.length || nOk < rooms.length || unk.length ? null : true, nOk, nBad, bad, unk };
+}
 const oldList = (R) => R.old.map((x) => `${roomOut(x.name)} (${x.why})`).join('; ');
 /** Eski sonuç içeren tablo ve sayfanın altındaki uyarı */
 function staleNote(D, rooms) {
@@ -557,7 +587,7 @@ export function buildLightReport(model, opts = {}) {
   const D = new PdfDoc({ header: tOut('{name} — Aydınlatma Tasarım Raporu', { name: P.name || tOut('Proje') }), footer: [P.author, dateOut(P.date), 'VoltCAD'].filter(Boolean).join(' · '), title: tOut('{name} aydınlatma raporu', { name: P.name || tOut('Proje') }) });
   const pal = M.options?.palette || 'viridis';
   const rooms = M.rooms || [];
-  const nOk = rooms.filter((R) => R.ok === true).length, nBad = rooms.filter((R) => roomResult(R) === false).length;
+  const C = coverResult(M), { nOk, nBad } = C;
 
   // ---------- kapak ----------
   D.bookmark(tOut('Kapak'), 0);
@@ -568,8 +598,11 @@ export function buildLightReport(model, opts = {}) {
     [tOut('Hesap motoru'), M.engineLabel || tOut(ENGINES.direct)], [tOut('Kapsam'), tOut('{v} armatür tipi, {length} mahal / hesap alanı{v2}{v3}', { v: (M.types || []).length, length: rooms.length, v2: M.emergency ? tOut(', acil aydınlatma') : '', v3: M.energy?.rows?.length ? tOut(', enerji') : '' })]], 11, 48);
   if (rooms.length) {
     D.space(3);
-    D.para(tOut('Uygunluk özeti: {nOk} mahal uygun ✓, {nBad} mahal uygun değil ✗, {length} mahal kontrol edilemedi (gereksinim ya da değer eksik).', { nOk, nBad, length: rooms.length - nOk - nBad }), 10.5, { bold: true, color: nBad ? BADC : nOk ? OKC : GREY });
+    D.para(tOut('Uygunluk özeti: {nOk} mahal uygun ✓, {nBad} mahal uygun değil ✗, {length} mahal kontrol edilemedi (gereksinim ya da değer eksik).', { nOk, nBad, length: rooms.length - nOk - nBad }), 10.5, { bold: true, color: markColor(C.ok) });
   }
+  for (const s of C.bad) D.para('✗ ' + s, 9.5, { bold: true, color: BADC, gap: 0.8 });
+  for (const s of C.unk) D.para('? ' + s, 9.5, { bold: true, color: GREY, gap: 0.8 });
+  if (M.skipped?.length) D.para(tOut('Rapora alınmayan mahaller (kullanıcı ayarı): {list}', { list: M.skipped.map((s) => roomOut(s.name)).join('; ') }), 9.5, { color: GREY });
   if (P.note) { D.space(3); D.para(P.note, 10); }
   D.space(8);
   D.para(tOut(RESPONSIBILITY), 8.5, { color: '0.3 0.3 0.35' });

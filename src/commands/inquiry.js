@@ -4,7 +4,7 @@ import { prompt, promptTool } from '../prompt.js';
 import { KW } from './kw.js';
 import { linePath, drawLabel, lenLabel, fmt } from '../editor.js';
 import { bulgePts } from '../geometry.js';
-import { slopeText, distanceInfo, bulgePolyInfo, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
+import { slopeText, areaZText, distanceInfo, bulgePolyInfo, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
 import { SYSVARS } from '../sysvars.js';
 import { cmdCtx } from '../cmdvars.js';
 import { msg, ucsA, refPick } from './util.js';
@@ -66,11 +66,12 @@ export function areaTool(ed) {
   const title = () => (sign ? t('ALAN ({k}, toplam {v})', { k: sign > 0 ? t('EKLE') : t('ÇIKAR'), v: areaStr(ed, sum.total) }) : t('ALAN'));
   const remember = (A, P) => { ed.app.lastArea = A; ed.app.lastPerimeter = P; };
   /** Sonuç: tek ölçümde komut biter; Ekle/Çıkar'da toplam gösterilir ve sürer. true: bitti */
-  function report(A, P, open, geom) {
+  function report(A, P, open, geom, note = '') {
     remember(A, P);
     const u = uU(ed);
     const l = [t('Alan: {A}', { A: areaStr(ed, A) }), open ? t('Uzunluk: {P} {u}', { P: uL(ed, P), u }) : t('Çevre: {P} {u}', { P: uL(ed, P), u })];
     if (sign) { sum.add(A, P, sign); l.push(t('Toplam alan: {A}', { A: areaStr(ed, sum.total) })); }
+    if (note) l.push(note);
     if (geom) ed.measure = { ...geom, label: l.join('\n') };
     if (sign) { msg(ed, l.join('  |  ')); return false; }
     ed.finishTool(l.join('  |  ')); return true;
@@ -92,7 +93,7 @@ export function areaTool(ed) {
     const v = E.S.v;
     if (v.length < 3 && !v[0]?.bulge) { msg(ed, t('En az 3 nokta gerekli'), true); if (sign) first(); else ed.finishTool(); return; }
     const r = bulgePolyInfo(v, true), pts = flat(v, true), n = pts.length;
-    if (!report(r.area, r.perimeter, false, { pts, closed: true, at: [pts.reduce((s, p) => s + p[0], 0) / n, pts.reduce((s, p) => s + p[1], 0) / n] })) first();
+    if (!report(r.area, r.perimeter, false, { pts, closed: true, at: [pts.reduce((s, p) => s + p[0], 0) / n, pts.reduce((s, p) => s + p[1], 0) / n] }, areaZText(E.S.z, (z) => uL(ed, z)))) first();
   }
   function object() {
     prompt(ed, tl, t('Nesne seçin'), { title: title(), inputKind: 'pick', onEnter: () => (sign ? first() : ed.finishTool()), onPoint: (p) => {
@@ -103,7 +104,7 @@ export function areaTool(ed) {
     } });
   }
   return promptTool(ed, {
-    base: () => E?.base() || null,
+    snapZ: 2, base: () => E?.base() || null,
     start(tt) {
       tl = tt;
       // önceden seçili nesneler: toplam alan doğrudan hesaplanır

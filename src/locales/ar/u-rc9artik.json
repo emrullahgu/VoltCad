@@ -1,0 +1,11 @@
+{
+  "{n} katmanın saydamlığı R2000'de yok; yazılmadı": "شفافية {n} من الطبقات غير مدعومة في R2000؛ لم تُكتب",
+  "{n} bölge (REGION) kapalı polyline olarak yazıldı": "كُتبت {n} من المناطق (REGION) كخطوط متعددة مغلقة",
+  "Mahaller": "الفراغات",
+  "Eski sürümün kaydı, güncelliği bilinmiyor": "سجل من إصدار أقدم، ولا يُعرف إن كان محدّثًا",
+  "Rapora alınmayan mahaller (kullanıcı ayarı): {list}": "الفراغات غير المدرجة في التقرير (إعداد المستخدم): {list}",
+  "Noktalar farklı yükseklikte (Z {a} … {b}): alan ve çevre plandaki izdüşümündür": "النقاط على ارتفاعات مختلفة (Z {a} … {b}): المساحة والمحيط هما إسقاطهما على المسقط الأفقي",
+  "R20 girilmedi, %e ≥ {v}; gerçekte daha büyük olur": "لم يتم إدخال R20، ‏%e ≥ {v}؛ القيمة الفعلية أكبر",
+  "{line}; uygunluk kontrol edilemedi: R20 girilmedi, akım kapasitesi gerçekte daha küçük olur": "{line}؛ تعذّر فحص المطابقة: لم يتم إدخال R20، وسعة حمل التيار الفعلية أقل",
+  "yalnız iç hava sıcaklığı; standarda göre hesapla doğrulama sayılmaz: {v}": "درجة حرارة الهواء الداخلي فقط؛ لا يُعد تحققًا بالحساب وفق المعيار: {v}"
+}

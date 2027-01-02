@@ -78,6 +78,7 @@ OGKABLO penceresindeki **Şebeke ve hat** alanları doldurulunca akım taşıma 
 - Ith, I"k3 değerinden doğru akım bileşeni eklenerek bulunur (IEC 60909-0, R/X = 0,1). tk 5 s üstündeyse adyabatik bağıntı kullanılmaz.
   PE yalıtımın kısa devre sıcaklığı programda yoktur: sonuç "kontrol edilemedi" olur. Metal ekranın toprak arızası dayanımı denetlenmez.
 - Gerilim düşümü sınırı için hazır değer yoktur; dağıtım şirketinin ya da projenin sınırını siz girersiniz.
+- R20 girilmemişse hesaplanan akım kapasitesi gerçekten büyük, gerilim düşümü gerçekten küçüktür. Sınır bu değerlerle aşılıyorsa sonuç "uygun değil", aşılmıyorsa "kontrol edilemedi" olur; "uygun" yazılmaz.
 - Kablo Um alanı boşsa Um kablonun U değerinden (3, 6, 10, 15, 20, 30 kV → 3,6, 7,2, 12, 17,5, 24, 36 kV), şebekenin Um alanı boşsa şebeke
   geriliminden (ör. 15,8 → 17,5, 34,5 → 36 kV) alınır ve kabul olarak yazılır. Listede olmayan gerilimde Um girilmelidir (ör. 20,3/35 kV kabloda 42).
 
