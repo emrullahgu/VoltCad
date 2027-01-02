@@ -1,0 +1,15 @@
+{
+  "Girilen kP = {v} olanaksız: ark gücü kısa devre gücünün yarısını aşamaz (kP ≤ 0,5)": "Введённое kP = {v} невозможно: мощность дуги не может превышать половину мощности короткого замыкания (kP ≤ 0,5)",
+  "R/X = {v} çok düşük: kP üst sınırı 0,5 alındı, R/X değerini denetleyin": "R/X = {v} очень мало: kP ограничен максимумом 0,5, проверьте значение R/X",
+  "Kontrol edilemedi: ekipmanın gaz alt grubu belirsiz": "Проверить нельзя: газовая подгруппа оборудования не определена",
+  "koruma tipi {prot} işaretteki EPL {epl} düzeyini tek başına kanıtlamıyor, sertifikadan doğrulayın": "вид взрывозащиты {prot} сам по себе не подтверждает указанный в маркировке EPL {epl}, сверьте с сертификатом",
+  "{zone}: ekipman grubu yalnız \"II\" yazılı; {prot}madde grubu {group} için alt grup (IIA / IIB / IIC) kontrol edilemedi": "{zone}: группа оборудования указана только как «II»; {prot}подгруппу (IIA / IIB / IIC) для группы вещества {group} проверить не удалось",
+  "koruma tipi yazılmamış": "вид взрывозащиты не указан",
+  "Mesnet aralığı l = {l} m olanaksız: değer metre olmalı (400 mm = 0,4 m)": "Пролёт между опорами l = {l} м невозможен: значение должно быть в метрах (400 мм = 0,4 м)",
+  "{where}: {ad} eğrisinde hatalı nokta var (UTp süre uzadıkça artamaz), dokunma gerilimi kontrol edilemedi": "{where}: кривая {ad} содержит ошибочную точку (UTp не может расти с увеличением длительности), напряжение прикосновения проверить не удалось",
+  "Topraklama ağı: UTp eğrisinde hatalı nokta var, dokunma gerilimi kontrol edilemedi": "Заземляющая сетка: кривая UTp содержит ошибочную точку, напряжение прикосновения проверить не удалось",
+  "Topraklama ağı: UTp eğrisi doğrulanmadı, dokunma gerilimi kontrol edilemedi": "Заземляющая сетка: кривая UTp не подтверждена, напряжение прикосновения проверить не удалось",
+  "Çatı sınırı kendini kesiyor: korunan alan hesaplanamadı": "Контур кровли пересекает себя: защищаемую площадь вычислить не удалось",
+  "Ik min, Ik maks değerinden büyük olamaz": "Ik min не может быть больше Ik max",
+  " — kontrol edilemedi: UTp eğrisi doğrulanmadı ya da hatalı": " — проверить нельзя: кривая UTp не подтверждена или содержит ошибку"
+}

@@ -12,6 +12,7 @@ import { blockEntities, insertCount, visState } from './count.js';
 import { lowerFirst, fmtNum, t, tn, brokenDigits } from './i18n.js';
 import { mul, translate, rotate, scale, apply, cellOffsets } from './geometry.js';
 import { UNIT_METERS } from './units.js';
+import { inFill } from './selectgeom.js';
 
 export const ATTR_TAGS = ['PANO', 'DEVRE', 'GUC'];
 export const LINYE_LAYER = 'E-LINYE';
@@ -405,6 +406,15 @@ export function panelLocation(doc, name) {
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (e?.type === 'INSERT' && symbolInfo(e.name)?.cat === 'pano' && getAttr(e, 'PANO') === name) return insXY(e);
+  }
+  return null;
+}
+
+/** (x, y)'yi kapalı çerçevesinin içinde tutan pano sembolü (id | null): yarısı dolgusuz sembolün boş yerine tıklamak da onu gösterir */
+export function panelAt(doc, x, y) {
+  for (const id of doc.query(x, y, x, y)) {
+    const it = doc.items.get(id);
+    if (it?.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano' && doc.isVisible(it) && !doc.isLocked(it) && it.prims.some((p) => p.t === 'pl' && p.closed && inFill(x, y, [p.pts]))) return id;
   }
   return null;
 }

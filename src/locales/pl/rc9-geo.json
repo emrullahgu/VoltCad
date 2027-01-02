@@ -191,5 +191,9 @@
   "Sırada iki kez yazılan nokta: {list}": "Punkty wpisane dwukrotnie w kolejności: {list}",
   "Parsel için en az 3 köşe gerekir": "Działka wymaga co najmniej 3 narożników",
   "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "lista zamyka się w pierwszym punkcie, a granica sama się nie przecina",
-  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "punkty z kodem „{code}” mają kolejne numery, a granica sama się nie przecina"
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "punkty z kodem „{code}” mają kolejne numery, a granica sama się nie przecina",
+  "sınır bir köşede kendini kesiyor; alan belirsiz": "granica przecina samą siebie w wierzchołku; pole powierzchni jest niejednoznaczne",
+  "Üçten fazla koordinat bileşeni var": "Więcej niż trzy składowe współrzędnych",
+  "Sınır kendini ya da başka bir sınırı kesiyor: alan hesaplanamadı": "Granica przecina samą siebie lub inną granicę: nie udało się obliczyć pola powierzchni",
+  "Kesişme denetimi bitirilemedi: alan hesaplanamadı": "Nie udało się dokończyć kontroli przecięć: nie obliczono pola powierzchni"
 }

@@ -191,5 +191,9 @@
   "Sırada iki kez yazılan nokta: {list}": "順序に2回入力された点: {list}",
   "Parsel için en az 3 köşe gerekir": "筆には少なくとも3つの頂点が必要です",
   "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "リストは最初の点で閉じ、境界は自己交差していません",
-  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "コード「{code}」の点は連番で、境界は自己交差していません"
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "コード「{code}」の点は連番で、境界は自己交差していません",
+  "sınır bir köşede kendini kesiyor; alan belirsiz": "境界が頂点で自己交差しています。面積が一意に定まりません",
+  "Üçten fazla koordinat bileşeni var": "座標成分が3つを超えています",
+  "Sınır kendini ya da başka bir sınırı kesiyor: alan hesaplanamadı": "境界が自己交差しているか別の境界と交差しています。面積を計算できませんでした",
+  "Kesişme denetimi bitirilemedi: alan hesaplanamadı": "交差の検査を完了できませんでした。面積を計算できませんでした"
 }

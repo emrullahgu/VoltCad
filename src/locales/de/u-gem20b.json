@@ -1,0 +1,15 @@
+{
+  "Girilen kP = {v} olanaksız: ark gücü kısa devre gücünün yarısını aşamaz (kP ≤ 0,5)": "Eingegebenes kP = {v} ist unmöglich: Die Lichtbogenleistung kann die halbe Kurzschlussleistung nicht überschreiten (kP ≤ 0,5)",
+  "R/X = {v} çok düşük: kP üst sınırı 0,5 alındı, R/X değerini denetleyin": "R/X = {v} ist sehr niedrig: kP wurde auf den Höchstwert 0,5 begrenzt, R/X-Wert prüfen",
+  "Kontrol edilemedi: ekipmanın gaz alt grubu belirsiz": "Nicht prüfbar: Gas-Untergruppe des Betriebsmittels unklar",
+  "koruma tipi {prot} işaretteki EPL {epl} düzeyini tek başına kanıtlamıyor, sertifikadan doğrulayın": "Zündschutzart {prot} allein belegt das gekennzeichnete EPL {epl} nicht, mit dem Zertifikat abgleichen",
+  "{zone}: ekipman grubu yalnız \"II\" yazılı; {prot}madde grubu {group} için alt grup (IIA / IIB / IIC) kontrol edilemedi": "{zone}: Als Gerätegruppe ist nur „II“ angegeben; {prot}die Untergruppe (IIA / IIB / IIC) für die Stoffgruppe {group} konnte nicht geprüft werden",
+  "koruma tipi yazılmamış": "Zündschutzart nicht angegeben",
+  "Mesnet aralığı l = {l} m olanaksız: değer metre olmalı (400 mm = 0,4 m)": "Stützpunktabstand l = {l} m ist unmöglich: Der Wert muss in Metern angegeben werden (400 mm = 0,4 m)",
+  "{where}: {ad} eğrisinde hatalı nokta var (UTp süre uzadıkça artamaz), dokunma gerilimi kontrol edilemedi": "{where}: Die Kennlinie {ad} enthält einen fehlerhaften Punkt (UTp kann mit längerer Dauer nicht steigen), die Berührungsspannung konnte nicht geprüft werden",
+  "Topraklama ağı: UTp eğrisinde hatalı nokta var, dokunma gerilimi kontrol edilemedi": "Erdungsanlage: Die UTp-Kennlinie enthält einen fehlerhaften Punkt, die Berührungsspannung konnte nicht geprüft werden",
+  "Topraklama ağı: UTp eğrisi doğrulanmadı, dokunma gerilimi kontrol edilemedi": "Erdungsanlage: Die UTp-Kennlinie wurde nicht bestätigt, die Berührungsspannung konnte nicht geprüft werden",
+  "Çatı sınırı kendini kesiyor: korunan alan hesaplanamadı": "Die Dachbegrenzung schneidet sich selbst: Die geschützte Fläche konnte nicht berechnet werden",
+  "Ik min, Ik maks değerinden büyük olamaz": "Ik min darf nicht größer als Ik max sein",
+  " — kontrol edilemedi: UTp eğrisi doğrulanmadı ya da hatalı": " — nicht prüfbar: Die UTp-Kennlinie ist nicht bestätigt oder fehlerhaft"
+}

@@ -18,9 +18,10 @@
 
 import { worldVerts } from './geometry.js';
 import { isTiltedOcs } from './ocs.js';
-import { resolveUTp, earthPotentialRise } from './earthing/method.js';
+import { resolveUTp, earthPotentialRise, utpDoubt } from './earthing/method.js';
 import { t, tOut, numLocale, getOutLang, tn, tnOut } from './i18n.js';
 import { tData } from './i18n-data.js';
+import { alanDenetimi } from './karar.js';
 
 export const K50 = 0.116; // √s·A — 50 kg vücut ağırlığı için IB = 0,116/√ts
 export const K70 = 0.157; // √s·A — 70 kg
@@ -164,6 +165,8 @@ export function ieee80(o) {
   const rhoS = surface ? num(o.rhoS) : rho;
   const weight = +o.weight === 70 ? 70 : 50;
   if (!(rho > 0)) errors.push(t('Toprak özdirenci ρ > 0 olmalı'));
+  // birim hatası (cm / mm): kalın tabaka ve uzun çubuk izin verilen gerilimi büyütür, hesaplanan gerilimi küçültür
+  errors.push(...alanDenetimi([[hs, t('Yüzey kalınlığı hs [m]'), 0, 2], [num(o.nR) > 0 && num(o.Lr) > 0 ? num(o.Lr) : '', t('Çubuk boyu Lr [m]'), 0, 200, { bos: true }]]));
   if (surface && !(rhoS > 0)) errors.push(t('Yüzey tabakası özdirenci ρs > 0 olmalı'));
   if (!(h > 0)) errors.push(t('Gömülme derinliği h > 0 olmalı'));
   if (!(d > 0)) errors.push(t('İletken çapı d > 0 olmalı'));
@@ -172,7 +175,7 @@ export function ieee80(o) {
   if (g.error) errors.push(g.error);
   // yazılmış geçersiz değer "girilmedi" sayılıp öntanımlıya / başka kaynağa düşmez
   const typed = (v) => !(v === '' || v == null);
-  for (const [k, name] of [['Df', 'Df'], ['XR', 'X/R'], ['UTp', 'UTp'], ['rFactor', 'r']]) if (typed(o[k]) && !(num(o[k]) > 0) && (k[0] === 'U' || k[0] === 'r' || o.igMode === 'fault')) errors.push(t('{v} geçersiz ({x}): 0\'dan büyük olmalı ya da boş bırakılmalı', { v: name, x: String(o[k]) }));
+  for (const [k, name] of [['Df', 'Df'], ['XR', 'X/R'], ['UTp', 'UTp'], ['rFactor', 'r'], ['tf', 'tf']]) if (typed(o[k]) && !(num(o[k]) > 0) && (k[0] === 'U' || k[0] === 'r' || o.igMode === 'fault' || (k === 'tf' && o.earthMethod))) errors.push(t('{v} geçersiz ({x}): 0\'dan büyük olmalı ya da boş bırakılmalı', { v: name, x: String(o[k]) }));
   if (typed(o.nR) && !(num(o.nR) >= 0 && Number.isInteger(num(o.nR)))) errors.push(t('Çubuk sayısı 0 ya da pozitif tam sayı olmalı ({x})', { x: String(o.nR) }));
   const nR = Math.max(0, Math.round(num(o.nR) || 0));
   const Lr = nR ? num(o.Lr) : 0;
@@ -265,6 +268,7 @@ export function ieee80(o) {
   if (UTp != null && UE != null) checks.ue = UE <= UTp;
   const warningsOut = [...warnings, ...utp.warningsOut]; // rapor: UTp uyarıları belgenin çıktı dilinde
   for (const w of utp.warnings) warnings.push(w);
+  const doubt = utpDoubt(utp); // seçilen yöntemin UTp'si yok, doğrulanmamış, hatalı ya da süreyi kapsamıyor: aşım yine aşımdır, uygunluk kanıtlanmaz
   const pass = checks.touch && checks.step && (UTp == null || checks.etty);
   // GPR ≤ Edokunma (ve UTp varsa GPR ≤ UTp) ise ağ/adım gerilimi denklemlerine gerek yoktur
   // Df ve X/R girilmemişse IG alt sınırdır. Df'nin üst sınırı √3'tür (Ta → ∞: 1 + (Ta/tf)·(1 − e^(−2tf/Ta)) → 3); onunla da sağlanıyorsa kesin.
@@ -272,7 +276,7 @@ export function ieee80(o) {
   const valid = rangeTs && (rangeEm || (GPR * kDf <= Etouch && (UTp == null || GPR * kDf <= UTp)));
   // ölçüt başına karar: aşım her zaman uygunsuzdur; sağlanan ölçüt ancak kanıtlanabiliyorsa true, yoksa null (kontrol edilemedi)
   const judge = (ok, E, lim) => (!ok ? false : valid && E * kDf <= lim ? true : null);
-  const verdict = { touch: judge(checks.touch, cm.Em, Etouch), step: judge(checks.step, cs.Es, Estep), ...(UTp != null ? { etty: utp.beyond && checks.etty ? null : judge(checks.etty, cm.Em, UTp) } : {}) };
+  const verdict = { touch: judge(checks.touch, cm.Em, Etouch), step: judge(checks.step, cs.Es, Estep), ...(UTp != null ? { etty: doubt && checks.etty ? null : judge(checks.etty, cm.Em, UTp) } : {}) };
   const dfUnknown = pass && !(cm.Em * kDf <= Etouch && cs.Es * kDf <= Estep && (UTp == null || cm.Em * kDf <= UTp));
   return {
     ok: true, errors, warnings, warningsOut, weight,
@@ -283,7 +287,8 @@ export function ieee80(o) {
     na, nb, nc, nd, n, Kii, Kh, Ki, LM, LS,
     cases, Km: cm.Km, DEm: cm.D, Em: cm.Em, Ks: cs.Ks, DEs: cs.D, Es: cs.Es,
     checks, verdict, UTp, utp, rFactor, IE, UE, tUTp,
-    safe: pass && valid && !dfUnknown && !utp.beyond, undetermined: pass && (!valid || dfUnknown || !!utp.beyond), dfUnknown: dfUnknown && valid, utpBeyond: pass && valid && !dfUnknown && !!utp.beyond, rangeTs, rangeEm,
+    safe: pass && valid && !dfUnknown && !doubt, undetermined: pass && (!valid || dfUnknown || !!doubt), dfUnknown: dfUnknown && valid, utpBeyond: pass && valid && !dfUnknown && doubt === 'beyond',
+    utpDoubt: doubt, utpOnly: pass && valid && !dfUnknown && !!doubt && doubt !== 'beyond', rangeTs, rangeEm,
   };
 }
 

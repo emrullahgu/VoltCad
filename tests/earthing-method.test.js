@@ -86,7 +86,7 @@ test('UE = r·IE·ZE ve değerlendirme', () => {
   close(earthPotentialRise({ r: 0.6, IE: 1000, ZE: 0.5 }), 300);
   close(earthPotentialRise({ IE: 1000, ZE: 0.5 }), 500); // r boş → 1
   assert.equal(earthPotentialRise({ r: 1, IE: 0, ZE: 1 }), null);
-  const e = evaluateEarthing({ method: 'en50522', tf: 1, r: 0.5, IE: 400, ZE: 0.5, UT: 90 });
+  const e = evaluateEarthing({ method: 'en50522', override: { kullanici_dogruladi: true }, tf: 1, r: 0.5, IE: 400, ZE: 0.5, UT: 90 });
   close(e.utp.UTp, 117); close(e.UE, 100); assert.equal(e.checks.ue, true); assert.equal(e.ok, true);
   const e2 = evaluateEarthing({ method: 'en50522', tf: 1, r: 1, IE: 1000, ZE: 0.5, UT: 130 });
   assert.equal(e2.checks.ue, false); assert.equal(e2.checks.ut, false); assert.equal(e2.ok, false);

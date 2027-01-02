@@ -33,7 +33,7 @@ Menüde Elektrik → Topraklama ve yıldırım, şeritte Hesap → Topraklama ve
 - **UTp(tf), log-log enterpolasyon** (komşu noktalar (t1, U1), (t2, U2)):
   log U = log U1 + (log tf − log t1)·(log U2 − log U1)/(log t2 − log t1).
   tf eğrinin dışındaysa uçtaki değer sabit alınır ve uyarı yazılır (kısa sürede ilk nokta, uzun sürede son nokta). tf boşsa şok süresi ts kullanılır.
-  Eğri 10 s'den önce bitiyor ve tf bu uçtan uzunsa UTp yalnız üst sınırdır: aşım yine uygunsuzluktur, sağlanıyorsa sonuç "kontrol edilemedi" olur. Noktalar kaydedilirken metnin tamamı denetlenir; okunamayan ya da yinelenen tek satır varsa hiçbiri kaydedilmez, kayıtlı eğri ve yazılan metin kalır.
+  Eğri 10 s'den önce bitiyor ve tf bu uçtan uzunsa UTp yalnız üst sınırdır: aşım yine uygunsuzluktur, sağlanıyorsa sonuç "kontrol edilemedi" olur. Doğrulanmamış eğride ve süre uzadıkça artan (hatalı) noktalı eğride de aynısı geçerlidir. Noktalar kaydedilirken metnin tamamı denetlenir; okunamayan ya da yinelenen tek satır varsa hiçbiri kaydedilmez, kayıtlı eğri ve yazılan metin kalır.
 - **Toprak potansiyel yükselmesi** (EN 50522 5.4 ve ilgili ek — doğrulanmalı): **UE = r·IE·ZE**. IE = 3I0 (TOPRAKAG'da "If, Sf, Df ile" girişinde If), ZE ≈ ağ direnci Rg (Sverak, IEEE 80 Denk. 52). r boşsa If girişinde **r = Sf** (aynı fiziksel anlam: toprağa akan pay), IG doğrudan girişinde r = 1 ve IE = IG (UE = GPR). r > 1 uyarı verir.
 - **Ölçüt** (EN 50522 6.2 tasarım akışı — doğrulanmalı): UE ≤ UTp ise dokunma gerilimi ayrıca kanıtlanmaz; değilse hesaplanan dokunma (ağ) gerilimi **Em ≤ UTp** aranır. Mevcut IEEE 80 adım/dokunma (50/70 kg) denetimleri aynen sürer; "güvenli" sonucu = IEEE 80 adım ve dokunma + (UTp varsa) Em ≤ UTp (önceki ETTY kuralıyla aynı).
 
@@ -43,7 +43,7 @@ Tüm girdiler kullanıcıya aittir. Katsayı seçenekleri standardın Ek A (CD, 
 
 - **Toplama alanları:** AD = L·W + 2·(3H)·(L + W) + π·(3H)² (çıkıntı Hp varsa AD′ = π·(3Hp)², büyük olan); AM = 2·500·(L + W) + π·500²; AL = 40·LL; AI = 4000·LL (LL bilinmiyorsa 1000 m); ADJ: hat ucundaki bitişik yapının AD'si.
 - **Olay sayıları [1/yıl]:** ND = NG·AD·CD·10⁻⁶; NM = NG·AM·10⁻⁶; NL = NG·AL·CI·CE·CT·10⁻⁶; NI = NG·AI·CI·CE·CT·10⁻⁶; NDJ = NG·ADJ·CDJ·CT·10⁻⁶.
-- **Olasılıklar:** PA = PTA·PB; PC = 1 − Π(1 − PSPD·CLD); PM = PSPD·PMS, PMS = (KS1·KS2·KS3·KS4)², KS1 = 0,12·wm1, KS2 = 0,12·wm2 (ekran yoksa 1), KS4 = 1/UW; PU = PTU·PEB·PLD·CLD; PV = PEB·PLD·CLD; PW = PSPD·PLD·CLD; PZ = PSPD·PLI·CLI. PLD/PLI için UW, tablodaki **UW'yi aşmayan en büyük sütun** alınır (güvenli taraf).
+- **Olasılıklar:** PA = PTA·PB; PC = max(1 − Π(1 − PSPD·CLD); PSPD) (iç kablolama ekranlıysa ikinci terim 0); PM = PSPD·PMS, PMS = (KS1·KS2·KS3·KS4)², KS1 = 0,12·wm1, KS2 = 0,12·wm2 (ekran yoksa 1), KS4 = 1/UW; PU = PTU·PEB·PLD·CLD; PV = PEB·PLD·CLD; PW = PSPD·PLD·CLD; PZ = PSPD·PLI·CLI. PLD/PLI için UW, tablodaki **UW'yi aşmayan en büyük sütun** alınır (güvenli taraf).
 - **Kayıplar (bölge z):** LA = LU = rt·LT·(nz/nt)·(tz/8760); LB = LV = rp·rf·hz·LF·(nz/nt)·(tz/8760); LC = LM = LW = LZ = LO·(nz/nt)·(tz/8760). rf bir patlama bölgesiyse rp = 1 alınır (yangın önlemi azaltması uygulanmaz) ve uyarı yazılır.
 - **Bileşenler:** RA = ND·PA·LA; RB = ND·PB·LB; RC = ND·PC·LC; RM = NM·PM·LM; RU = (NL + NDJ)·PU·LU; RV = (NL + NDJ)·PV·LV; RW = (NL + NDJ)·PW·LW; RZ = NI·PZ·LZ (her hat ayrı, toplanır).
 - **R1 = RA + RB + RC + RM + RU + RV + RW + RZ** — RC, RM, RW, RZ yalnız "patlama riski / hastane" (iç sistem arızası hayatı doğrudan tehlikeye atar) işaretliyse ya da bir bölgede patlama riski (rf, LF veya LO) ya da LO > 0 seçiliyse katılır. Çelişkili girdi güvenli tarafta okunur ve uyarıyla söylenir: patlama riskli bölgede LF ve LO en az 0,1 alınır; işaret konmuş ama LO seçilmemişse LO = 0,1 alınır.
@@ -59,7 +59,7 @@ Tüm girdiler kullanıcıya aittir. Katsayı seçenekleri standardın Ek A (CD, 
 
 | Kod | Şiddet | Ne zaman |
 |---|---|---|
-| `TOPRAK.VERI` | Uyarı / Kontrol edilemedi | UTp doğrulanmamış bir eğriden okundu; ya da seçilen profilde eğri yok ve elle UTp girilmedi |
+| `TOPRAK.VERI` | Uyarı / Kontrol edilemedi | UTp doğrulanmamış ya da hatalı noktalı bir eğriden okundu; ya da seçilen profilde eğri yok ve elle UTp girilmedi |
 | `TOPRAK.UTP` | Hata | UTp belirli, UE > UTp ve Em > UTp |
 | `TOPRAK.DOKUNMA`, `TOPRAK.ADIM` | Hata | IEEE 80: Em ya da Es izin verilen değeri aşıyor (ağ rapora eklenmişse; TOPRAKAG çizince otomatik) |
 | `TOPRAK.GIRDI` | Kontrol edilemedi | Rapora eklenmiş ağın girdisi eksik (Df ya da X/R dahil) ya da denklemlerin geçerlilik aralığı dışında |

@@ -24,7 +24,7 @@
 //                                 elle UTp girilirse resolveUTp kuralı gereği eğriden önce gelir.
 import { analyzePvElec, normalizeElec, lpsFromProject, acSystem } from './elecdesign.js';
 import { EARTHING } from './dcprotect.js';
-import { projectEarthing, evaluateEarthing, verifyFinding, methodLabel, DEFAULT_METHOD } from '../earthing/method.js';
+import { projectEarthing, evaluateEarthing, utpDoubt, verifyFinding, methodLabel, DEFAULT_METHOD } from '../earthing/method.js';
 
 import { lowerFirst, t, getLang, numLocale, tc } from '../i18n.js';
 import { birlesik, pozitif } from '../karar.js';
@@ -218,7 +218,7 @@ export function analyzePvEarthing(design = {}, elecCfg = null, earthCfg = {}, en
       const parts = [];
       if (ev.UE != null) parts.push(`UE = r·IE·ZE = ${f(mv.r ?? 1, 2)} × ${f(mv.IE, 0)} A × ${f(mv.ZE, 3)} Ω = ${f(ev.UE, 0)} V ${ev.checks.ue ? '≤' : '>'} UTp`);
       if (ev.UT != null) parts.push(`UT = ${f(ev.UT)} V ${ev.checks.ut ? '≤' : '>'} UTp`);
-      add('FV.TOPRAK.UTP', ev.ok, 'error', t('OG bağlantı (çerçeveler ortak topraklamada): {parts}; UTp = {UTp} V — {meth}{v}', { parts: parts.join('; '), UTp: f(utp.UTp), meth, v: ev.ok ? '' : ev.ok == null ? t(' — kontrol edilemedi: UTp eğrisi arıza süresini kapsamıyor') : t(' — dokunma gerilimi kanıtlanamadı') }), EARTH_REFS.mv);
+      add('FV.TOPRAK.UTP', ev.ok, 'error', t('OG bağlantı (çerçeveler ortak topraklamada): {parts}; UTp = {UTp} V — {meth}{v}', { parts: parts.join('; '), UTp: f(utp.UTp), meth, v: ev.ok ? '' : ev.ok == null ? (utpDoubt(utp) === 'beyond' ? t(' — kontrol edilemedi: UTp eğrisi arıza süresini kapsamıyor') : t(' — kontrol edilemedi: UTp eğrisi doğrulanmadı ya da hatalı')) : t(' — dokunma gerilimi kanıtlanamadı') }), EARTH_REFS.mv);
     }
     for (const w of utp.warnings || []) if (!/TOPRAK\.VERI/.test(w)) notes.push(w);
   }

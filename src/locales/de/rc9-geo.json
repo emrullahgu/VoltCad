@@ -191,5 +191,9 @@
   "Sırada iki kez yazılan nokta: {list}": "Punkte doppelt in der Reihenfolge: {list}",
   "Parsel için en az 3 köşe gerekir": "Ein Flurstück braucht mindestens 3 Eckpunkte",
   "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "die Liste schließt am ersten Punkt und die Grenze schneidet sich nicht selbst",
-  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "die Punkte mit Code \"{code}\" sind fortlaufend nummeriert und die Grenze schneidet sich nicht selbst"
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "die Punkte mit Code \"{code}\" sind fortlaufend nummeriert und die Grenze schneidet sich nicht selbst",
+  "sınır bir köşede kendini kesiyor; alan belirsiz": "Die Grenze schneidet sich in einem Eckpunkt selbst; die Fläche ist nicht eindeutig",
+  "Üçten fazla koordinat bileşeni var": "Mehr als drei Koordinatenkomponenten",
+  "Sınır kendini ya da başka bir sınırı kesiyor: alan hesaplanamadı": "Die Grenze schneidet sich selbst oder eine andere Grenze: Die Fläche konnte nicht berechnet werden",
+  "Kesişme denetimi bitirilemedi: alan hesaplanamadı": "Die Schnittprüfung konnte nicht abgeschlossen werden: Die Fläche konnte nicht berechnet werden"
 }

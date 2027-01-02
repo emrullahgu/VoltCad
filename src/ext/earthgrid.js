@@ -5,7 +5,7 @@ import { registerExtBlank } from '../extblank.js';
 import { ieee80, calcSteps, rectFrame, entityRectFrame, gridEntities, gridNoteIssue, LAYER, NOTE_LAYER, ROD_BLOCK } from '../earthgrid.js';
 import { ensureSymbolBlock } from '../symbols.js';
 import { linePath } from '../editor.js';
-import { withEarthMethod, METHODS, DEFAULT_METHOD, EXT_KEY as EARTH_KEY } from '../earthing/method.js';
+import { withEarthMethod, verifyFinding, METHODS, DEFAULT_METHOD, EXT_KEY as EARTH_KEY } from '../earthing/method.js';
 import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { reportFinding } from '../rules/calcfind.js';
 import { calcInputChanged } from './findings.js';
@@ -135,7 +135,7 @@ function checkNodes(r) {
   if (r.UTp != null) {
     out.push(h('div', { style: 'color:var(--muted);font-size:11px' }, r.utp?.text || ''));
     out.push(line('Em', r.Em, r.UTp, `UTp (${utpTag(r)})`, r.checks.etty, r.verdict.etty));
-    if (r.UE != null) out.push(h('div', {}, `UE = r·IE·ZE = ${fmt(r.UE, 0)} V ${r.checks.ue ? '≤' : '>'} UTp = ${fmt(r.UTp, 0)} V${r.checks.ue && r.utp.beyond ? '' : r.checks.ue ? t(' — dokunma gerilimi ayrıca kanıtlanmasa da olur (EN 50522)') : t(' — Em ≤ UTp ile kanıtlanmalı')}`));
+    if (r.UE != null) out.push(h('div', {}, `UE = r·IE·ZE = ${fmt(r.UE, 0)} V ${r.checks.ue ? '≤' : '>'} UTp = ${fmt(r.UTp, 0)} V${r.checks.ue && r.utpDoubt ? '' : r.checks.ue ? t(' — dokunma gerilimi ayrıca kanıtlanmasa da olur (EN 50522)') : t(' — Em ≤ UTp ile kanıtlanmalı')}`));
     out.push(h('div', {}, `GPR = ${fmt(r.GPR, 0)} V ${r.checks.ettyGpr ? '≤' : '>'} UTp = ${fmt(r.UTp, 0)} V${r.checks.ettyGpr ? '' : t(' — yönetmelikteki ek önlemler / ayrıntılı dokunma gerilimi ölçümü gerekir')}`));
   } else out.push(h('div', { style: WARN }, t('⚠ İzin verilen dokunma gerilimi (UTp) belirlenemedi: {text} — TOPRAKYONTEM ile eğri girin ya da elle UTp yazın', { text: r.utp?.text || t('girilmedi') })));
   out.push(h('div', {}, r.checks.gpr
@@ -145,6 +145,7 @@ function checkNodes(r) {
     ? t('Tasarım IEEE 80 adım ve dokunma gerilimi ölçütlerini{v} sağlıyor', { v: r.UTp != null ? t(' ve UTp sınırını ({v})', { v: utpTag(r) }) : '' })
     : r.utpBeyond ? t('Topraklama ağı: kontrol edilemedi, UTp eğrisi tf = {tf} s arıza süresini kapsamıyor (eğri daha kısa sürede bitiyor)', { tf: fmt(r.tUTp, 3) })
     : r.dfUnknown ? t('Kontrol edilemedi: Df ya da X/R girilmedi, ağ akımı daha büyük olabilir. Asimetri payıyla ölçüt aşılabilir.')
+    : r.utpOnly ? verifyText(r)
     : r.undetermined ? t('Kontrol edilemedi: girdiler denklemlerin geçerlilik aralığı dışında (aşağıdaki uyarılar) — sonuç güvenlik kanıtı sayılmaz')
     : t('Tasarım ölçütleri sağlamıyor — aralığı küçültün, çubuk / iletken ekleyin, yüzey tabakası kullanın veya IG\'yi azaltın'))));
   const note = noteIssue(r);
@@ -153,6 +154,7 @@ function checkNodes(r) {
   return out;
 }
 
+const verifyText = (r) => verifyFinding(r.utp, t('Topraklama ağı'))?.message || t('Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmeliğe uygunluk kontrol edilemedi');
 /** UTp kaynağının kısa adı */
 /** UTp kaynağı etiketi; out: rapora yazılırken çıktı dili */
 const utpTag = (r, out = false) => {
@@ -301,6 +303,7 @@ registerReportSection((D, ctx = {}) => {
     D.para(tOut('UTp kaynağı: {text}', { text: r.utp?.textOut || '—' }), 8.2, { gap: 0.4 });
     D.para(`${utpTag(r, true)}: Em = ${f(r.Em, 1)} V ${r.checks.etty ? '≤' : '>'} UTp = ${f(r.UTp, 0)} V — ${karar(r.verdict.etty)}; GPR ${r.checks.ettyGpr ? '≤' : '>'} UTp`, 9, { bold: true, color: renk(r.verdict.etty), gap: 0.6 });
     if (r.UE != null) D.para(`UE = r·IE·ZE = ${f(r.rFactor, 3)}·${f(r.IE, 0)} A·${f(r.Rg, 3)} Ω = ${f(r.UE, 0)} V ${r.checks.ue ? '≤' : '>'} UTp (EN 50522)`, 8.5, { gap: 0.6 });
+    if (r.utpDoubt === 'unverified' || r.utpDoubt === 'broken') reportFinding(ctx, { code: 'TOPRAK.VERI', severity: 'unchecked', message: r.utpDoubt === 'broken' ? tOut('Topraklama ağı: UTp eğrisinde hatalı nokta var, dokunma gerilimi kontrol edilemedi') : tOut('Topraklama ağı: UTp eğrisi doğrulanmadı, dokunma gerilimi kontrol edilemedi'), clause: '', fix: null });
     if (!r.checks.etty) ctx.issues?.push(tOut('Topraklama ağı ({v}): Em = {v2} V > UTp = {v3} V', { v: utpTag(r, true), v2: f(r.Em, 1), v3: f(r.UTp, 0) }));
   } else {
     if (r.utp?.method) reportFinding(ctx, { code: 'TOPRAK.VERI', severity: 'unchecked', message: tOut('Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmeliğe uygunluk kontrol edilemedi'), clause: '', fix: null });
@@ -311,7 +314,7 @@ registerReportSection((D, ctx = {}) => {
   D.para(tOut(NOTE_SRC), 7.8, { color: '0.3 0.3 0.35' });
   const note = noteIssue(r, { out: true });
   if (note) { D.para(note.text, 8.5, { color: WARNC, gap: 0.6 }); reportFinding(ctx, { code: 'TOPRAK.NOT', severity: note.severity, message: note.text, clause: '', fix: null }); }
-  if (r.undetermined) {
+  if (r.undetermined && !r.utpOnly) {
     const m = r.utpBeyond ? tOut('Topraklama ağı: kontrol edilemedi, UTp eğrisi tf = {tf} s arıza süresini kapsamıyor (eğri daha kısa sürede bitiyor)', { tf: f(r.tUTp, 3) }) : r.dfUnknown ? tOut('Topraklama ağı (IEEE 80): kontrol edilemedi, Df ya da X/R girilmedi (ağ akımı daha büyük olabilir)') : tOut('Topraklama ağı (IEEE 80): girdiler denklemlerin geçerlilik aralığı dışında — sonuç güvenlik kanıtı sayılmaz');
     D.para(m, 9, { bold: true, color: WARNC, gap: 1 }); reportFinding(ctx, { code: 'TOPRAK.GIRDI', severity: 'unchecked', message: m, clause: '', fix: null });
   }

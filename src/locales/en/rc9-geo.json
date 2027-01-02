@@ -191,5 +191,9 @@
   "Sırada iki kez yazılan nokta: {list}": "Points entered twice in the order: {list}",
   "Parsel için en az 3 köşe gerekir": "A parcel needs at least 3 corners",
   "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "the list closes at the first point and the boundary does not cross itself",
-  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "points with code \"{code}\" are numbered consecutively and the boundary does not cross itself"
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "points with code \"{code}\" are numbered consecutively and the boundary does not cross itself",
+  "sınır bir köşede kendini kesiyor; alan belirsiz": "the boundary crosses itself at a vertex; the area is ambiguous",
+  "Üçten fazla koordinat bileşeni var": "More than three coordinate components",
+  "Sınır kendini ya da başka bir sınırı kesiyor: alan hesaplanamadı": "The boundary crosses itself or another boundary: the area could not be calculated",
+  "Kesişme denetimi bitirilemedi: alan hesaplanamadı": "The crossing check could not be completed: the area could not be calculated"
 }

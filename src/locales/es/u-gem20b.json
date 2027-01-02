@@ -1,0 +1,15 @@
+{
+  "Girilen kP = {v} olanaksız: ark gücü kısa devre gücünün yarısını aşamaz (kP ≤ 0,5)": "El valor introducido kP = {v} es imposible: la potencia del arco no puede superar la mitad de la potencia de cortocircuito (kP ≤ 0,5)",
+  "R/X = {v} çok düşük: kP üst sınırı 0,5 alındı, R/X değerini denetleyin": "R/X = {v} es muy bajo: kP se limitó a su máximo de 0,5, revise el valor de R/X",
+  "Kontrol edilemedi: ekipmanın gaz alt grubu belirsiz": "No se pudo verificar: subgrupo de gas del equipo indeterminado",
+  "koruma tipi {prot} işaretteki EPL {epl} düzeyini tek başına kanıtlamıyor, sertifikadan doğrulayın": "el modo de protección {prot} no demuestra por sí solo el EPL {epl} del marcado, verificar con el certificado",
+  "{zone}: ekipman grubu yalnız \"II\" yazılı; {prot}madde grubu {group} için alt grup (IIA / IIB / IIC) kontrol edilemedi": "{zone}: el grupo del equipo solo indica \"II\"; {prot}no se pudo verificar el subgrupo (IIA / IIB / IIC) para el grupo de sustancia {group}",
+  "koruma tipi yazılmamış": "modo de protección no indicado",
+  "Mesnet aralığı l = {l} m olanaksız: değer metre olmalı (400 mm = 0,4 m)": "El vano entre apoyos l = {l} m es imposible: el valor debe estar en metros (400 mm = 0,4 m)",
+  "{where}: {ad} eğrisinde hatalı nokta var (UTp süre uzadıkça artamaz), dokunma gerilimi kontrol edilemedi": "{where}: la curva {ad} contiene un punto erróneo (UTp no puede aumentar con la duración), no se pudo verificar la tensión de contacto",
+  "Topraklama ağı: UTp eğrisinde hatalı nokta var, dokunma gerilimi kontrol edilemedi": "Malla de puesta a tierra: la curva UTp contiene un punto erróneo, no se pudo verificar la tensión de contacto",
+  "Topraklama ağı: UTp eğrisi doğrulanmadı, dokunma gerilimi kontrol edilemedi": "Malla de puesta a tierra: la curva UTp no está validada, no se pudo verificar la tensión de contacto",
+  "Çatı sınırı kendini kesiyor: korunan alan hesaplanamadı": "El contorno de la cubierta se cruza consigo mismo: no se pudo calcular el área protegida",
+  "Ik min, Ik maks değerinden büyük olamaz": "Ik mín no puede ser mayor que Ik máx",
+  " — kontrol edilemedi: UTp eğrisi doğrulanmadı ya da hatalı": " — no se pudo verificar: la curva UTp no está validada o es errónea"
+}

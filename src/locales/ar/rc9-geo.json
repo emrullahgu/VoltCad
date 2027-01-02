@@ -191,5 +191,9 @@
   "Sırada iki kez yazılan nokta: {list}": "نقاط مكتوبة مرتين في الترتيب: {list}",
   "Parsel için en az 3 köşe gerekir": "تتطلب قطعة الأرض 3 أركان على الأقل",
   "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "القائمة تنغلق عند النقطة الأولى والحد لا يتقاطع مع نفسه",
-  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "أرقام النقاط ذات الرمز \"{code}\" متتالية والحد لا يتقاطع مع نفسه"
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "أرقام النقاط ذات الرمز \"{code}\" متتالية والحد لا يتقاطع مع نفسه",
+  "sınır bir köşede kendini kesiyor; alan belirsiz": "الحد يقطع نفسه عند أحد الرؤوس؛ المساحة ملتبسة",
+  "Üçten fazla koordinat bileşeni var": "يوجد أكثر من ثلاثة مكونات للإحداثيات",
+  "Sınır kendini ya da başka bir sınırı kesiyor: alan hesaplanamadı": "الحد يقطع نفسه أو حدًا آخر: تعذر حساب المساحة",
+  "Kesişme denetimi bitirilemedi: alan hesaplanamadı": "تعذر إكمال فحص التقاطع: تعذر حساب المساحة"
 }

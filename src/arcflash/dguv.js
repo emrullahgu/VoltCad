@@ -17,7 +17,7 @@
 //   Muhafaza içi ark ("arc-in-a-box") için Ek D yaklaşık 3 kat çarpan önerir (isteğe bağlı, açıkça etiketlenir).
 import G from '../../data/arcflash/dguv-203-077.json' with { type: 'json' };
 import { D_MAX_MM, J_PER_CAL } from './ieee1584.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, fmtNum } from '../i18n.js';
 
 export const DGUV = G;
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -45,10 +45,12 @@ export function upgradeDguvSettings(raw) {
   return { ...raw, classes, rev: DGUV_REV, kOpen: d.kOpen, kBox: d.kBox, kT: d.kT };
 }
 
-/** kP üst sınır yaklaşımı a/(R/X)^b; R/X geçersizse null */
+/** Ark gücü kaynağın verebileceğinin (S"k/2) üstüne çıkamaz */
+export const KP_MAX = 0.5;
+/** kP üst sınır yaklaşımı a/(R/X)^b, en çok 0,5; R/X geçersizse null */
 export function kPof(RX, s = defaultDguvSettings()) {
   if (!fin(RX) || RX <= 0) return null;
-  return s.kPa / RX ** s.kPb;
+  return Math.min(KP_MAX, s.kPa / RX ** s.kPb);
 }
 
 /**
@@ -82,6 +84,8 @@ export function dguvAssess(p) {
     return { key: c.key, label: c.label, W_LP_kJ: c.W_LP_kJ, W_LBaeq_kJ: W, pass: W_LB <= W ? (near ? null : true) : false };
   });
   if (a < s.a_test_mm - 1e-9) warnings.push(t('a = {a} mm < {a_test} mm: bağıntı yalnız a ≥ {a_test} mm için verilmiştir', { a, a_test: s.a_test_mm }));
+  if (fin(p.kP) && p.kP > KP_MAX) warnings.push(t('Girilen kP = {v} olanaksız: ark gücü kısa devre gücünün yarısını aşamaz (kP ≤ 0,5)', { v: fmtNum(p.kP, 3) }));
+  else if (!(fin(p.kP) && p.kP > 0) && kP === KP_MAX) warnings.push(t('R/X = {v} çok düşük: kP üst sınırı 0,5 alındı, R/X değerini denetleyin', { v: fmtNum(+p.RX, 4) }));
   const pick = classes.find((c) => c.pass)?.key ?? null;
   if (classes.every((c) => c.pass === false)) warnings.push(t('Hiçbir kutu testi sınıfı beklenen ark enerjisini karşılamıyor — teknik / örgütsel önlem gerekir'));
   const unverified = !s.verified || s.classes.some((c) => c.verified === false);

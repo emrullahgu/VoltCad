@@ -256,6 +256,49 @@ export function findCrossings(rings, { maxTests = 2e8, maxHits = 200 } = {}) {
   return { hits, finished: true, tests };
 }
 
+/**
+ * Tek-çift kuralıyla alan (bir noktayı tek sayıda halka sarıyorsa içeridedir). Kenarlar köşeler dışında kesişmemelidir;
+ * iş sınırı aşılırsa NaN.
+ */
+function evenOddArea(rings, maxWork = 5e7) {
+  const [ox, oy] = rings[0][0], E = [], ys = [];
+  for (const r of rings) r.forEach((a, i) => {
+    const b = r[(i + 1) % r.length], [p, q] = a[1] < b[1] ? [a, b] : [b, a];
+    ys.push(a[1] - oy);
+    if (p[1] < q[1]) E.push([p[1] - oy, q[1] - oy, p[0] - ox, (q[0] - p[0]) / (q[1] - p[1])]);
+  });
+  E.sort((a, b) => a[0] - b[0]); ys.sort((a, b) => a - b);
+  let active = [], k = 0, sum = 0, work = 0;
+  for (let i = 0; i + 1 < ys.length; i++) {
+    const y0 = ys[i], y1 = ys[i + 1];
+    if (!(y1 > y0)) continue;
+    while (k < E.length && E[k][0] <= y0) active.push(E[k++]);
+    active = active.filter((e) => e[1] > y0);
+    if ((work += active.length) > maxWork) return NaN;
+    const y = (y0 + y1) / 2, xs = active.map((e) => e[2] + (y - e[0]) * e[3]).sort((a, b) => a - b);
+    for (let j = 0; j + 1 < xs.length; j += 2) sum += (xs[j + 1] - xs[j]) * (y1 - y0);
+  }
+  return sum;
+}
+/**
+ * Halkaların sınırı kesişiyor mu: 'cross' (kesişiyor ya da bir bölgeyi iki kez sarıyor: alan belirsiz), 'unfinished' (denetim bitmedi), null.
+ * Köşede kesişme findCrossings'te yalnız değmedir; değme varsa işaretli alan, tek-çift kuralının alanıyla karşılaştırılır.
+ * @param {{points, hole}[]} rings   @param {{hits, finished}} found findCrossings sonucu
+ */
+export function crossState(rings, found = findCrossings(rings.map((r) => r.points))) {
+  if (found.hits.some((h) => h.kind === 'cross')) return 'cross';
+  if (!found.finished) return 'unfinished';
+  if (!found.hits.length) return null;
+  let net = 0, sum = 0, size = 0, len = 0;
+  for (const { points: p, hole } of rings) {
+    const a = Math.abs(signedArea(p));
+    net += hole ? -a : a; sum += a;
+    p.forEach((q, i) => { const o = p[(i + 1) % p.length]; len += Math.hypot(o[0] - q[0], o[1] - q[1]); size = Math.max(size, Math.abs(q[0]), Math.abs(q[1])); });
+  }
+  const area = evenOddArea(rings.map((r) => r.points));
+  return Number.isNaN(area) ? 'unfinished' : Math.abs(area - net) > 1e-9 * sum + 32 * Number.EPSILON * size * len ? 'cross' : null;
+}
+
 /** Çokgen nesnesinin denetimi: yinelenen köşe, kesişme, değme, dışarıda kalan delik, iç içe aynı tür halka. Sorunları out'a yazar, veriyi değiştirmez. */
 export function checkRings(rings, out, place, feature) {
   const pts = rings.map((r) => r.points);
@@ -271,6 +314,8 @@ export function checkRings(rings, out, place, feature) {
     else if (h.kind === 'overlap') out.warn('overlap', t('kenarlar üst üste: {a} ile {b} (halka.köşe), yer {x}, {y}', v), place, feature);
     else out.info('touch', t('sınır kendine değiyor: kenar {a} ile {b} (halka.köşe), yer {x}, {y}', v), place, feature);
   }
+  // Kesişen kenar yokken sınır bir köşede kendini kesebilir
+  if (finished && hits.length && !hits.some((h) => h.kind === 'cross') && crossState(rings, { hits, finished }) && ringsNested(rings)) out.warn('crossing', t('sınır bir köşede kendini kesiyor; alan belirsiz'), place, feature);
   if (!finished) out.warn('check-stopped', t('Kesişme denetimi bitirilemedi: çok fazla kenar ya da kesişme var'), place, feature);
   if (rings.length < 2) return;
   const info = pts.map(ringInfo), parts = new Map(); // parça → { outer, holes } (halka sıraları)
@@ -307,6 +352,7 @@ export function checkRange(out, sys) {
     return Number.isFinite(lat) && (sys.kind !== 'tm' || (Math.abs(lon - sys.cm) <= sys.width / 2 + 1 && lat >= lats[0] && lat <= lats[1]));
   };
   out.res.features.forEach((f, i) => {
+    if (![f.rings?.map((r) => r.points), f.lines, [f.points]].some((l) => l?.some((p) => p?.length))) return; // noktası olmayan nesne: denetlenecek değer yok
     let bad = null, swap = false, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     each(f, (p) => {
       if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1];
