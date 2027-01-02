@@ -1,0 +1,8 @@
+{
+  "\"{v}\" binlik mi ondalık mı belli değil: {a} ya da {b} yazın": "قد يعني \"{v}\" آلافًا أو كسورًا عشرية: اكتب {a} أو {b}",
+  "\"{v}\" sayısını binlik ayracı olmadan yazın": "اكتب \"{v}\" من دون فاصل الآلاف",
+  "{n}. satır: {why}": "السطر {n}: {why}",
+  "okunan parseller ve vaziyet planı": "قطع الأرض المستوردة ومخطط الموقع",
+  "çapraz kontrol işaretleri ve alanları": "علامات الفحص المتقاطع ومناطقه",
+  "VAZIYET ile planı yeniden yerleştirin": "ضع المخطط من جديد باستخدام VAZIYET"
+}

@@ -377,7 +377,7 @@ function fileSaveDialog(e, name0, data, mime) {
       H0.h('p', { class: 'muted' }, t('Dosya: {name} ({v} KB). Konumu siz seçersiniz.', { name, v: Math.ceil((payload.length || 0) / 1024) })),
       H0.h('div', { class: 'actions' }, btn(t('Vazgeç'), () => { resolve(false); close(); }), btn(t('Kaydet…'), async () => {
         close();
-        try { const ext = name.split('.').pop(); const r = await H0.saveBlob(name, payload, typeof mime === 'string' && /^[a-z]+\/[a-z0-9.+-]+$/i.test(mime) ? mime : 'text/plain', [{ name: ext.toUpperCase(), extensions: [ext] }]); logLine(e, t('Dosya kaydedildi: {name}', { name })); resolve(!!r); } catch (err) { toast(err.message, true); resolve(false); }
+        try { const ext = name.split('.').pop(); const r = await H0.saveBlob(name, payload, typeof mime === 'string' && /^[a-z]+\/[a-z0-9.+-]+$/i.test(mime) ? mime : 'text/plain', [{ name: ext.toUpperCase(), extensions: [ext] }]); if (r !== null) logLine(e, t('Dosya kaydedildi: {name}', { name })); resolve(!!r); } catch (err) { toast(err.message, true); resolve(false); }
       }, 'btn primary')));
   }).then((v) => !!v);
 }

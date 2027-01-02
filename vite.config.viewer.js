@@ -22,7 +22,7 @@ import { defineConfig, loadEnv } from 'vite';
 import preloadMain from './tools/vite-preload-main.mjs';
 import { serviceWorker } from './vite.config.js';
 import { viewerLocales } from './tools/viewer-locales.mjs';
-import { rewriteExtGlob, dropElReport, dropPanelUi, viewerImports, lateViolations, startupChunks, orphanWorkers, bundleViolations, viewerWebManifest, isExcludedPublic, VIEWER_EXCLUDED_EXT, VIEWER_EXCLUDED_PUBLIC } from './src/viewer/manifest.js';
+import { rewriteExtGlob, viewerImports, lateViolations, startupChunks, orphanWorkers, bundleViolations, viewerWebManifest, isExcludedPublic, VIEWER_EXCLUDED_EXT, VIEWER_EXCLUDED_PUBLIC } from './src/viewer/manifest.js';
 import { removeEmbindCodegen, removeGlobalFallback, codegenViolations } from './src/viewer/noeval.js';
 import { injectCsp } from './src/viewer/csp.js';
 import { makeViewerConfig, placeholdersInUse } from './src/viewer/config.js';
@@ -64,9 +64,9 @@ function noSolver() {
   };
 }
 
-/** Derlemedeki kaynak değişiklikleri (dil süzgeci de aynısını görür): eklenti glob'u, elektrik hesap raporu, pano ve metraj pencereleri, geç yüklenen / düşürülen içe aktarmalar. */
+/** Derlemedeki kaynak değişiklikleri (dil süzgeci de aynısını görür): eklenti glob'u ve geç yüklenen / düşürülen içe aktarmalar (VIEWER_IMPORTS). */
 export function viewerSource(code, file) {
-  const out = file === MAIN ? rewriteExtGlob(dropPanelUi(dropElReport(code))) : code;
+  const out = file === MAIN ? rewriteExtGlob(code) : code;
   return file.startsWith(ROOT) ? viewerImports(out, file.slice(ROOT.length)) : out;
 }
 

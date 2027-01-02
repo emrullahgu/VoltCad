@@ -78,7 +78,7 @@ registerPack({
 
 // ---------------- yazdırmadan önce ----------------
 /** Çizimdeki sonuç, yazı ya da şemanın eskidiğini (ya da güncelliğinin bilinmediğini) söyleyen kurallar */
-export const STALE_CODES = new Set(['PANO.CIZIMESKI', 'PANO.SEMAESKI', 'PROT.CIZIMESKI', 'METRAJ.CIZIMESKI', 'GES.CIZIMESKI', 'AYDG.BAYAT', 'ARC.LABEL', 'LPS.STALE', 'PVE.SLD']);
+export const STALE_CODES = new Set(['PANO.CIZIMESKI', 'PANO.SEMAESKI', 'PROT.CIZIMESKI', 'METRAJ.CIZIMESKI', 'GES.CIZIMESKI', 'AYDG.BAYAT', 'ARC.LABEL', 'LPS.STALE', 'PVE.SLD', 'VAZIYET.CIZIMESKI']);
 /** Yazdırma uyarısı ('' : hepsi güncel). Kapatılmış ve yok sayılmış bulgular sayılmaz */
 registry.staleDrawing = () => {
   const H = getHost(), doc = H?.modelDoc, project = H?.project?.() || null;

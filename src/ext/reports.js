@@ -134,7 +134,7 @@ export async function exportBook(H = getHost()) {
   H.busy?.(true, t('Rapor kitabı hazırlanıyor…'));
   try {
     const { bytes, book, warns } = await makeBook(H);
-    await H.saveBlob(`${baseName(H)}_raporlar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+    if (await H.saveBlob(`${baseName(H)}_raporlar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]) === null) return;
     H.toast([t('Rapor kitabı: {pages} sayfa, {parts} bölüm (yer imleri ve iç bağlantılarla)', { pages: book.pageCount, parts: book.parts.length }), ...warns].join('\n'), warns.length > 0); // uyarılar kayıt penceresinden sonra
   } finally { H.busy?.(false); }
 }
@@ -145,7 +145,7 @@ export function makeXlsx(H = getHost(), forms = pickedForms()) {
 }
 export async function exportXlsx(H = getHost(), forms = pickedForms()) {
   const bytes = makeXlsx(H, forms);
-  await H.saveBlob(`${baseName(H)}_raporlar.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]);
+  if (await H.saveBlob(`${baseName(H)}_raporlar.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]) === null) return;
   H.toast(tn('XLSX: {n} rapor (her biri ayrı sayfa)', forms.length));
 }
 export async function exportCsv(H, form) {

@@ -251,11 +251,11 @@ async function saveTable(H, source0, profile, fmt, value = null, layer = null) {
   const { src: source, formula } = exportView(source0, layer);
   if (fmt === 'xlsx') {
     const bytes = exportWorkbook(source, profile, { value, formula });
-    await H.saveBlob(`${base}.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]);
+    if (await H.saveBlob(`${base}.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]) === null) return;
   } else if (fmt === 'csv') {
-    await H.saveBlob(`${base}.csv`, exportCsv(source, profile, { value }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
+    if (await H.saveBlob(`${base}.csv`, exportCsv(source, profile, { value }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) === null) return;
   } else {
-    await H.saveBlob(`${base}.txt`, '﻿' + exportTsv(source, profile, { value }), 'text/plain', [{ name: t('Sekmeli metin (ATTOUT)'), extensions: ['txt'] }]);
+    if (await H.saveBlob(`${base}.txt`, '﻿' + exportTsv(source, profile, { value }), 'text/plain', [{ name: t('Sekmeli metin (ATTOUT)'), extensions: ['txt'] }]) === null) return;
   }
   H.toast(t('{n} satır dışa aktarıldı ({fmt}, profil: {profile})', { n: source.rows.length, fmt: fmt.toUpperCase(), profile: profile.name }));
 }

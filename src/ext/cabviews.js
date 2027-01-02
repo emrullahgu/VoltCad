@@ -361,7 +361,7 @@ async function openDialog(mode) {
 export async function saveNcDxf(pn) {
   const H = getHost();
   const R = ncDxfFor(pn);
-  await H.saveBlob(R.name, R.text, 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]);
+  if (await H.saveBlob(R.name, R.text, 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]) === null) return R;
   H.toast?.(t('NC DXF: {holes} delik, {cuts} kesim{v} (G-code değildir)', { holes: R.N.summary.holes, cuts: R.N.summary.cuts, v: R.N.warnings.length ? t(' — {length} uyarı', { length: R.N.warnings.length }) : '' }));
   return R;
 }

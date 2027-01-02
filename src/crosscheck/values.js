@@ -305,7 +305,7 @@ export function dissect(text) {
     }
     const take = (k, fn, re) => { const v = fn(F); if (v?.v != null || v?.conf === UNREADABLE) { r[k] = { ...v, text: s.trim() }; if (re) blank(re); } };
     take('L', parseLength, LEN);
-    blank(new RegExp(`(?:%\\s*E|DU|E%)\\s*=\\s*%?${NUM}`));
+    blank(new RegExp(`(?:%\\s*E|DU|E%)\\s*=\\s*%?${NUM}(?:\\s*L[123](?![A-Z0-9]))?`, 'g')); // "%e=1,2 L2": en yüklü fazın düşümü, çıkışın fazı değil
     take('P', parsePower, POWER);
     take('rcd', parseRcd);
     take('breaker', parseBreaker);

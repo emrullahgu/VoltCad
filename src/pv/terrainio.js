@@ -6,7 +6,7 @@
 // Okunamayan hiçbir satır sessizce atlanmaz: satır numarası ve nedeniyle `bad` listesindedir.
 import { t } from '../i18n.js';
 import { parseXml } from '../catalog-import.js';
-import { grouped, groupedWhy, decimalJudge } from './numgroup.js';
+import { grouped, groupedWhy, groupedValue, commaWins, decimalJudge } from './numgroup.js';
 
 /** Dosya baytları → metin: UTF-16 (BOM'lu), UTF-8 (kesin), olmazsa windows-1254 (main.js decodeText kuralı) */
 export function decodeTerrainText(buffer) {
@@ -21,7 +21,8 @@ export function decodeTerrainText(buffer) {
 const linesOf = (text) => String(text ?? '').replace(/^\uFEFF/, '').replace(/\x1A/g, '').split(/\r\n|\r|\n/); // \x1A: DOS dosya sonu
 /** Sayı kuralı importPoints ile aynıdır: ondalık ',' ya da '.', binlik ayraç yok. Sayı değilse null */
 const num = (s) => { const q = s.replace(',', '.'); return /^[-+]?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(q) && Number.isFinite(+q) ? +q : null; };
-const numCount = (r) => r.reduce((n, c) => n + (num(c) != null), 0);
+const near = (s) => num(s) ?? groupedValue(s); // sütun bulmada binlik ayraçlı sayı da sayıdır; satırı okurken reddedilir
+const numCount = (r) => r.reduce((n, c) => n + (near(c) != null), 0);
 const isInt = (s) => /^\d+$/.test(s);
 
 function cellsOf(line, sep) {
@@ -49,7 +50,7 @@ function sepOf(lines) {
     if (!/\d/.test(l)) continue;
     const s = l.trim(); n++;
     if (s.includes(';')) semi++; else if (s.includes('\t')) tab++;
-    else if (/\s/.test(s) && !(s.includes(',') && numCount(cellsOf(s, ',')) > numCount(cellsOf(s, ' ')))) space++; else comma++;
+    else if (/\s/.test(s) && !commaWins(cellsOf(s, ' '), cellsOf(s, ','), numCount)) space++; else comma++;
   }
   if (semi + tab > n / 2) return semi >= tab ? ';' : '\t';
   return space >= comma && space > 0 ? ' ' : ',';
@@ -76,7 +77,7 @@ function mixedOrder(data, coord) {
   for (let i = 0; i < coord.length; i++) for (let j = i + 1; j < coord.length; j++) {
     const a = coord[i].c, b = coord[j].c;
     let en = 0, ne = 0;
-    for (const r of data) { const p = num(r[a] ?? ''), q = num(r[b] ?? ''); if (p == null || q == null) continue; if (eastZone(p) >= 0 && isNorth(q)) en++; else if (isNorth(p) && eastZone(q) >= 0) ne++; }
+    for (const r of data) { const p = near(r[a] ?? ''), q = near(r[b] ?? ''); if (p == null || q == null) continue; if (eastZone(p) >= 0 && isNorth(q)) en++; else if (isNorth(p) && eastZone(q) >= 0) ne++; }
     if (en && ne && en + ne >= 0.95 * data.length) return en >= ne ? [a, b] : [b, a];
   }
   return null;
@@ -92,14 +93,17 @@ export function sniffPoints(text) {
   const rows = lines.map((l) => cellsOf(l, sep)), isData = (r) => numCount(r) >= 2;
   const first = rows.findIndex(isData), data = rows.filter(isData), sample = rows.slice(0, 8);
   const cols = Math.min(30, [...sample, ...data].reduce((m, r) => Math.max(m, r.length), 0));
-  const out = (map, sure, why) => ({ sep, cols, header: first > 0, sample, map, sure, why: !(map.x != null && sure) && rows.some((r) => r.some(grouped)) ? groupedWhy() : why });
+  const out = (map, sure, why) => {
+    sure = sure && !rows.some((r) => grouped(r[map.x]) || grouped(r[map.y])); // sütun belli, ama satırları alınmayacak
+    return { sep, cols, header: first > 0, sample, map, sure, why: !(map.x != null && sure) && rows.some((r) => r.some(grouped)) ? groupedWhy() : why };
+  };
   if (first < 0) return out({}, false, t('dosyada koordinat satırı bulunamadı'));
   const R = data.length;
   const st = Array.from({ length: cols }, (_, c) => {
     const s = { c, full: 0, num: 0, int: 0, east: 0, north: 0, uniq: false }, seen = new Set();
     for (const r of data) {
       const q = r[c]; if (!q) continue;
-      s.full++; const v = num(q); if (v == null) continue;
+      s.full++; const v = near(q); if (v == null) continue;
       s.num++; if (isInt(q)) s.int++; if (eastZone(v) >= 0) s.east++; if (isNorth(v)) s.north++; seen.add(v);
     }
     s.uniq = seen.size === s.num;
@@ -165,7 +169,7 @@ export function readPoints(text, map, { sep, header = false, k = 1 } = {}) {
   const S = sep || sepOf(L.slice(0, 5000)), last = Math.max(...used), at = [];
   const bad = (i, why) => res.bad.push({ line: i + 1, text: L[i].trim().slice(0, 200), why });
   const cells = L.map((l) => (l.trim() ? cellsOf(l, S) : null)), koor = (c) => [c[M.x], c[M.y], M.z == null ? '' : c[M.z]];
-  const J = S === ',' ? null : decimalJudge(cells.filter((c) => c && numCount(c) + c.filter(grouped).length >= 2).map(koor), 9000 / k); // virgül ayraçlı dosyada nokta ondalıktır
+  const J = S === ',' ? null : decimalJudge(cells.filter((c) => c && numCount(c) >= 2).map(koor), 9000 / k); // virgül ayraçlı dosyada nokta ondalıktır
   if (J?.note) res.note = J.note;
   for (let i = 0; i < L.length; i++) {
     const c = cells[i]; if (!c) continue;

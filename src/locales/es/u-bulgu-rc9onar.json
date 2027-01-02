@@ -1,0 +1,8 @@
+{
+  "\"{v}\" binlik mi ondalık mı belli değil: {a} ya da {b} yazın": "\"{v}\" puede indicar miles o decimales: escriba {a} o {b}",
+  "\"{v}\" sayısını binlik ayracı olmadan yazın": "escriba \"{v}\" sin separador de miles",
+  "{n}. satır: {why}": "línea {n}: {why}",
+  "okunan parseller ve vaziyet planı": "parcelas importadas y plano de emplazamiento",
+  "çapraz kontrol işaretleri ve alanları": "marcas y áreas de la comprobación cruzada",
+  "VAZIYET ile planı yeniden yerleştirin": "Vuelva a colocar el plano con VAZIYET"
+}

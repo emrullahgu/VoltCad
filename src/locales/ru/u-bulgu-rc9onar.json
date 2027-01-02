@@ -1,0 +1,8 @@
+{
+  "\"{v}\" binlik mi ondalık mı belli değil: {a} ya da {b} yazın": "«{v}» может означать тысячи или десятичную дробь: напишите {a} или {b}",
+  "\"{v}\" sayısını binlik ayracı olmadan yazın": "напишите «{v}» без разделителя тысяч",
+  "{n}. satır: {why}": "строка {n}: {why}",
+  "okunan parseller ve vaziyet planı": "загруженные участки и план участка",
+  "çapraz kontrol işaretleri ve alanları": "отметки и области перекрёстной проверки",
+  "VAZIYET ile planı yeniden yerleştirin": "Разместите план заново командой VAZIYET"
+}

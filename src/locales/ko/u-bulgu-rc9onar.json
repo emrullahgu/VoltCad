@@ -1,0 +1,8 @@
+{
+  "\"{v}\" binlik mi ondalık mı belli değil: {a} ya da {b} yazın": "\"{v}\"의 구분 기호가 천 단위인지 소수점인지 알 수 없습니다: {a} 또는 {b}(으)로 쓰십시오",
+  "\"{v}\" sayısını binlik ayracı olmadan yazın": "\"{v}\"을(를) 천 단위 구분 기호 없이 쓰십시오",
+  "{n}. satır: {why}": "{n}행: {why}",
+  "okunan parseller ve vaziyet planı": "가져온 필지와 배치도",
+  "çapraz kontrol işaretleri ve alanları": "교차 검사 표시와 영역",
+  "VAZIYET ile planı yeniden yerleştirin": "VAZIYET로 배치도를 다시 배치하십시오"
+}

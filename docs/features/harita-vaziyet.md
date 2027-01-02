@@ -8,7 +8,7 @@ GeoJSON, KML, KMZ veya SHP seçin. SHP ile aynı adlı DBF, PRJ ve CPG dosyalar�
 
 GeoJSON dosyasında aynı nesnede bir ad iki kez yazılmışsa yalnız son değer okunur ve pencere bunu yazar. Ada, parsel, il, ilçe, mahalle, geometri ya da koordinat sistemi iki farklı değerle yazılmışsa parsel çizime işlenmez; önce dosyayı düzeltin.
 
-Tek bir sınırı yapıştırmak için her satıra **Y (sağa) X (yukarı)** yazın. Değerleri boşluk veya noktalı virgülle ayırın. Ondalık ayıracı virgül veya nokta olabilir. Son köşe ilkine bağlanır. Ada ve parsel numarasını yazabilirsiniz.
+Tek bir sınırı yapıştırmak için her satıra **Y (sağa) X (yukarı)** yazın. Değerleri boşluk veya noktalı virgülle ayırın. Ondalık ayıracı virgül veya nokta olabilir. Binlik ayraçlı sayı (482.000,92) alınmaz. "1.100" gibi bin yüz mü, bir virgül bir mi olduğu belli olmayan sayıda ARAZIOKU ve COORDIN ile aynı kural geçerlidir: karar öteki satırlardan verilir, verilemezse pencere satırı ve nedeni yazar. Son köşe ilkine bağlanır. Ada ve parsel numarasını yazabilirsiniz.
 
 Önizlemede il, ilçe, mahalle, ada, parsel, alan ve okuma iletilerini inceleyin. Sistem belirsizse kaynak sistemi ve eksen sırasını seçin. Adaylar koordinatlardan yapılan tahminlerdir. Yerel düzlem seçeneği metre cinsinden yerel koordinatlar içindir.
 
@@ -26,4 +26,4 @@ Köşe tablosunda her kenarın yaklaşma mesafesini metre olarak girin. Sıfır 
 
 Nokta, çizgi ve düz kenarlı çoklu çizgilerin parsel sınırına en yakın uzaklığı ölçülür. Eğriler ve bloklar için “kontrol edilemedi” gösterilir. Uzaklıklar düzlem üzerindedir. Planı yenilerken önceki planda ölçülen nesneler de ölçülür; istemiyorsanız işaretini kaldırın.
 
-Önizleme sonrasında Çizime işle ile ağı, kuzey okunu, ölçek çubuğunu, kenar yazılarını, köşe tablosunu ve sonuçları yerleştirin. Sınır değişince plan güncelliğini yitirir. Yeni kenarları ve mesafeleri kontrol edin. Yeniden yerleştirme yalnız bu parselin önceki çıktısını değiştirir. Çıktının kopyaları ve parçalanmış (EXPLODE) parçaları silinmez; sayıları pencerede yazar. Her iki komutta da yerleşimi tek adımda geri alabilirsiniz.
+Önizleme sonrasında Çizime işle ile ağı, kuzey okunu, ölçek çubuğunu, kenar yazılarını, köşe tablosunu ve sonuçları yerleştirin. Sınır ya da ölçülen nesne değişince plan güncelliğini yitirir; MESAJLAR bunu yazar, yazdırmadan önce de uyarı çıkar. Yeni kenarları ve mesafeleri kontrol edin. Yeniden yerleştirme yalnız bu parselin önceki çıktısını değiştirir. Çıktının kopyaları ve parçalanmış (EXPLODE) parçaları silinmez; sayıları pencerede yazar. Her iki komutta da yerleşimi tek adımda geri alabilirsiniz.

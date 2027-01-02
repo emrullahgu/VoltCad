@@ -1,0 +1,8 @@
+{
+  "\"{v}\" binlik mi ondalık mı belli değil: {a} ya da {b} yazın": "\"{v}\" can mean thousands or decimals: write {a} or {b}",
+  "\"{v}\" sayısını binlik ayracı olmadan yazın": "write \"{v}\" without a thousands separator",
+  "{n}. satır: {why}": "line {n}: {why}",
+  "okunan parseller ve vaziyet planı": "imported parcels and site plan",
+  "çapraz kontrol işaretleri ve alanları": "cross-check marks and areas",
+  "VAZIYET ile planı yeniden yerleştirin": "Place the plan again with VAZIYET"
+}

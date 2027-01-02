@@ -742,7 +742,7 @@ async function docDialog(ed) {
       try {
         const { bytes, book } = await makeEmergencyBook(H);
         const name = (H.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
-        await H.saveBlob(`${name}_acil_belgeler.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+        if (await H.saveBlob(`${name}_acil_belgeler.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]) === null) return;
         say(ed, tn('Acil aydınlatma belgeleri: {n} sayfa (armatür listesi, çalışma süresi/test profili, test kayıt defteri)', book.pageCount));
       } catch (err) { say(ed, err.message, true); } finally { H.busy?.(false); }
     };

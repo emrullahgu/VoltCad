@@ -105,7 +105,7 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
    - *geç yüklenen* (`to`): LISP yorumlayıcısı ve komut motoru (komut satırına ilk `(…)` ifadesi, paletteki betik), çizim karşılaştırma
      (`KARŞILAŞTIR`, `-KARŞILAŞTIR`), DXF yama yazıcısı (yalnız `DOSYARAPORU`). Vekil modüller: `src/viewer/latelisp.js`, `latecompare.js`,
      `latepatch.js`; komut bekleyişi `late.js`;
-   - *düşürülen* (`drop`): yalnız yasak komutların kullandığı DXF / Word yazıcıları, blok temizleme ve denetim, kural paketleri, kırpma
+   - *düşürülen* (`drop`): yalnız yasak komutların kullandığı DXF / Word yazıcıları, elektrik hesap raporu, PANO ve METRAJ pencereleri, hesap sekmesi, blok temizleme ve denetim, kural paketleri, kırpma
      yardımcıları, menü tanımları, yazı düzenleyicisi. Adları, çağrılınca modülü söyleyen hata verir.
 
    Bu parçalar `ek` önbellek grubundadır (*Ek araçlar*): komutla iner, ilk çizim açıldıktan sonra da çevrimdışı kullanım için arka planda

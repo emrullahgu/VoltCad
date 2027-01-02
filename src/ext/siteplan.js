@@ -1,8 +1,10 @@
 // VAZIYET — sınırların kaynağı canlı çizim, koordinatların kaynağı parselin yerleşim kaydıdır.
 import { registerAction, registerCommand, getHost } from '../ext-api.js';
+import { registerPack } from '../rules.js';
 import { t, fmtNum } from '../i18n.js';
 import { crsOf } from '../geo/crs.js';
 import { boxOf, checkRange, checkRings, makeResult, ringInfo, ringInside } from '../geo/common.js';
+import { fieldWhy } from '../pv/numgroup.js';
 import { TYPE_TR } from '../qprops.js';
 import { measureParcel, removeDuplicateVertices } from '../geo/parcel.js';
 import {
@@ -268,9 +270,10 @@ function siteFields(doc, parcel, selection, body, place) {
   const refresh = () => {
     const options = { scale: decimal(scale.value), step: decimal(step.value), deedArea: decimal(deed.value),
       north: north.value, setbacks: distances.map(r => r.map(v => decimal(v.value))) };
-    // 1.000 → 1:1 olurdu
+    // 1.000 → 1:1, 1.250 m² → 1,25 m² olurdu
+    const why = [[deed, saved?.deedArea], [step, saved?.step]].map(([el, v]) => (el.value === String(v) ? '' : fieldWhy(el.value))).find(Boolean);
     plan = /^\d{1,3}(?:[.,]\d{3})+$/.test(scale.value.trim()) ? fail(t('Ölçek paydasını binlik ayırıcı kullanmadan yazın (ör. 1000)'))
-      : previewSite(doc, parcel, options, keep.checked ? [...selected, ...earlier] : selected);
+      : why ? fail(why) : previewSite(doc, parcel, options, keep.checked ? [...selected, ...earlier] : selected);
     submit.disabled = !plan.ok;
     result.replaceChildren(...(plan.ok ? plan.report : [plan.problem]).map(text => h('div', {}, text)));
   };
@@ -316,6 +319,24 @@ export function siteDialog(ed) {
     picker.onchange();
   });
 }
+
+// MESAJLAR ve yazdırma uyarısı (placed.js STALE_CODES) pencereyle aynı yargıyı verir. Çıktısı silinmiş plan çizimde değildir.
+registerPack({
+  id: 'vaziyet', name: t('Vaziyet planı'), version: '1.0', builtin: true, rules: [{
+    code: 'VAZIYET.CIZIMESKI', scope: 'project', severity: 'warning', title: t('Vaziyet planı güncel değil'), fix: t('VAZIYET ile planı yeniden yerleştirin'), fixCmd: 'VAZIYET',
+    check: (_, ctx) => {
+      const { plans = [], parcels = [] } = ctx.project?.ext?.geomap || {};
+      if (!ctx.doc || !plans.length) return [];
+      const items = lookup(ctx.doc);
+      return plans.flatMap(p => {
+        const parcel = parcels.find(q => q.id === p.parcel) || p.drawn;
+        const uid = p.output.find(u => items.get(u)?.entity.geoPlan === p.parcel);
+        if (!parcel || !uid || !siteStale(ctx.doc, parcel)) return [];
+        return [{ key: `vaziyet|${p.parcel}`, refs: { uids: [uid] }, message: parcel.title + ': ' + t('Vaziyet planı güncel değil') }];
+      });
+    },
+  }],
+});
 
 geoTag('geoPlan', t('Vaziyet planı'));
 registerCommand(['VAZIYET', 'VAZİYET', 'SITEPLAN'], 'siteplan');

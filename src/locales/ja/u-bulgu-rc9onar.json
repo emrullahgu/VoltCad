@@ -1,0 +1,8 @@
+{
+  "\"{v}\" binlik mi ondalık mı belli değil: {a} ya da {b} yazın": "「{v}」は桁区切りか小数点か判断できません: {a} または {b} と書いてください",
+  "\"{v}\" sayısını binlik ayracı olmadan yazın": "「{v}」は桁区切りなしで書いてください",
+  "{n}. satır: {why}": "{n} 行目: {why}",
+  "okunan parseller ve vaziyet planı": "読み込んだ区画と配置図",
+  "çapraz kontrol işaretleri ve alanları": "相互チェックの印と範囲",
+  "VAZIYET ile planı yeniden yerleştirin": "VAZIYET で配置図を配置し直してください"
+}

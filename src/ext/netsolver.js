@@ -63,7 +63,7 @@ export function currentVcnet({ mode = null, results = true } = {}) {
 async function saveOne(base, fmt, V) {
   const H = getHost();
   const e = exportNet(fmt, V);
-  await H.saveBlob(`${base}.${e.ext}`, e.text, e.mime, [{ name: e.label, extensions: [e.ext] }]);
+  return await H.saveBlob(`${base}.${e.ext}`, e.text, e.mime, [{ name: e.label, extensions: [e.ext] }]) !== null;
 }
 
 // ---------------- AGEXPORT ----------------
@@ -106,8 +106,9 @@ export async function exportDialog() {
   if (getHost()?.project?.()) { const raw = extData(KEY, {}); Object.assign(raw, res); persist(); }
   const c = currentVcnet({ mode: res.mode, results: res.results });
   if (!c) { H.toast(t('Ağ kurulamadı'), true); return; }
-  const fmts = res.format === 'all' ? Object.keys(NET_FORMATS) : [res.format];
-  for (const k of fmts) await saveOne(c.V.name, k, c.V);
+  const fmts = [];
+  for (const k of res.format === 'all' ? Object.keys(NET_FORMATS) : [res.format]) if (await saveOne(c.V.name, k, c.V)) fmts.push(k);
+  if (!fmts.length) return; // kayıt penceresinde vazgeçildi
   if (c.L && !c.L.converged && res.results) H.toast(t('Uyarı: yük akışı yakınsamadı — gömülü sonuçlar güvenilir değil'), true);
   else H.toast(t('Ağ dışa aktarıldı: {files}', { files: fmts.map((k) => NET_FORMATS[k].ext).join(', ') }));
 }

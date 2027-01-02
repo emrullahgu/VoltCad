@@ -1,0 +1,8 @@
+{
+  "\"{v}\" binlik mi ondalık mı belli değil: {a} ya da {b} yazın": "„{v}“ kann Tausender oder Dezimalen bedeuten: {a} oder {b} schreiben",
+  "\"{v}\" sayısını binlik ayracı olmadan yazın": "„{v}“ ohne Tausendertrennzeichen schreiben",
+  "{n}. satır: {why}": "Zeile {n}: {why}",
+  "okunan parseller ve vaziyet planı": "eingelesene Flurstücke und Lageplan",
+  "çapraz kontrol işaretleri ve alanları": "Markierungen und Bereiche der Kreuzprüfung",
+  "VAZIYET ile planı yeniden yerleştirin": "Den Plan mit VAZIYET neu platzieren"
+}

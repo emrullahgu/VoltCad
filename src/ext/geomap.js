@@ -1,7 +1,9 @@
 // PARSELOKU — yalnız seçilen dosyalar ve yapıştırılan metin. Gridde [sağa, yukarı], çizimde [x, y].
 import { registerAction, registerCommand, registerXdataField, extData, getHost } from '../ext-api.js';
+import { registerExtBlank } from '../extblank.js';
 import { newId } from '../editor.js';
 import { newUid } from '../uid.js';
+import { grouped, groupedWhy, decimalJudge, fieldWhy } from '../pv/numgroup.js';
 import { t, fmtNum } from '../i18n.js';
 import { readGeoJson } from '../geo/geojson.js';
 import { readKml, readKmz } from '../geo/kml.js';
@@ -21,6 +23,7 @@ const needsChoice = (r) => !r.crs || r.problems.some(p => p.code === 'axis' || p
 
 export const drawingUnit = doc => ({ 4: 'mm', 5: 'cm', 6: 'm' })[doc.units];
 export const geoStore = () => extData('geomap', { v: 1, parcels: [] });
+registerExtBlank('geomap', geoStore);
 /** Sınırı hâlâ çizimde olan kayıtlar. Silinen parselin kaydı Geri al için durur ama yeni okumayı bağlamaz */
 export function liveParcels(doc) {
   const uids = new Set([...doc.items.values()].map(it => it.e.uid));
@@ -35,17 +38,23 @@ export function decimal(value) {
 }
 
 function rows(text, count) {
-  const result = [];
+  const result = [], cells = [], lines = [];
   for (const [i, row] of text.split(/\r\n?|\n/).entries()) {
     if (!row.trim()) continue;
     if (result.length >= GEO_LIMITS.maxPoints) return fail(tooMany(GEO_LIMITS.maxPoints));
-    const values = row.trim().split(/\s*;\s*|\s+/).map(decimal);
+    const raw = row.trim().split(/\s*;\s*|\s+/), values = raw.map(decimal);
+    if (raw.some(grouped)) return fail(t('{n}. satır: {why}', { n: i + 1, why: groupedWhy() }));
     if (values.length !== count || !values.every(Number.isFinite)) {
       return fail(t('{n}. satırda koordinat eksik ya da geçersiz', { n: i + 1 }));
     }
     result.push(values);
+    for (let c = 0; c < count; c += 2) cells.push(raw.slice(c, c + 2));
+    lines.push(i + 1);
   }
-  return { ok: true, values: result };
+  // "1.100" bin yüz mü, bir virgül bir mi: ARAZIOKU ve COORDIN ile aynı kural
+  const J = decimalJudge(cells), at = cells.findIndex(r => J.why(r));
+  if (at >= 0) return fail(t('{n}. satır: {why}', { n: lines[Math.floor(at * 2 / count)], why: J.why(cells[at]) }));
+  return { ok: true, values: result, note: J.note };
 }
 
 export function readCoordinates(text, props = {}) {
@@ -53,6 +62,7 @@ export function readCoordinates(text, props = {}) {
   if (text.length > GEO_LIMITS.maxBytes) return out.fail('size', tooBig(text.length, GEO_LIMITS.maxBytes));
   const parsed = rows(text, 2);
   if (!parsed.ok) return out.fail('coordinate', parsed.problem);
+  if (parsed.note) out.info('decimal', parsed.note);
   const points = closeRing(parsed.values, out, '', 0);
   if (points) {
     const rings = [{ points, part: 0, hole: false }];
@@ -124,7 +134,7 @@ function datum(source, target, input) {
     const pairs = parsed.values.map(p => ({ from: p.slice(0, 2), to: p.slice(2) }));
     const fit = fitPlanar(pairs, direction);
     if (!fit.ok) return fit;
-    const notes = [...fit.notes, t('Karesel ortalama hata (m)') + ' ' + fmtNum(fit.rms, 4)];
+    const notes = [...(parsed.note ? [parsed.note] : []), ...fit.notes, t('Karesel ortalama hata (m)') + ' ' + fmtNum(fit.rms, 4)];
     if (fit.outlier) return fail(notes.join('\n'));
     return { ok: true, shift: fit.shift, notes, pairs };
   }
@@ -394,7 +404,9 @@ function importView(doc, body, result, place, back) {
   const origin = ['Y', 'X'].map(() => h('input', { type: 'text', size: 14 }));
   const originRow = h('div', {}, t('Çizimdeki sıfır noktası (m)'), ' ', geoField('Y', origin[0]), geoField('X', origin[1]), ' ', drawingUnit(doc));
   const submit = geoButton(t('Çizime işle'), () => {
-    if (preview?.ok) place(() => placeParcels(doc, preview, origin.map(el => decimal(el.value))));
+    if (!preview?.ok) return;
+    const why = fixed ? '' : origin.map(el => fieldWhy(el.value)).find(Boolean);
+    place(() => (why ? fail(why) : placeParcels(doc, preview, origin.map(el => decimal(el.value)))));
   }, true);
   let preview, shift, originFor;
   function refresh() {

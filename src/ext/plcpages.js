@@ -362,7 +362,7 @@ async function mimicDialog() {
   });
   if (!res) return;
   const r = runMimic(res, H);
-  await H.saveBlob(`${baseName(H)}_mimik.svg`, new Blob([r.svg], { type: 'image/svg+xml' }), 'image/svg+xml', [{ name: 'SVG', extensions: ['svg'] }]);
+  if (await H.saveBlob(`${baseName(H)}_mimik.svg`, new Blob([r.svg], { type: 'image/svg+xml' }), 'image/svg+xml', [{ name: 'SVG', extensions: ['svg'] }]) === null) return;
   H.toast(t('PLCMIMIK: {tags} etiket, {groups} grup{v}', { tags: r.tags, groups: r.groups, v: r.unbound ? t(' · {unbound} etiket akışa bağlanmadı', { unbound: r.unbound }) : '' }));
 }
 

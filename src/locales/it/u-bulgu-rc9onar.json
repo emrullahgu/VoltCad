@@ -1,0 +1,8 @@
+{
+  "\"{v}\" binlik mi ondalık mı belli değil: {a} ya da {b} yazın": "\"{v}\" può indicare migliaia o decimali: scrivere {a} o {b}",
+  "\"{v}\" sayısını binlik ayracı olmadan yazın": "scrivere \"{v}\" senza separatore delle migliaia",
+  "{n}. satır: {why}": "riga {n}: {why}",
+  "okunan parseller ve vaziyet planı": "particelle importate e planimetria di progetto",
+  "çapraz kontrol işaretleri ve alanları": "contrassegni e aree del controllo incrociato",
+  "VAZIYET ile planı yeniden yerleştirin": "Posizionare di nuovo la planimetria con VAZIYET"
+}

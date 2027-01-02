@@ -1,0 +1,8 @@
+{
+  "\"{v}\" binlik mi ondalık mı belli değil: {a} ya da {b} yazın": "无法判断“{v}”是千位还是小数：请写 {a} 或 {b}",
+  "\"{v}\" sayısını binlik ayracı olmadan yazın": "请不要在“{v}”中使用千位分隔符",
+  "{n}. satır: {why}": "第 {n} 行：{why}",
+  "okunan parseller ve vaziyet planı": "已导入的地块和总平面图",
+  "çapraz kontrol işaretleri ve alanları": "交叉检查的标记和区域",
+  "VAZIYET ile planı yeniden yerleştirin": "请用 VAZIYET 重新放置总平面图"
+}

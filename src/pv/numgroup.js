@@ -15,17 +15,25 @@ function decimalOf(s) {
   if (grouped(s)) return s.includes('.') && s.includes(',') ? /[.,](?=\d+$)/.exec(s)[0] : other[/[.,]/.exec(s)[0]];
   return /^[-+]?\d+([.,])\d+(?:[eE][-+]?\d+)?$/.exec(s)?.[1] ?? '';
 }
+/** Binlik ayraçlı sayının değeri ("482.000,92" → 482000.92), değilse null: yalnız hangi sütunun koordinat olduğunu bulmak içindir, satır yine alınmaz */
+export const groupedValue = (s) => { if (!grouped(s)) return null; const d = decimalOf(s); return +s.split(other[d]).join('').replace(d, '.'); };
+const inTm = (v) => v >= 3.9e6 && v <= 4.7e6, inEast = (v) => (v >= 1e5 && v <= 9e5) || (v >= 1e7 && v < 1e8 && v % 1e6 >= 1e5 && v % 1e6 <= 9e5);
+/** Yan yana iki sayı TM sağa ve yukarı değeri mi (sırası fark etmez): "482000;4420000;951" satırında ilk sayı nokta numarası değildir */
+export const tmPair = (a, b) => (inEast(a) && inTm(b)) || (inTm(a) && inEast(b));
+/** Hem boşluk hem virgül taşıyan satırı virgül mü böler: daha çok sayı verir ve boşlukla bölünce "4,419,999.50" gibi tek sayı parçalanmış olmaz. count: hücrelerdeki sayı adedi */
+export const commaWins = (space, comma, count) => comma.length > 1 && !space.some(grouped) && count(comma) > count(space);
+/** Sayı alanına yazılan "1.250": bin mi, bir mi belli değilse söylenecek cümle; değilse '' */
+export const fieldWhy = (s) => { s = String(s ?? '').trim(); return either(s) ? t('"{v}" binlik mi ondalık mı belli değil: {a} ya da {b} yazın', { v: s, a: s.replace(/[.,]/, ''), b: `${s}0` }) : grouped(s) ? t('"{v}" sayısını binlik ayracı olmadan yazın', { v: s }) : ''; };
 const one = (S) => (S.size === 1 ? [...S][0] : '');
 
 /**
  * İki türlü okunabilen sayılar ("1.100") için bütün dosyaya bakar: önce kendi sütunu, sonra öteki koordinatlar.
  * @param {string[][]} rows satırların [sağa, yukarı, kot] hücreleri (yazıldığı gibi)
  * @param {number} zMax dosya biriminde olanaklı en büyük kot; binlik okunuşu bunu aşan kot sütunu ondalıklıdır
- * @param {string[]} groups sütunu bilinmeyen binlik ayraçlı sayılar
  * @returns {{why: (row: string[]) => string|null, note: string}} why: satırın alınmama nedeni; note: işareti belirsiz ama her
  *   koordinatı noktalı dosya ondalık okundu
  */
-export function decimalJudge(rows, zMax = Infinity, groups = []) {
+export function decimalJudge(rows, zMax = Infinity) {
   const cols = [0, 1, 2].map((c) => {
     const S = new Set();
     for (const r of rows) {
@@ -35,7 +43,7 @@ export function decimalJudge(rows, zMax = Infinity, groups = []) {
     }
     return S;
   });
-  const file = new Set([...cols.flatMap((q) => [...q]), ...groups.map(decimalOf)]);
+  const file = new Set(cols.flatMap((q) => [...q]));
   // hiçbir yerde kesin işaret yok: "482000;4420000;1.100" bilinemez; "10.123 20.456 1.100" (her koordinat noktalı) ondalıktır
   const dotted = !file.size && rows.every((r) => either(r[0]) === '.' && either(r[1]) === '.' && either(r[2]) !== ',');
   const why = (r) => {

@@ -1,0 +1,8 @@
+{
+  "\"{v}\" binlik mi ondalık mı belli değil: {a} ya da {b} yazın": "„{v}” może oznaczać tysiące lub część dziesiętną: wpisz {a} albo {b}",
+  "\"{v}\" sayısını binlik ayracı olmadan yazın": "wpisz „{v}” bez separatora tysięcy",
+  "{n}. satır: {why}": "wiersz {n}: {why}",
+  "okunan parseller ve vaziyet planı": "wczytane działki i plan zagospodarowania",
+  "çapraz kontrol işaretleri ve alanları": "oznaczenia i obszary kontroli krzyżowej",
+  "VAZIYET ile planı yeniden yerleştirin": "Wstaw plan ponownie poleceniem VAZIYET"
+}

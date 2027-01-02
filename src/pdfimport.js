@@ -2,7 +2,7 @@
 // pdf.js operatör listesinden geometri çıkarılır; ölçek: PDF punto -> mm -> çizim birimi.
 import { unitToMeter } from './calc.js';
 import { importPdf2 } from './pdfimport2.js';
-import { grouped, groupedWhy, decimalJudge } from './pv/numgroup.js';
+import { grouped, groupedWhy, groupedValue, commaWins, tmPair, decimalJudge } from './pv/numgroup.js';
 
 let pdfjsPromise = null;
 export function loadPdfjs() {
@@ -132,10 +132,12 @@ export async function importPdf(data, o = {}, lib = null) {
   return { entities: ents, pages: pdf.numPages, page: pageNo, texts };
 }
 
-/** CSV / TXT koordinat içe aktarma: "No;X;Y[;Z][;Açıklama]" veya "X,Y" — ayraç otomatik */
-export function importPoints(text, { swapXY = false, labels = true, h = 1, layer = 'NOKTALAR' } = {}) {
+const num = (s) => { const q = s.trim().replace(',', '.'); return /^[-+]?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(q) ? +q : groupedValue(s.trim()); };
+const count = (a) => a.reduce((n, s) => n + (num(s) != null), 0);
+/** CSV / TXT koordinat içe aktarma: "No;X;Y[;Z][;Açıklama]" veya "X,Y" — ayraç otomatik. unitM: çizim biriminin metre karşılığı ("12.500" kotu bin mi, on iki buçuk mu) */
+export function importPoints(text, { swapXY = false, labels = true, h = 1, layer = 'NOKTALAR', unitM = 0 } = {}) {
   const ents = [];
-  const rows = [], groups = [], badRows = []; // badRows: binlik ayraçlı sayı yüzünden alınmayan satır (sütun kayar, kot 0 ya da binde biri olurdu)
+  const rows = [], badRows = []; // badRows: binlik ayraçlı sayı yüzünden alınmayan satır (sütun kayar, kot 0 ya da binde biri olurdu)
   let n = 0;
   for (const [i, raw] of text.split(/\r\n|\r|\n/).entries()) {
     const ln = raw.trim();
@@ -143,23 +145,23 @@ export function importPoints(text, { swapXY = false, labels = true, h = 1, layer
     // ayraç: ; veya sekme > boşluk > virgül (ondalık virgül ; / sekme / boşluk ayraçlarında desteklenir)
     let parts, comma = false;
     if (/[;\t]/.test(ln)) parts = ln.split(/[;\t]/);
-    else if (/\s/.test(ln)) parts = ln.split(/\s+/);
-    else { parts = ln.split(','); comma = true; }
+    else if (/\s/.test(ln) && !commaWins(ln.split(/\s+/), ln.split(','), count)) parts = ln.split(/\s+/);
+    else { parts = ln.split(','); comma = true; } // "1, 482000.1, 4420000.2, yol kenarı" da virgül ayraçlıdır
     parts = parts.map((s) => s.trim()).filter((s) => s !== '');
-    if (parts.some(grouped)) { badRows.push({ line: i + 1, no: /\d[.,]\d/.test(parts[0]) ? '' : parts[0], why: groupedWhy() }); groups.push(...parts.filter(grouped)); continue; }
-    const nums = parts.map((s) => s.replace(',', '.')).map((s) => (/^[-+]?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(s) ? +s : null));
+    const nums = parts.map(num); // binlik ayraçlı sayı sütununu korur; satır aşağıda nedeniyle bırakılır
     const idx = nums.map((v, i) => (v != null ? i : -1)).filter((i) => i >= 0);
-    if (idx.length < 2) continue; // başlık satırı vb.
-    const firstIsId = nums[0] == null || (idx.length >= 3 && Number.isInteger(nums[0]) && !/[.,]/.test(parts[0]));
+    const few = () => { if (parts.some(grouped)) badRows.push({ line: i + 1, no: nums[0] == null ? parts[0] : '', why: groupedWhy() }); };
+    if (idx.length < 2) { few(); continue; } // başlık satırı vb.
+    const firstIsId = nums[0] == null || (idx.length >= 3 && Number.isInteger(nums[0]) && !/[.,]/.test(parts[0]) && !tmPair(nums[0], nums[1]));
     const coords = firstIsId ? idx.filter((i) => i !== 0) : idx;
-    if (coords.length < 2) continue;
+    if (coords.length < 2) { few(); continue; }
     rows.push({ line: i + 1, parts, nums, coords, comma, id: firstIsId ? parts[0] : null, raw: coords.slice(0, 3).map((c) => parts[c]) });
   }
   // virgül ayraçlı satırda nokta ondalıktır; öteki satırlarda "1.100" için dosyanın bütününe bakılır
   const judged = rows.filter((r) => !r.comma), tm = judged.some((r) => r.coords.slice(0, 2).some((c) => r.nums[c] >= 3.9e6 && r.nums[c] <= 4.7e6));
-  const J = decimalJudge(judged.map((r) => r.raw), tm ? 9000 : Infinity, groups);
+  const J = decimalJudge(judged.map((r) => r.raw), tm ? 9000 : unitM > 0 ? 9000 / unitM : Infinity);
   for (const r of rows) {
-    const { parts, nums, coords, id } = r, why = r.comma ? null : J.why(r.raw);
+    const { parts, nums, coords, id } = r, why = r.raw.some(grouped) ? groupedWhy() : r.comma ? null : J.why(r.raw);
     if (why) { badRows.push({ line: r.line, no: id ?? '', why }); continue; }
     let x, y, z = 0, desc = '';
     x = nums[coords[0]]; y = nums[coords[1]]; z = coords[2] != null ? nums[coords[2]] : 0;

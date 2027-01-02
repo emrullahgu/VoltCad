@@ -124,6 +124,8 @@ const some = (k) => (d) => d[k]?.length > 0;
 /** Projenin adıyla söylenen bölümleri: [ad, {ext anahtarı: gerçekten verisi var mı | 1}, yalnız ayar mı] */
 const PARTS = [
   [N_('arazi yüzeyleri'), { pvterrain: some('terrains') }],
+  [N_('okunan parseller ve vaziyet planı'), { geomap: (d) => some('parcels')(d) || some('plans')(d) }],
+  [N_('çapraz kontrol işaretleri ve alanları'), { crosscheck: 1 }],
   [N_('GES yerleşimleri'), { pvlayout: some('layouts') }],
   [N_('GES string tasarımları ve hesapları'), { pvstrings: some('designs'), pvelec: 1, pvcomm: 1, pvyield: 1, pvweather: some('sets') }],
   [N_('ilerleme ve hakediş kayıtları'), { progress: 1 }],

@@ -275,7 +275,7 @@ async function saveDialog(ids, base) {
   const m = r.macro;
   if (res.target === 'project') addToProject(m, H);
   else if (res.target === 'user') addToUser(m);
-  else await H.saveBlob(`${fileName(m.name)}.${VMAC_EXT}`, serializeVmac(m), VMAC_MIME, [{ name: t('VoltCAD şema makrosu'), extensions: [VMAC_EXT] }]);
+  else if (await H.saveBlob(`${fileName(m.name)}.${VMAC_EXT}`, serializeVmac(m), VMAC_MIME, [{ name: t('VoltCAD şema makrosu'), extensions: [VMAC_EXT] }]) === null) return;
   const s = macroSummary(m);
   H.toast(t('Makro "{name}": {entities}, {devices} ({placeholders}), {connections}{warn}', { name: m.name, entities: tn('{n} nesne', s.entities), devices: tn('{n} cihaz', s.devices), placeholders: s.placeholders.join(' ') || t('yer tutucu yok'), connections: tn('{n} bağlantı noktası', s.connections), warn: r.warnings.length ? tn(' — {n} uyarı: {list}', r.warnings.length, { list: r.warnings.slice(0, 2).join('; ') }) : '' }));
 }

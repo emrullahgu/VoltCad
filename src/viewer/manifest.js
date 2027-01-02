@@ -229,7 +229,9 @@ export const VIEWER_IMPORTS = Object.freeze({
     './lisp.js': { to: './viewer/latelisp.js' }, './cmdengine.js': { to: './viewer/latelisp.js' }, './dcl.js': { to: './viewer/latelisp.js' },
     './lisp-samples.js': { to: './viewer/latelisp.js' },
     './dxfwriter.js': DROP, './dxf2004.js': DROP, './boq.js': DROP, './autocircuit.js': DROP, 'import:./docx.js': DROP,
-    './ui/calc-panel.js': { drop: { renderCalc: '() => {}' } }, // gizli hesap sekmesi kayıtlı bir panel düzeninden etkinleşebilir
+    './elreport.js': { drop: { electricalReport: "() => Promise.reject(new Error('elreport.js yok'))" } },
+    './ui/calc-panel.js': { drop: { renderCalc: '() => {}', routeLength: "() => Promise.reject(new Error('calc-panel.js yok'))" } }, // gizli hesap sekmesi kayıtlı bir panel düzeninden etkinleşebilir
+    './ui/panel-ui.js': { drop: { initPanelUI: '() => {}' } }, // PANO ve METRAJ pencereleri; initPanelUI açılışta çağrılır
     './panel.js': { drop: { newPanel: "() => ({ name: 'TP-1', circuits: [], feeder: {} })" } }, // açılışta boş pano projesi kurulur
   },
   'src/ext/compare.js': { '../compare.js': { to: '../viewer/latecompare.js' }, '../boqcost.js': { to: '../viewer/latecompare.js' }, '../comparereport.js': { to: '../viewer/latecompare.js' } },
@@ -282,7 +284,8 @@ export const VIEWER_LATE_MODULES = Object.freeze([
   // DXF / Word yazıcıları: yazma yok, yama yazıcısı DOSYARAPORU'nda
   'dxf/patchwriter.js', 'dxf/x2write.js', 'dxf2004.js', 'dxfwriter.js', 'dxf-template.js', 'docx.js', 'block/wblock.js', 'copypaths.js',
   // düzenleme araçları, çizim denetimi, kural paketleri, menü tanımları, yazı düzenleyici
-  'hygiene.js', 'standards.js', 'trimmodes.js', 'block/purge.js', 'block/audit.js', 'rules.js', 'rules/tray3d.js', 'ui/calc-panel.js',
+  'hygiene.js', 'standards.js', 'trimmodes.js', 'block/purge.js', 'block/audit.js', 'rules.js', 'rules/tray3d.js', 'rules/index.js', 'rules/calc.js', 'ui/calc-panel.js',
+  'ui/panel-ui.js', 'elreport.js',
   'ui/menu/model.js', 'ui/menu/spec.js', 'text/editorui.js',
   // 3B görünüm ve katı hesabı
   'view3d.js', 'hlr.js',
@@ -309,68 +312,6 @@ export function lateViolations(bundle, late = VIEWER_LATE_MODULES) {
     if (set.has(rel)) out.add(rel);
   }
   return [...out].sort();
-}
-
-/** src/main.js içindeki elektrik hesap raporu içe aktarması (birebir). */
-export const ELREPORT_IMPORT = "import { electricalReport } from './elreport.js';";
-/** Aynı raporun Word yazıcısı: yalnız rapor penceresi (REPORT, yasak) çağırır (birebir). */
-export const DOCX_IMPORT = "import('./docx.js')";
-
-/**
- * Elektrik hesap raporu (RAPOR) görüntüleyicide yasaktır: rapor kodu ilk yüklemeye girmez. Çağrılırsa sessiz kalmaz, hata verir.
- * Satır bulunamazsa derleme durur.
- * @param {string} code src/main.js kaynağı
- */
-export function dropElReport(code) {
-  const parts = String(code ?? '').split(ELREPORT_IMPORT);
-  if (parts.length !== 2) throw new Error('web görüntüleyici: elektrik hesap raporu içe aktarması bulunamadı (src/main.js)');
-  const out = parts.join("const electricalReport = () => Promise.reject(new Error('elreport.js yok'));").split(DOCX_IMPORT);
-  if (out.length !== 2) throw new Error('web görüntüleyici: Word raporu içe aktarması bulunamadı (src/main.js)');
-  return out.join("Promise.reject(new Error('docx.js yok'))");
-}
-
-/** src/main.js içindeki pano ve metraj penceresi içe aktarması (birebir). */
-export const PANELUI_IMPORT = "import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';";
-/** Metraj hesabı ve tablosu: src/main.js'te yalnız çizime yerleştirme (placePanel, panelplace) kullanır, o da yasaktır (birebir). */
-export const BOQ_IMPORT = "import { projectBoq, boqEntities } from './boq.js';";
-/** Hesap sekmesi görüntüleyicide gizlidir ve paleti açılmaz; routeLength yalnız pano penceresinden çağrılır (birebir). */
-export const CALCUI_IMPORT = "import { renderCalc, routeLength } from './ui/calc-panel.js';";
-
-/**
- * PANO ve METRAJ görüntüleyicide yasaktır, Hesap sekmesi gizlidir: pencereleri ilk yüklemeye girmez. Çağrılırsa sessiz kalmaz, hata verir.
- * @param {string} code src/main.js kaynağı
- */
-export function dropPanelUi(code) {
-  const parts = String(code ?? '').split(PANELUI_IMPORT);
-  if (parts.length !== 2) throw new Error('web görüntüleyici: pano penceresi içe aktarması bulunamadı (src/main.js)');
-  const out = parts.join("const initPanelUI = () => {}, boqDialog = () => { throw new Error('panel-ui.js yok'); }, panelDialog = boqDialog, projectBoq = boqDialog, boqEntities = boqDialog;").split(BOQ_IMPORT);
-  if (out.length !== 2) throw new Error('web görüntüleyici: metraj içe aktarması bulunamadı (src/main.js)');
-  const calc = out.join('').split(CALCUI_IMPORT);
-  if (calc.length !== 2) throw new Error('web görüntüleyici: hesap sekmesi içe aktarması bulunamadı (src/main.js)');
-  return calc.join("const renderCalc = () => {}, routeLength = () => Promise.reject(new Error('calc-panel.js yok'));");
-}
-
-/**
- * Kural denetimi (KURALDENETIM, MESAJLAR) görüntüleyicide yoktur; yerleşik kural paketleri yalnız ölçü ve kablo rafı eklentilerinin
- * registerPack içe aktarmasıyla pakete geliyordu. evaluate pakette olmamalıdır (boş paketle "bulgu yok" derdi): tests/web-viewer-build.test.js.
- * @param {string} code src/rules/index.js kaynağı
- */
-export function dropRulePacks(code) {
-  if (!String(code ?? '').includes('export const BUILTIN_PACKS = ')) throw new Error('web görüntüleyici: yerleşik kural paketleri bulunamadı (src/rules/index.js)');
-  return 'export const BUILTIN_PACKS = [];';
-}
-
-/** Çalışma alanı deposunun şerit ayarı içe aktarması (birebir): bütün menü ve şerit tablosunu (src/ui/menu/spec.js) çeker. */
-export const RIBBON_IMPORT = "import { ribbonPrefs } from '../ui/menu/model.js';";
-
-/**
- * Şerit görüntüleyicide yoktur (menus.js dışlanır): çalışma alanındaki şerit ayarı olduğu gibi taşınır, menü tablosu pakete girmez.
- * @param {string} code src/workspace/store.js kaynağı
- */
-export function dropRibbonSpec(code) {
-  const parts = String(code ?? '').split(RIBBON_IMPORT);
-  if (parts.length !== 2) throw new Error('web görüntüleyici: şerit ayarı içe aktarması bulunamadı (src/workspace/store.js)');
-  return parts.join('const ribbonPrefs = (r) => r || {};');
 }
 
 /**

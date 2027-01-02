@@ -84,7 +84,7 @@ async function viewPdf() {
   try {
     const { bytes, scaleText } = await plotPdf(src, job);
     const name = `${baseName(H)}_${job.paper}.pdf`;
-    await H.saveBlob?.(name, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+    if (await H.saveBlob?.(name, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]) === null) return;
     H.toast?.(t('PDF hazır: {paper} {scaleText}', { paper: job.paper, scaleText: job.scaleText || scaleText }));
     if (lost) H.toast?.(lost, true);
   } catch (err) {

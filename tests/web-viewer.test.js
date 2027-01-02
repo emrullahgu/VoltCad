@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   VIEWER_EXCLUDED_EXT, DROPPABLE_HOOKS, VIEWER_DROPPED_ALLOWED, EXCLUDED_SAFE_HOOKS, VIEWER_FORBIDDEN_DIRS, VIEWER_OPEN_EXT, EXT_GLOB_SOURCE, viewerGlobPatterns, rewriteExtGlob, extFileOf,
-  bundleViolations, viewerWebManifest, isExcludedPublic, dropElReport, dropPanelUi, dropRulePacks, dropRibbonSpec, orphanWorkers,
+  bundleViolations, viewerWebManifest, isExcludedPublic, viewerImports, orphanWorkers,
 } from '../src/viewer/manifest.js';
 import { VIEWER_CSP, cspString, securityHeaders, HSTS_VALUE, injectCsp, CSP_PLACEHOLDER } from '../src/viewer/csp.js';
 import { safeHttpsUrl, safeDomain, safeSourceUrl, makeViewerConfig, VIEWER_CONFIG, placeholdersInUse, DOMAIN_PLACEHOLDER, SOURCE_URL_PLACEHOLDER } from '../src/viewer/config.js';
@@ -222,27 +222,35 @@ test('hesap kuralı paketleri ve başvurulmayan işçi görüntüleyici çıktı
   for (const f of ['rules/calc.js', 'cabinet.js', 'thermal.js']) assert.ok(!seen.has(path.join(ROOT, 'src', f).replace(/\\/g, '/')), `${f} şu modülden: ${seen.get(path.join(ROOT, 'src', f).replace(/\\/g, '/'))}`);
   // paketleri çalıştıran her komut görüntüleyicide yasak: eksiklik hiçbir hükümde görünmez
   for (const n of ['rulecheck', 'messages', 'ruleslive', 'rulepacks', 'ruleload', 'messagescsv', 'ruleignorereset']) assert.equal(classifyCommand(n), 'deny', n);
+  // düşürülen içe aktarmalar tek yoldan: VIEWER_IMPORTS (derlemenin kullandığı işlev). stub: yerine geçen satırın gerçek davranışı
+  const main = rd('src/main.js'), kisa = viewerImports(main, 'src/main.js');
+  const stub = (src, name) => import('data:text/javascript,' + encodeURIComponent(new RegExp(`^const (?:[^\n]*, )?${name} = [^\n]+`, 'm').exec(src)[0].replace('const', 'export const')));
+  const yok = (file, spec) => { const s = rd(file).split('\n').filter((l) => !l.includes(`from '${spec}'`)).join('\n'); assert.throws(() => viewerImports(s, file), /bulunamadı/, spec); };
   // elektrik hesap raporu: komutu yasak, çağrılırsa hata verir
-  const main = rd('src/main.js'), kisa = dropElReport(main);
   assert.ok(!kisa.includes('./elreport.js') && kisa.includes('await electricalReport('));
-  const f = await import('data:text/javascript,' + encodeURIComponent(/const electricalReport = [^\n]+/.exec(kisa)[0].replace('const', 'export const')));
-  await assert.rejects(f.electricalReport(), /elreport/);
-  assert.throws(() => dropElReport('const x = 1;'), /bulunamadı/); assert.equal(classifyCommand('elreport'), 'deny');
+  await assert.rejects((await stub(kisa, 'electricalReport')).electricalReport(), /elreport/);
+  yok('src/main.js', './elreport.js'); assert.equal(classifyCommand('elreport'), 'deny');
   // pano ve metraj pencereleri: komutları yasak, çağrılırsa hata verir
-  const panosuz = dropPanelUi(main); assert.ok(!panosuz.includes('./ui/panel-ui.js') && !panosuz.includes('./boq.js')); assert.equal(main.split('projectBoq(').length, 2, 'metraj hesabı src/main.js içinde yalnız yasak yerleştirme komutunda');
-  const g = await import('data:text/javascript,' + encodeURIComponent(/const initPanelUI = [^\n]+/.exec(panosuz)[0].replace('const', 'export const')));
-  g.initPanelUI({}); for (const k of ['panelDialog', 'boqDialog', 'projectBoq', 'boqEntities']) assert.throws(() => g[k](), /panel-ui/);
-  assert.throws(() => dropPanelUi('const x = 1;'), /bulunamadı/); for (const k of ['panel', 'boq', 'panelplace']) assert.equal(classifyCommand(k), 'deny', k);
+  assert.ok(!kisa.includes('./ui/panel-ui.js') && !kisa.includes('./boq.js')); assert.equal(main.split('projectBoq(').length, 2, 'metraj hesabı src/main.js içinde yalnız yasak yerleştirme komutunda');
+  const g = { ...await stub(kisa, 'initPanelUI'), ...await stub(kisa, 'projectBoq') };
+  g.initPanelUI({}); for (const k of ['panelDialog', 'boqDialog']) assert.throws(() => g[k](), /panel-ui/);
+  for (const k of ['projectBoq', 'boqEntities']) assert.throws(() => g[k](), /boq\.js yok/);
+  yok('src/main.js', './ui/panel-ui.js'); yok('src/main.js', './boq.js'); for (const k of ['panel', 'boq', 'panelplace']) assert.equal(classifyCommand(k), 'deny', k);
   // Hesap sekmesi gizli, paleti kapalı; Word yazıcısı yalnız yasak rapor penceresinde
-  assert.ok(!panosuz.includes('./ui/calc-panel.js') && !kisa.includes('./docx.js'));
+  assert.ok(!kisa.includes('./ui/calc-panel.js') && !kisa.includes("import('./docx.js')"));
+  assert.throws(() => viewerImports(main.replace("import('./docx.js')", 'null'), 'src/main.js'), /bulunamadı/);
   assert.equal(main.split('routeLength(').length, 2, 'güzergâh boyu src/main.js içinde yalnız pano penceresinde'); // rapor penceresinin tek komutu 'elreport': yukarıda yasak
-  const c = await import('data:text/javascript,' + encodeURIComponent(/const renderCalc = [^\n]+/.exec(panosuz)[0].replace('const', 'export const')));
-  c.renderCalc(); await assert.rejects(c.routeLength(), /calc-panel/);
+  const c = await stub(kisa, 'renderCalc');
+  c.renderCalc(); await assert.rejects(c.routeLength(), /calc-panel/); yok('src/main.js', './ui/calc-panel.js');
   assert.match(rd('src/viewer/app.js'), /\.tabs \.tab:not\(\[data-tab="layers"\]\):not\(\[data-tab="props"\]\):not\(\[data-tab="find"\]\)/);
   assert.ok(VIEWER_DROPPED_ALLOWED.includes('palet:calc'));
-  // şerit yok: ayarı olduğu gibi taşınır, menü tablosu ilk yüklemeye girmez
-  const ws = dropRibbonSpec(rd('src/workspace/store.js')); assert.ok(!ws.includes('ui/menu/model.js') && ws.includes('const ribbonPrefs = (r) => r || {};')); assert.throws(() => dropRibbonSpec('x'), /bulunamadı/);
-  assert.equal(dropRulePacks(rd('src/rules/index.js')), 'export const BUILTIN_PACKS = [];'); assert.throws(() => dropRulePacks('const x = 1;'), /bulunamadı/);
+  // şerit yok: kayıtlı ayarı olduğu gibi taşınır, menü tablosu ilk yüklemeye girmez
+  const ws = viewerImports(rd('src/workspace/store.js'), 'src/workspace/store.js'), r = await stub(ws, 'ribbonPrefs'), kayit = { rib: 'min', last: 'min', tab: 'x', hiddenTabs: ['a'], hiddenPanels: ['b'] };
+  assert.ok(!ws.includes('ui/menu/model.js')); assert.deepEqual(r.ribbonPrefs(kayit), kayit); assert.ok(r.ribbonPrefs(undefined)); yok('src/workspace/store.js', '../ui/menu/model.js');
+  // yerleşik kural paketleri: yalnız ölçü ve kablo rafı eklentilerinin paket kaydıyla geliyordu
+  for (const [file, spec, name] of [['src/ext/annot.js', '../rules.js', 'registerPack'], ['src/ext/sweeptray.js', '../rules/tray3d.js', 'registerTray3dPack']]) {
+    const o = viewerImports(rd(file), file); assert.ok(!o.includes(`from '${spec}'`), file); (await stub(o, name))[name]({}); yok(file, spec);
+  }
   const bundle = {
     'assets/main-A1.js': { type: 'chunk', code: 'new Worker(new URL("bvhworker-B2.js",import.meta.url))' },
     'assets/bvhworker-B2.js': { type: 'asset', source: 'import("./worker-D4.js")' }, 'assets/worker-D4.js': { type: 'asset', source: 'self' },

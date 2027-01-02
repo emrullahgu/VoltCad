@@ -200,10 +200,10 @@ export async function exportWireList(kind, panel = null, H = getHost()) {
   const nm = `${baseName(H)}_tel-listesi${panel ? '_' + String(panel).replace(/[^\w.-]+/g, '_') : ''}`;
   if (kind === 'xlsx') {
     const bytes = reportsXlsx([rep], { title: tOut('İmalat tel listesi') });
-    await H.saveBlob(`${nm}.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]);
+    if (await H.saveBlob(`${nm}.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]) === null) return rep;
   } else {
     const bytes = await reportPdf(rep);
-    await H.saveBlob(`${nm}.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+    if (await H.saveBlob(`${nm}.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]) === null) return rep;
   }
   H.toast?.(t('Tel listesi ({kind}): {n} tel, {pageCount} sayfa', { kind: kind.toUpperCase(), n: rep.rows.length, pageCount: rep.pageCount }));
   return rep;
