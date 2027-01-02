@@ -735,9 +735,9 @@ export function setPageLock(md, L, locked, opt = {}) {
   const g = scanGenerated(md).find((p) => p.L === L);
   if (!pd || !g) return false;
   const frameId = (pd.order || []).find((id) => { const e = pd.items.get(id)?.e; const mk = parseMarker(e?._sg); return mk && mk.pid === g.pid && !mk.key && e.type === 'LWPOLYLINE' && e.layer === ANTET_LAYER; });
-  const st0 = clone(md.vcSchemgen);
-  const st = normalizeState(md.vcSchemgen);
+  const had = !!md.vcSchemgen, st = normalizeState(md.vcSchemgen);
   let rec = st.pages.find((r) => r.pid === g.pid);
+  const was = rec ? clone(rec) : null;
   const isLocked = g.reason === 'kilit';
   if (isLocked === !!locked) return false;
   if (!rec) { rec = { pid: g.pid, name: L.name, pageNo: '', group: g.group, hash: g.hash, locked: false, circuits: g.circuits.map((key) => ({ key, macro: '', start: '', dts: {}, instance: '', col: 1, span: 1 })) }; st.pages.push(rec); }
@@ -750,10 +750,16 @@ export function setPageLock(md, L, locked, opt = {}) {
     after._sg = locked ? `${g.pid}!` : g.pid;
     changes.push({ id: frameId, before: structuredClone(it.e), after });
   }
-  const st1 = clone(st);
+  const now = clone(rec);
   md.vcSchemgen = st;
-  const set = (s) => { if (s) md.vcSchemgen = clone(s); else delete md.vcSchemgen; try { opt.onChange?.(); } catch { /* yok */ } };
-  pd.commit(locked ? t('SEMAKILIT: {name} kilitlendi', { name: L.name }) : t('SEMAKILIT: {name} kilidi açıldı', { name: L.name }), changes, { undo: () => set(st0), redo: () => set(st1), journal: { cmd: 'SEMAKILIT' } });
+  // yalnız bu sayfanın kaydı: adım paftanın yığınındadır, arada başka sekmede yapılan değişiklikler korunur
+  const set = (r) => {
+    const s = normalizeState(md.vcSchemgen), i = s.pages.findIndex((q) => q.pid === g.pid);
+    if (i >= 0) s.pages.splice(i, 1, ...(r ? [clone(r)] : [])); else if (r) s.pages.push(clone(r));
+    if (had || s.pages.length) md.vcSchemgen = s; else delete md.vcSchemgen;
+    try { opt.onChange?.(); } catch { /* yok */ }
+  };
+  pd.commit(locked ? t('SEMAKILIT: {name} kilitlendi', { name: L.name }) : t('SEMAKILIT: {name} kilidi açıldı', { name: L.name }), changes, { undo: () => set(was), redo: () => set(now), journal: { cmd: 'SEMAKILIT' } });
   md.dirty = true;
   return true;
 }

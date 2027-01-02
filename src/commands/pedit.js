@@ -75,7 +75,7 @@ export function peditTool(ed) {
     else if (id === 'open') each(t('PEDIT Aç'), (e) => ((e.flag & 1) ? { ...clone(e), flag: e.flag & ~1 } : null));
     else if (id === 'join') { if (multi) joinMulti(); else join(); }
     else if (id === 'width') ask(t('Tüm parçalar için yeni genişliği belirtin'), distOpts(ed, tl, { title, onValue: nonNeg(ed, (w) => each(t('PEDIT Genişlik'), (e) => { const x = clone(e); x.constantWidth = w; for (const v of x.vertices) { delete v.startWidth; delete v.endWidth; } return x; })) }));
-    else if (id === 'edit') { if (ids.length > 1) { msg(ed, t('Köşe düzenleme tek polyline ile çalışır'), true); options(); return; } tl.edit = { id: ids[0], i: 0, mark: null }; vertex('next'); }
+    else if (id === 'edit') { if (ids.length > 1) { msg(ed, t('Köşe düzenleme tek polyline ile çalışır'), true); options(); return; } tl.edit = { id: ids[0], i: Math.max(0, E(ids[0]).vertices.findIndex((v) => !isFrame(v))), mark: null }; vertex('next'); }
     else if (id === 'fit') each(t('PEDIT Yay uydur'), fitCurvePoly);
     else if (id === 'spline') each(t('PEDIT Spline'), (e) => splinePoly(e, { type: gv(ed, 'SPLINETYPE'), segs: gv(ed, 'SPLINESEGS') }));
     else if (id === 'decurve') each(t('PEDIT Düzleştir'), decurvePoly);

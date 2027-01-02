@@ -464,9 +464,9 @@ export function setPageLock(md, Ly, locked, opt = {}) {
   if (!pd || !g) return false;
   if ((g.reason === 'kilit') === !!locked) return false;
   const frameId = (pd.order || []).find((id) => { const e = pd.items.get(id)?.e; const mk = parseMarker(e?._plcpg); return mk && mk.pid === g.pid && mk.ch == null && e.type === 'LWPOLYLINE' && e.layer === ANTET_LAYER; });
-  const st0 = clone(md.vcPlcPages);
-  const st = normalizeState(md.vcPlcPages);
+  const had = !!md.vcPlcPages, st = normalizeState(md.vcPlcPages);
   let rec = st.pages.find((r) => r.pid === g.pid);
+  const was = rec ? clone(rec) : null;
   if (!rec) { rec = { pid: g.pid, name: Ly.name, pageNo: '', card: g.card, from: Math.max(0, g.from ?? 0), to: Math.max(0, g.to ?? 0), hash: g.hash, locked: false }; st.pages.push(rec); }
   rec.locked = !!locked;
   const changes = [];
@@ -482,10 +482,16 @@ export function setPageLock(md, Ly, locked, opt = {}) {
     for (const c of changes) items.set(c.id, { ...items.get(c.id), e: c.after });
     rec.hash = pageHash({ order: pd.order, items });
   }
-  const st1 = clone(st);
+  const now = clone(rec);
   md.vcPlcPages = st;
-  const set = (s) => { if (s) md.vcPlcPages = clone(s); else delete md.vcPlcPages; try { opt.onChange?.(); } catch { /* yok */ } };
-  pd.commit(locked ? t('PLCSAYFA: {name} kilitlendi', { name: Ly.name }) : t('PLCSAYFA: {name} kilidi açıldı', { name: Ly.name }), changes, { undo: () => set(st0), redo: () => set(st1), journal: { cmd: 'PLCSAYFAKILIT' } });
+  // yalnız bu sayfanın kaydı: adım paftanın yığınındadır, arada başka sekmede yapılan değişiklikler korunur
+  const set = (r) => {
+    const s = normalizeState(md.vcPlcPages), i = s.pages.findIndex((q) => q.pid === g.pid);
+    if (i >= 0) s.pages.splice(i, 1, ...(r ? [clone(r)] : [])); else if (r) s.pages.push(clone(r));
+    if (had || s.pages.length) md.vcPlcPages = s; else delete md.vcPlcPages;
+    try { opt.onChange?.(); } catch { /* yok */ }
+  };
+  pd.commit(locked ? t('PLCSAYFA: {name} kilitlendi', { name: Ly.name }) : t('PLCSAYFA: {name} kilidi açıldı', { name: Ly.name }), changes, { undo: () => set(was), redo: () => set(now), journal: { cmd: 'PLCSAYFAKILIT' } });
   md.dirty = true;
   return true;
 }

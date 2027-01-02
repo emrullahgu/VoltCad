@@ -81,7 +81,7 @@ test('40, 43: CAL — üs işaretten önce işlenir; dist ve mid Z yi taşır', 
 test('41: PEDIT Kopar — eğri uydurulmuş polylinede denetim çerçevesi köşeleri sırayı kaydırmaz', () => {
   const R = cizim(), v = [[0, 0, 16], [0, 0, 8], [10, 5, 8], [20, 0, 16], [20, 0, 8], [30, -5, 8], [40, 0, 8]].map(([x, y, flag]) => ({ x, y, z: 0, flag, bulge: 0 }));
   R.doc.addEntities('x', [{ type: 'POLYLINE2D', layer: '0', flag: 4, vertices: v }]);
-  R.go('PEDIT', [30, -5], '_E'); R.go('_N', '_N', '_N', '_N'); // işaret [30, −5] köşesine
+  R.go('PEDIT', [30, -5], '_E'); R.go('_N', '_N', '_N'); // ilk görünen köşeden [30, −5] köşesine
   R.go('_B', '_G');
   assert.deepEqual(R.all().map((e) => e.vertices.map((q) => [q.x, q.y])), [[[0, 0], [10, 5], [20, 0], [30, -5]], [[30, -5], [40, 0]]]);
   R.go('_N', '_X', ''); R.doc.undo(); assert.equal(R.all().length, 1, 'tek geri alma adımı');

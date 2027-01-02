@@ -100,7 +100,7 @@ export function installReactors(lisp, host) {
       if (enter) ed.enter = function (...a) { try { return enter.apply(this, a); } finally { check('end'); } };
       if (app) app.onTool = function (...a) { const r = onTool?.apply(this, a); if (a[0] == null) queueMicrotask(() => check('end')); return r; };
     }
-    SYSVARS.on?.((e) => emit('SYSVARCHANGED', [e.name, T]));
+    SYSVARS.on?.((e) => e.type === 'change' && emit('SYSVARCHANGED', [e.name, T]));
   }
 
   const make = (type, ownersArg, data, cbs) => {
