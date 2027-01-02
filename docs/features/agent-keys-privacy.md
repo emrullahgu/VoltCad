@@ -100,7 +100,8 @@ Linux'ta sistem anahtarlığını açmak parola penceresi gösterebilir (ilk kul
 - Sistem penceresinde vazgeçerseniz anahtar saklanmaz; program bunu yazar. Anahtar yalnız o oturumda kullanılır. Saklamak için
   programı yeniden başlatıp anahtarı yeniden girin.
 - Anahtarlık açılmadığında Chromium sabit bir anahtarla şifreleyebilir (çıktı `v10` ile başlar). Bu koruma sağlamaz; program böyle bir
-  çıktıyı diske yazmaz.
+  çıktıyı diske yazmaz. Eski sürümün böyle yazdığı kayıt silinmez ve anahtar kullanılmaya devam eder; program kaydın korumasız
+  olduğunu yazar. Anahtarlık açıldığında kayıt yeniden şifrelenir ve bu da yazılır. Yeniden şifreleme her oturumda bir kez denenir.
 
 ## Web kasası
 

@@ -22,6 +22,7 @@
 // Kullanıcının da görebileceği uyarı / varsayım metinleri t() ile sarılır.
 import { computePanel, cableName, rowLimits, RATINGS, VD_DEFAULTS, ETA_DEFAULT } from '../../panel.js';
 import { IZ_SECTIONS, insulationOf, hasTable } from '../../ampacity.js';
+import { cableConflicts, materialOf } from '../../cabletext.js';
 import { validate, formatErrors } from '../schema.js';
 import { sandboxDoc, diffToOps } from './cad-lisp.js';
 import { entityHash } from '../context.js';
@@ -191,7 +192,7 @@ export function cablePanel(input) {
   const lim = +input.vd_limit_pct > 0 ? +input.vd_limit_pct : null;
   const c = {
     no: '1', desc: '', kind, phase: three ? '3F' : 'L1', P, cos, L: +input.L_m || 0, cable: input.cable || '', ins, S: +input.S_mm2 || 1.5,
-    mat: input.material || 'Cu', curve: input.curve || 'B', In: +input.In_A || 0,
+    mat: input.material || materialOf(input.cable) || 'Cu', curve: input.curve || 'B', In: +input.In_A || 0,
     rcd: +input.rcd_mA > 0, rcdIdn: +input.rcd_mA || 30, rcdType: 'A',
     ...(kind === 'motor' ? { eta: +eta > 0 ? +eta : '' } : {}),
     ...(+input.parallel > 1 ? { n: Math.floor(+input.parallel) } : {}),
@@ -208,6 +209,12 @@ export function cablePanel(input) {
 }
 
 const rowAt = (pn, S) => { const p = structuredClone(pn); p.circuits[0].S = S; return computePanel(p).rows[0]; };
+
+/** Önerilen kesitin kablo adı: yalıtıma ve iletkene uymuyorsa null (Al için ad önerilmez) */
+function nameFor({ cable, phase, S, ins, mat }) {
+  const name = cableName({ cable: cable || (ins === 'XLPE' ? 'N2XH' : ''), phase, S }), q = { cable: name, phase, S, mat };
+  return insulationOf(name) === ins && /[0-9]/.test(name) && !cableConflicts(q).length && (cable || mat === 'Cu') ? name : null;
+}
 
 /** Satırın denetim özeti (modele dönen) */
 function checkOf(r) {
@@ -229,7 +236,7 @@ export function cableSize(input) {
   if (input.ambient_C == null && !['D1', 'D2'].includes(pn.method)) assumptions.push(t('Hava sıcaklığı 30 °C alındı'));
   if (input.group == null) assumptions.push(t('Gruplama yok (tek devre) alındı'));
   if (input.cable == null && input.insulation == null) assumptions.push(t('Yalıtım PVC (70 °C) alındı'));
-  if (input.material == null) assumptions.push(t('Bakır iletken alındı'));
+  if (input.material == null && !materialOf(input.cable)) assumptions.push(t('Bakır iletken alındı'));
   if (input.vd_limit_pct == null) {
     const L0 = rowLimits(pn, c);
     assumptions.push(t('Gerilim düşümü sınırı %{lim} alındı (devre türü: {kind}; proje kabulü)', { lim: L0.lim, kind }));
@@ -250,7 +257,7 @@ export function cableSize(input) {
   if (!r0.InUsed) warnings.push(t('Ib ({Ib} A) standart anma akımlarının üstünde', { Ib: rd(r0.I, 1) }));
   if (kind === 'motor') warnings.push(t('MCB motoru aşırı yüke karşı korumaz: termik röle ya da motor koruma şalteri (IEC 60947-4-1) gerekir'));
   const Sin = r0.Sin ?? null, Se = r0.Se ?? null;
-  let Srec = r0.noSize ? null : r0.Sneed || null; // ölçütlerden birini hiçbir kesit sağlamıyorsa öneri yok
+  let Srec = r0.noSize || manual || Sin == null ? null : r0.Sneed || null; // ölçütlerden birini hiçbir kesit sağlamıyorsa, anma akımı ya da tablo Iz'si yoksa öneri yok
   if (Se == null) warnings.push(t('Gerilim düşümü sınırı 300 mm²\'de de sağlanamıyor: paralel kablo ya da daha yüksek gerilim düşünülmeli'));
   if (!manual && Sin == null && r0.InUsed) warnings.push(t('In ≤ Iz′ hiçbir tablo kesitinde sağlanamıyor (yöntem / gruplama koşullarında)'));
   // otomatik kesme: önerilen kesit sağlamıyorsa IZ_SECTIONS'ta sağlayan ilk kesit
@@ -271,7 +278,7 @@ export function cableSize(input) {
     Ib_A: rd(r0.I, 2), In_A: r0.InUsed ?? null, In_auto_A: r0.sug ?? null, ...(r0.mccb ? { curve: null, device: 'MCCB', Ii_A: r0.IiUsed } : { curve: c.curve }), P_el_kW: rd(r0.Pel, 3), U_V: U, cos_phi: cos,
     insulation: ins, method: pn.method,
     S_ampacity_mm2: Sin, S_vdrop_mm2: Se, S_ads_mm2: adsChecked ? Sads : undefined, S_recommended_mm2: Srec,
-    cable_name: Srec != null ? cableName({ cable: input.cable || '', phase: c.phase, S: Srec }) : null,
+    cable_name: Srec != null ? nameFor({ cable: input.cable, phase: c.phase, S: Srec, ins, mat: c.mat }) : null,
     ...(input.S_mm2 != null ? { check_given: checkOf(r0) } : {}),
     ...(rec ? { check_recommended: checkOf(rec) } : {}),
   };

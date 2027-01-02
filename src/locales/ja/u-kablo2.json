@@ -1,0 +1,7 @@
+{
+  "kg (B.52.18/19; paralel kablo sayısı arttı: PANO penceresinde \"kg göm.\" alanına yeni sayının katsayısını yazın, değer aynıysa onu yeniden yazın)": "kg（B.52.18/19、並列ケーブル数が増えました: PANEL ウィンドウの \"kg 地中\" 欄に新しい本数の係数を入力し、値が同じ場合はもう一度入力してください）",
+  "BOYUTLANDIR ile denetleyin": "BOYUTLANDIR で確認してください",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyor: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; anahtarlar o zaman şifrelenir. Ya da kayıtlı anahtarları silin.": "保存済みのエージェントキーがこのコンピューターで保護されていません: システムのキーリングを開けませんでした。キーリングのロックを解除してプログラムを再起動すると、キーが暗号化されます。または保存済みのキーを削除してください。",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyordu; şimdi sistemin parola kasasıyla şifrelendi.": "保存済みのエージェントキーはこのコンピューターで保護されていませんでしたが、システムのキーリングで暗号化されました。",
+  "Lisans bilgisi bu bilgisayarda korumasız kayıtlı: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; kayıt o zaman şifrelenir.": "ライセンス情報がこのコンピューターに保護されずに保存されています: システムのキーリングを開けませんでした。キーリングのロックを解除してプログラムを再起動すると、記録が暗号化されます。"
+}

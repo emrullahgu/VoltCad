@@ -9,7 +9,7 @@
 // Alüminyum iletken ve 60 °C kauçuk yalıtımlı (H05RN-F / H07RN-F) kablolarda IEC tablosu kullanılmaz: Iz elle girilmelidir.
 // Not: D1/D2 ve F değerleri kullanıma almadan önce standardın geçerli baskısıyla bir kez karşılaştırılmalıdır.
 import P from '../data/tcc/tolerance-presets.json' with { type: 'json' };
-import { t, tOut } from './i18n.js';
+import { t, tOut, N_ } from './i18n.js';
 import { given } from './verdict.js';
 import { codeWords } from './cabletext.js';
 
@@ -116,12 +116,12 @@ export const groupModeOf = (method, mode) => (/^[AB]/.test(method || '') ? 'bunc
 export const groupWith = (g, n) => (g == null ? n : given(g) && Number.isInteger(+g) && +g >= 1 ? +g + n - 1 : g);
 /** Elle girilen kg, girildiği andaki paralel kablo sayısı içindir. kgFor {n, kg: [değerler]}: sayı sonradan arttı (BOYUTLANDIR, pano penceresi yazar); kg yeniden girilene dek bilinmiyor */
 export const kgStale = (c, kg, n) => !!c?.kgFor && n > +c.kgFor.n && (c.kgFor.kg || []).includes(+kg);
-/** Paralel kablo sayısı n0'dan büyüdü: elle girilen kg'nin hangi sayı için olduğunu yazar. ends: kablonun denetlendiği pano(lar) */
+/** Paralel kablo sayısı n0'dan büyüdü: elle girilen kg'nin hangi sayı için olduğunu yazar (döşeme sonradan gömülü seçilebilir: yönteme bakılmaz). ends: kablonun denetlendiği pano(lar) */
 export function markKg(c, ends, n0) {
-  const kg = ends.filter((p) => p && isBuried(c.method || p.method)).map((p) => +(c.kgBuried || p.kgBuried)).filter((v) => v > 0);
+  const kg = ends.filter(Boolean).map((p) => +(c.kgBuried || p.kgBuried)).filter((v) => v > 0);
   if (kg.length) c.kgFor = { n: kg.some((v) => c.kgFor?.kg?.includes(v)) ? Math.min(+c.kgFor.n, n0) : n0, kg };
 }
-/** kg alanına aynı değer yeniden yazıldı: bugünkü paralel sayısı için onaylanmıştır */
+/** kg alanına değer (aynısı da) yeniden yazıldı: bugünkü paralel sayısı için onaylanmıştır */
 export function unmarkKg(c, kg) {
   if (c?.kgFor && !(c.kgFor.kg = c.kgFor.kg.filter((v) => v !== +kg)).length) delete c.kgFor;
 }
@@ -172,7 +172,7 @@ export function izCorrected(S, o = {}) {
 }
 
 /** izMiss kodlarının adı. T: çevirmen (arayüz: t, çıktı: tOut) */
-export const izMissText = (list, T = t) => (list || []).map((k) => ({ ambient: () => T('Hava sıcaklığı'), ground: () => T('Toprak sıcaklığı'), group: () => T('Gruplanan devre'), n: () => T('Paralel kablo'), kg: () => T('kg (B.52.18/19)'), kgN: () => T('kg (B.52.18/19; paralel kablo sayısı arttı, yeniden girin)'), ksoil: () => 'kρ (B.52.16)', Ta: () => T('Hava sıcaklığı'), bwR: () => T('bara kanalı In, R′20') }[k]?.() ?? k)).join(', ');
+export const izMissText = (list, T = t) => (list || []).map((k) => ({ ambient: () => T('Hava sıcaklığı'), ground: () => T('Toprak sıcaklığı'), group: () => T('Gruplanan devre'), n: () => T('Paralel kablo'), kg: () => T('kg (B.52.18/19)'), kgN: () => T(N_('kg (B.52.18/19; paralel kablo sayısı arttı: PANO penceresinde "kg göm." alanına yeni sayının katsayısını yazın, değer aynıysa onu yeniden yazın)')), ksoil: () => 'kρ (B.52.16)', Ta: () => T('Hava sıcaklığı'), bwR: () => T('bara kanalı In, R′20') }[k]?.() ?? k)).join(', ');
 
 /** In ≤ Iz' sağlayan en küçük kesit */
 export function minSectionForIn(In, o = {}) {

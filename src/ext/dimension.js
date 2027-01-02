@@ -11,6 +11,7 @@ import { registerPack, getPack } from '../rules.js';
 import { isSampleState } from '../harmonics.js';
 import { setSizingEngine, setPanelNet, setPanelSc, computeProject } from '../panel.js';
 import { setThermalHarm } from '../thermal.js';
+import { setAnnexEdition } from '../net/thd3.js';
 import { buildNetGraph, powerMismatches } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
 import { analyze, modesOf } from '../net/opmodes.js';
@@ -154,6 +155,7 @@ function rowHarmonics(pn) {
   return (row) => of(pn, row);
 }
 setThermalHarm(rowHarmonics);
+setAnnexEdition(() => dimState().dim.annexE);
 /** Cetvel ile çizimdeki gücü farklı devreler */
 function powerProvider(graph) {
   const d = mdoc();

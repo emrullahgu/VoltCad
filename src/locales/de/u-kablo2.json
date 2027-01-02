@@ -1,0 +1,7 @@
+{
+  "kg (B.52.18/19; paralel kablo sayısı arttı: PANO penceresinde \"kg göm.\" alanına yeni sayının katsayısını yazın, değer aynıysa onu yeniden yazın)": "kg (B.52.18/19; Anzahl der Parallelkabel erhöht: im Fenster PANEL im Feld \"kg erdv.\" den Faktor für die neue Anzahl eingeben; ist der Wert gleich, ihn erneut eingeben)",
+  "BOYUTLANDIR ile denetleyin": "Mit BOYUTLANDIR prüfen",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyor: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; anahtarlar o zaman şifrelenir. Ya da kayıtlı anahtarları silin.": "Die gespeicherten Agentenschlüssel liegen ungeschützt auf diesem Computer: Der Schlüsselbund des Systems konnte nicht geöffnet werden. Entsperren Sie den Schlüsselbund und starten Sie das Programm neu; dann werden die Schlüssel verschlüsselt. Oder löschen Sie die gespeicherten Schlüssel.",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyordu; şimdi sistemin parola kasasıyla şifrelendi.": "Die gespeicherten Agentenschlüssel lagen ungeschützt auf diesem Computer; sie sind jetzt mit dem Schlüsselbund des Systems verschlüsselt.",
+  "Lisans bilgisi bu bilgisayarda korumasız kayıtlı: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; kayıt o zaman şifrelenir.": "Die Lizenzdaten sind ungeschützt auf diesem Computer gespeichert: Der Schlüsselbund des Systems konnte nicht geöffnet werden. Entsperren Sie den Schlüsselbund und starten Sie das Programm neu; dann werden die Daten verschlüsselt."
+}

@@ -221,6 +221,8 @@ async function vaultStatus() {
     return { persistent: false, reason: e?.code === 'NO_NS' ? 'NO_VAULT' : 'NO_ENCRYPTION', available: false };
   }
 }
+/** Linux'ta eski sürümün korumasız yazdığı, henüz yeniden şifrelenemeyen kayıt */
+const weakText = () => t('Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyor: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; anahtarlar o zaman şifrelenir. Ya da kayıtlı anahtarları silin.');
 async function persistedList() {
   const D = desktop();
   if (D) { try { return (await D.call('secrets', 'list', null))?.items || []; } catch { return []; } }
@@ -292,7 +294,8 @@ async function restoreWebKeys() {
 function keysSection(h, repaint, state) {
   const pol = persistPolicy({ desktop: !!desktop(), status: state.status, webOptIn: !!webVault?.enabled() });
   const cell = 'border-bottom:1px solid var(--line);padding:2px 6px 2px 0;vertical-align:top';
-  const note = pol.mode === 'vault'
+  const weak = state.status?.weak > 0;
+  const note = weak ? weakText() : pol.mode === 'vault'
     ? t('Anahtarlar işletim sisteminin güvenli kasasıyla şifrelenip bu bilgisayarda saklanır (Windows DPAPI, macOS Anahtar Zinciri, Linux libsecret / KWallet). Düz metin olarak yazılmaz ve uygulama arayüzüne geri gönderilmez.')
     : pol.warn === 'basic_text'
       ? t('Uyarı: bu Linux oturumunda güvenli anahtarlık (libsecret / KWallet) bulunamadı. Anahtarlar diske YAZILMAZ; yalnız bu oturum boyunca bellekte tutulur ve uygulama kapanınca silinir. Kalıcı saklama için bir anahtarlık hizmeti kurup oturumu yeniden açın.')
@@ -343,12 +346,12 @@ function keysSection(h, repaint, state) {
   })() : null;
   return h('section', {},
     h('h3', {}, t('API anahtarları')),
-    h('p', { class: pol.warn && pol.warn !== 'web' ? '' : 'muted', style: pol.warn && pol.warn !== 'web' ? 'color:var(--danger, #c33)' : '' }, note),
+    h('p', { class: weak || (pol.warn && pol.warn !== 'web') ? '' : 'muted', style: weak || (pol.warn && pol.warn !== 'web') ? 'color:var(--danger, #c33)' : '' }, note),
     optIn,
     providers.length
       ? h('table', { style: 'border-collapse:collapse;font-size:12px;width:100%' }, h('tbody', {}, ...rows))
       : h('p', { class: 'muted' }, t('Anahtar gerektiren sağlayıcı yok. Sağlayıcıları AJANSAGLAYICI komutuyla ekleyin.')),
-    desktop() && pol.mode === 'vault' && state.persisted.length
+    desktop() && (weak || pol.mode === 'vault') && state.persisted.length
       ? h('button', { class: 'btn small', type: 'button', onclick: async () => { try { await desktop().call('secrets', 'removeAll', null); } catch { /* yok */ } for (const x of state.persisted) { try { await manager.keys?.clear?.(x.provider); } catch { /* yok */ } } repaint(); } }, t('Kayıtlı bütün anahtarları sil'))
       : null);
 }
@@ -448,7 +451,9 @@ registerInit(() => {
   restoreWebKeys().catch(() => {});
   if (desktop()) {
     vaultStatus().then((st) => {
-      if (st && !st.persistent && st.reason === 'BASIC_TEXT' && st.stored > 0) toast(t('Güvenli anahtarlık bulunamadı: kayıtlı ajan anahtarları bu oturumda çözülemeyebilir'), true);
+      if (st?.weak) toast(weakText(), true);
+      else if (st?.fixed) toast(t('Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyordu; şimdi sistemin parola kasasıyla şifrelendi.'));
+      else if (st && !st.persistent && st.reason === 'BASIC_TEXT' && st.stored > 0) toast(t('Güvenli anahtarlık bulunamadı: kayıtlı ajan anahtarları bu oturumda çözülemeyebilir'), true);
     }).catch(() => {});
     reconcile().catch(() => {});
   }

@@ -1,0 +1,7 @@
+{
+  "kg (B.52.18/19; paralel kablo sayısı arttı: PANO penceresinde \"kg göm.\" alanına yeni sayının katsayısını yazın, değer aynıysa onu yeniden yazın)": "kg (B.52.18/19؛ زاد عدد الكابلات المتوازية: أدخل في نافذة PANEL معامل العدد الجديد في الحقل \"kg مدفون\"، وإذا كانت القيمة نفسها فاكتبها من جديد)",
+  "BOYUTLANDIR ile denetleyin": "تحقّق باستخدام BOYUTLANDIR",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyor: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; anahtarlar o zaman şifrelenir. Ya da kayıtlı anahtarları silin.": "مفاتيح الوكيل المحفوظة غير محمية على هذا الحاسوب: تعذّر فتح حلقة مفاتيح النظام. افتح قفل حلقة المفاتيح وأعد تشغيل البرنامج؛ عندها تُشفَّر المفاتيح. أو احذف المفاتيح المحفوظة.",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyordu; şimdi sistemin parola kasasıyla şifrelendi.": "كانت مفاتيح الوكيل المحفوظة غير محمية على هذا الحاسوب؛ وقد شُفّرت الآن بحلقة مفاتيح النظام.",
+  "Lisans bilgisi bu bilgisayarda korumasız kayıtlı: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; kayıt o zaman şifrelenir.": "بيانات الترخيص محفوظة دون حماية على هذا الحاسوب: تعذّر فتح حلقة مفاتيح النظام. افتح قفل حلقة المفاتيح وأعد تشغيل البرنامج؛ عندها يُشفَّر السجل."
+}

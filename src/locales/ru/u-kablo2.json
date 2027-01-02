@@ -1,0 +1,7 @@
+{
+  "kg (B.52.18/19; paralel kablo sayısı arttı: PANO penceresinde \"kg göm.\" alanına yeni sayının katsayısını yazın, değer aynıysa onu yeniden yazın)": "kg (B.52.18/19; число параллельных кабелей увеличилось: в окне PANEL введите в поле \"kg в земле\" коэффициент для нового числа; если значение то же, введите его заново)",
+  "BOYUTLANDIR ile denetleyin": "Проверьте в BOYUTLANDIR",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyor: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; anahtarlar o zaman şifrelenir. Ya da kayıtlı anahtarları silin.": "Сохраненные ключи агента хранятся на этом компьютере без защиты: не удалось открыть системное хранилище ключей. Разблокируйте хранилище и перезапустите программу; тогда ключи будут зашифрованы. Или удалите сохраненные ключи.",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyordu; şimdi sistemin parola kasasıyla şifrelendi.": "Сохраненные ключи агента хранились на этом компьютере без защиты; теперь они зашифрованы системным хранилищем ключей.",
+  "Lisans bilgisi bu bilgisayarda korumasız kayıtlı: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; kayıt o zaman şifrelenir.": "Данные лицензии хранятся на этом компьютере без защиты: не удалось открыть системное хранилище ключей. Разблокируйте хранилище и перезапустите программу; тогда запись будет зашифрована."
+}

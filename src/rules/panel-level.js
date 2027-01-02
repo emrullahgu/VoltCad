@@ -161,11 +161,16 @@ export function srcMissText(miss, t) {
   const src = miss.filter((s) => !s.cpl);
   return [...(src.length ? [t('Akımı hesaplanamayan ek kaynak: {list}. En büyük kısa devre akımı yalnız alt sınırdır', { list: src.map((s) => `${s.name} (${s.why.list.join(', ')})`).join('; ') })] : []), ...miss.filter((s) => s.cpl).map((s) => netLoadWhy(s.why, t))].join('; ');
 }
+/** Elle girilen THDi3 nedeniyle denetlenemeyen akım taşıma (r.thdUnk; BOYUTLANDIR ölçüt 1 ile aynı cümle). set: {v: 'In' | 'Ir', In} */
+export const thdUnkText = (r, set, nf, t) => (r.thdUnk.out ? t('Ek E: I3n/I1 = %{x} tablo dışı — elle değerlendirin', { x: nf(r.thdUnk.x, 1) })
+  : t('THDi3 = %{thd3} ile etkin akım {I} A, {v} = {In} A değerini aşabilir — kontrol edilemedi. HARMONIK penceresine devrenin satırını ya da daha büyük bir şalter girin', { thd3: nf(r.thdUnk.x, 1), I: nf(r.thdUnk.I, 1), v: set.v, In: nf(set.In, 1) }));
+/** Elle girilen THDi3 ile düzeltilmiş kapasite (r.IzH) ↔ In ya da Ir */
+export const izHText = (r, set, nf, t) => { const v = r.IzH >= set.In - 1e-9 ? '≥' : '<'; return set.v === 'Ir' ? `Iz,h = ${nf(r.kH, 3)} × ${nf(r.IzC, 1)} = ${nf(r.IzH, 1)} A ${v} Ir = ${nf(set.In, 1)} A` : t('Ek E ile düzeltilmiş kapasite Iz,h = {k} × {Iz} = {IzH} A {v} In = {In} A', { k: nf(r.kH, 3), Iz: nf(r.IzC, 1), IzH: nf(r.IzH, 1), v, In: set.In }); };
 /** Besleme bara kanalının akım taşıma iletisi (kabloda null: kablonun kendi iletisi kalır): eksik düzeltme girdisi ya da ana şalter > Iz = In·kT·kH·kM */
 export const feedBwText = (pn, res, nf, t) => {
   const f = pn.feeder || {}, a = res.feedAmp || {};
   if (!f.busway) return null;
-  return a.okIz === false ? t('Besleme bara kanalı {ad}: ana şalter {main} A > Iz = In·kT·kH·kM = {iz} A', { ad: cableShown(f, t), main: mainAmp(res, nf), iz: nf(a.IzC, 1) })
+  return a.okIz === false ? t('Besleme bara kanalı {ad}: ana şalter {main} A > Iz = In·kT·kH·kM = {iz} A', { ad: cableShown(f, t), main: mainAmp(res, nf), iz: nf(a.IzH ?? a.IzC, 1) })
     : t('Besleme bara kanalı {ad}: Iz girdisi eksik ya da geçersiz ({list}), akım taşıma kontrol edilemedi', { ad: cableShown(f, t), list: izMissText(a.izMiss || [], t) });
 };
 /** Ze'yi türetilemez kılan besleme girdileri (computeProject res.zeLack) */
@@ -380,6 +385,7 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
     out.push({ code: 'PNL.FEEDUNK', ...(f.busway ? { bw: true } : {}), text: feedBwText(pn, res, nf, t) ?? (!amp.izMiss?.length ? t('Besleme kablosu {cable}: gruplama katsayısı bilinmiyor, akım taşıma kontrol edilemedi', { cable: f.cable || '—' })
       : t('Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma kontrol edilemedi', { cable: f.cable || '—', list: izMissText(kgUnk ? [...amp.izMiss, 'kg'] : amp.izMiss, t) })) });
   }
+  else if (res.main && amp.thdUnk && amp.okIz == null) out.push({ code: 'PNL.FEEDUNK', text: `${f.cable || '—'}: ${thdUnkText(amp, { v: res.mainIr ? 'Ir' : 'In', In: res.mainIr ?? res.main }, nf, t)}` });
   if (vdText) add('PNL.FEEDVD', vdText);
   return out;
 }

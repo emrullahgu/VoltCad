@@ -81,7 +81,7 @@ export function createLicenseManager({ config, storage = memoryStorage(), device
     return {
       mode: config.mode, configured, issuer: config.issuer, device,
       signedIn: !!cache.session?.refresh || !!cache.session?.access,
-      persistent: storage.persistent !== false,
+      persistent: storage.persistent !== false, ...(storage.weak ? { weak: true } : {}),
       status: result ? result.status : 'none', reason: result?.reason || '',
       ok, offline: !!result?.offline,
       plan: ok ? c.plan : 'free', planUntil: ok && c.plan_until ? c.plan_until * 1000 : null,

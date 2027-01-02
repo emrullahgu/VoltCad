@@ -1,0 +1,7 @@
+{
+  "kg (B.52.18/19; paralel kablo sayısı arttı: PANO penceresinde \"kg göm.\" alanına yeni sayının katsayısını yazın, değer aynıysa onu yeniden yazın)": "kg（B.52.18/19；并联电缆数量已增加：请在 PANEL 窗口的 \"kg 埋地\" 栏输入新数量对应的系数；如数值相同，请重新输入）",
+  "BOYUTLANDIR ile denetleyin": "用 BOYUTLANDIR 校验",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyor: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; anahtarlar o zaman şifrelenir. Ya da kayıtlı anahtarları silin.": "已保存的代理密钥在此计算机上未受保护：无法打开系统密钥环。请解锁密钥环并重新启动程序，届时密钥将被加密。或者删除已保存的密钥。",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyordu; şimdi sistemin parola kasasıyla şifrelendi.": "已保存的代理密钥此前在此计算机上未受保护；现已用系统密钥环加密。",
+  "Lisans bilgisi bu bilgisayarda korumasız kayıtlı: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; kayıt o zaman şifrelenir.": "许可证信息在此计算机上未受保护地保存：无法打开系统密钥环。请解锁密钥环并重新启动程序，届时该记录将被加密。"
+}

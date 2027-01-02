@@ -62,3 +62,13 @@ export function installNumberInput(root, desktop, say = () => {}) {
     if (s != null) put(e, s);
   }, true);
 }
+
+/** Değer yazılıp bitince fn: aynı değer yeniden yazılınca "change" olayı gelmez, bu yüzden yazma "input" ile izlenir; bitiş change, Enter ya da alandan çıkıştır (tuş başına çalışmaz) */
+export function onRetyped(el, fn) {
+  let typed = false;
+  const done = () => { if (typed) { typed = false; fn(); } };
+  el.addEventListener('input', () => { typed = true; });
+  for (const ev of ['change', 'blur']) el.addEventListener(ev, done);
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(); });
+  return el;
+}

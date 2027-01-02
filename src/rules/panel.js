@@ -36,7 +36,7 @@ export default {
     {
       code: 'PNL.FEEDIZ', scope: 'panel', severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)',
       fix: t('Besleme kablosu kesitini büyütün'),
-      check: (x) => (x.res?.feedAmp?.okIz !== false ? null : x.pn.feeder?.busway ? { message: feedBwText(x.pn, x.res, nf, i18n.t), fix: BW_FIX[0], fixCmd: 'BARAKANALI' } : { message: i18n.t('Besleme kablosu {feeder.cable}: ana şalter {main} A > Iz′ {feedAmp.IzC:1} A').replace('{main}', mainAmp(x.res, nf)).replace('{feedAmp.IzC:1}', nf(x.res.feedAmp.IzC, 1)).replace('{feeder.cable}', () => x.pn.feeder?.cable ?? '—') }),
+      check: (x) => (x.res?.feedAmp?.okIz !== false ? null : x.pn.feeder?.busway ? { message: feedBwText(x.pn, x.res, nf, i18n.t), fix: BW_FIX[0], fixCmd: 'BARAKANALI' } : { message: i18n.t('Besleme kablosu {feeder.cable}: ana şalter {main} A > Iz′ {feedAmp.IzC:1} A').replace('{main}', mainAmp(x.res, nf)).replace('{feedAmp.IzC:1}', nf(x.res.feedAmp.IzH ?? x.res.feedAmp.IzC, 1)).replace('{feeder.cable}', () => x.pn.feeder?.cable ?? '—') }),
     },
     {
       code: 'PNL.ICN', scope: 'panel', severity: 'error', clause: t('IEC 60364-4-43 434.5.1 (kesme kapasitesi ≥ beklenen kısa devre akımı)'),

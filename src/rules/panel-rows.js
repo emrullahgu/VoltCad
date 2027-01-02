@@ -14,7 +14,7 @@ import { cableConflicts } from '../cabletext.js';
 import { izMissText, typicalCurve, MAGNETIC, CMIN } from '../ampacity.js';
 import { lvVolt } from '../verdict.js';
 import { usedDeviceText } from '../selectivity.js';
-import { loopMissText, netUnkText, withstandText, misfitText, recordIssueText } from './panel-level.js';
+import { loopMissText, netUnkText, withstandText, misfitText, recordIssueText, izHText, thdUnkText } from './panel-level.js';
 import { medicalOf } from '../medical.js';
 import { panelProtErrors } from '../net/protection.js';
 import { toOut } from '../i18nout.js';
@@ -43,6 +43,8 @@ export function rowDataProblem({ pn, row }) {
 }
 /** Ib biliniyor ama dizide onu karşılayan anma akımı yok: eksik girdi değil, uygunsuzluktur */
 const noRating = (row) => row.I > 0 && !row.InUsed;
+/** Aşırı yükte karşılaştırılan değer: ayarlı şalterde Ir, yoksa In */
+const setOf = (row) => ({ v: row.IrUsed ? 'Ir' : 'In', In: row.IrUsed ?? row.InUsed });
 const MISSING = { P: () => t('güç P'), cos: () => 'cos φ', load: () => t('tali pano yükü'), guc: () => t('çizimdeki sembollerin bir bölümünün gücü'), lim: () => t('%e sınırı'), x: () => t('reaktans x′ geçersiz'), Spe: () => t('PE kesiti geçersiz'), IDN: () => t('KAK IΔn (mA)'), bwX: () => t('bara kanalı X′') };
 /** computePanel'in bulduğu eksik girdiler (gerilim ve kesit "data" kuralında, hat boyu "len" kuralında) */
 const missingOf = (row) => (row.missing || []).filter((k) => MISSING[k] && !(k === 'cos' && row.cos != null && row.cos !== '')); // dolu ama geçersiz cos φ "data" kuralında
@@ -126,7 +128,7 @@ export const ROW_RULES = [
     kind: 'Iz', code: 'PNL.IZ', severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)',
     fix: t('Kesiti büyütün (pano düzenleyicisi: Kesitleri boyutlandır) ya da anma akımını düşürün'), bwFix: BW_FIX[0],
     when: (x) => x.row.okIz === false,
-    text: (x) => (x.row.IrUsed ? t('Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük', { Ir: x.nf(x.row.IrUsed, 1), Iz: x.nf(x.row.IzC, 1) }) : t('In {InUsed} A > Iz′ {v1} A (In ≤ Iz′ sağlanmıyor{v2})', { InUsed: x.row.InUsed, v1: x.nf(x.row.IzC, 1), v2: x.row.Sin ? t('; en az {v} mm²', { v: x.nf(x.row.Sin, 1) }) : '' })),
+    text: (x) => (x.row.IzH != null && !x.row.busway ? `THDi3: ${izHText(x.row, setOf(x.row), x.nf, t)}${x.row.Sin ? t('; en az {v} mm²', { v: x.nf(x.row.Sin, 1) }) : ''}` : x.row.IrUsed ? t('Ir {Ir} A > Iz′ {Iz} A: şalterin aşırı yük ayarı kablonun akım taşıma kapasitesinden büyük', { Ir: x.nf(x.row.IrUsed, 1), Iz: x.nf(x.row.IzC, 1) }) : t('In {InUsed} A > Iz′ {v1} A (In ≤ Iz′ sağlanmıyor{v2})', { InUsed: x.row.InUsed, v1: x.nf(x.row.IzC, 1), v2: x.row.Sin ? t('; en az {v} mm²', { v: x.nf(x.row.Sin, 1) }) : '' })),
   },
   {
     kind: 'i2', code: 'PNL.I2', severity: 'error', clause: 'IEC 60364-4-43 433.1 (I2 ≤ 1,45·Iz)',
@@ -145,6 +147,12 @@ export const ROW_RULES = [
     fix: t('Kablonun akım taşıma kapasitesini (Iz′) cetvelde elle girin'),
     when: (x) => !!x.row.needIz,
     text: (x) => t('Iz′ elle girilmeli{v1}', { v1: x.izWhy ? ` (${x.izWhy})` : '' }),
+  },
+  {
+    kind: 'thd3', code: 'PNL.THD3', severity: 'unchecked', unk: true, clause: 'IEC 60364-5-52 Ek E',
+    fix: t('BOYUTLANDIR ile denetleyin'),
+    when: (x) => !!x.row.thdUnk && x.row.okIz == null,
+    text: (x) => thdUnkText(x.row, setOf(x.row), x.nf, t),
   },
   {
     kind: 'e', code: 'PNL.VD', severity: 'error', get clause() { return t('IEC 60364-5-52 525; İç Tesisler Yönetmeliği gerilim düşümü sınırları'); },

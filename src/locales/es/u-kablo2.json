@@ -1,0 +1,7 @@
+{
+  "kg (B.52.18/19; paralel kablo sayısı arttı: PANO penceresinde \"kg göm.\" alanına yeni sayının katsayısını yazın, değer aynıysa onu yeniden yazın)": "kg (B.52.18/19; aumentó el número de cables en paralelo: en la ventana PANEL escriba en el campo \"kg enterrado\" el factor para el nuevo número; si el valor es el mismo, escríbalo de nuevo)",
+  "BOYUTLANDIR ile denetleyin": "Compruebe con BOYUTLANDIR",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyor: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; anahtarlar o zaman şifrelenir. Ya da kayıtlı anahtarları silin.": "Las claves del agente guardadas están sin protección en este equipo: no se pudo abrir el llavero del sistema. Desbloquee el llavero y reinicie el programa; las claves se cifrarán entonces. O elimine las claves guardadas.",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyordu; şimdi sistemin parola kasasıyla şifrelendi.": "Las claves del agente guardadas estaban sin protección en este equipo; ahora están cifradas con el llavero del sistema.",
+  "Lisans bilgisi bu bilgisayarda korumasız kayıtlı: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; kayıt o zaman şifrelenir.": "Los datos de la licencia están guardados sin protección en este equipo: no se pudo abrir el llavero del sistema. Desbloquee el llavero y reinicie el programa; el registro se cifrará entonces."
+}

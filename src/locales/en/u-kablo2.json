@@ -1,0 +1,7 @@
+{
+  "kg (B.52.18/19; paralel kablo sayısı arttı: PANO penceresinde \"kg göm.\" alanına yeni sayının katsayısını yazın, değer aynıysa onu yeniden yazın)": "kg (B.52.18/19; number of parallel cables increased: in the PANEL window enter the factor for the new number in the \"kg buried\" field; if the value is the same, type it again)",
+  "BOYUTLANDIR ile denetleyin": "Check with BOYUTLANDIR",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyor: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; anahtarlar o zaman şifrelenir. Ya da kayıtlı anahtarları silin.": "The stored agent keys are unprotected on this computer: the system keyring could not be opened. Unlock the keyring and restart the program; the keys are then encrypted. Or delete the stored keys.",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyordu; şimdi sistemin parola kasasıyla şifrelendi.": "The stored agent keys were unprotected on this computer; they are now encrypted with the system keyring.",
+  "Lisans bilgisi bu bilgisayarda korumasız kayıtlı: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; kayıt o zaman şifrelenir.": "The licence data is stored unprotected on this computer: the system keyring could not be opened. Unlock the keyring and restart the program; the record is then encrypted."
+}

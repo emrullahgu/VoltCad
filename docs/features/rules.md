@@ -189,8 +189,9 @@ Facet modeli buildingSMART IDS / IfcOpenShell ifctester `facet.py` yapısından 
 | `PNL.IN` | error | In < Ib | IEC 60364-4-43 433.1 |
 | `PNL.INLF` | unchecked | Yük akışında (düşen gerilimle) akım > 1,05·In (bütün cihazlarda kullanılan alt sınır: IEC 60947-2; IEC 60898-1'de 1,13·In); Ib ≤ In sağlansa da "uygun" denmez | IEC 60364-4-43 433.1 |
 | `PNL.MAINLF` | unchecked | Aynı denetim ana şalterde | IEC 60364-4-43 433.1 |
-| `PNL.IZ` | error | In > Iz′ (düzeltilmiş) | IEC 60364-4-43 433.1 |
-| `PNL.IZEL` | unchecked | Iz′ tablodan bulunamıyor (Al, 60 °C kauçuk, tablo dışı) | IEC 60364-5-52 523 |
+| `PNL.IZ` | error | In > Iz′ (düzeltilmiş); elle THDi3 girilmişse In > Iz,h (Ek E) | IEC 60364-4-43 433.1 |
+| `PNL.THD3` | unchecked | elle girilen THDi3 ile etkin akım In değerini aşabilir ya da THDi3 Ek E tablosunun dışında | IEC 60364-5-52 Ek E |
+| `PNL.IZEL` | unchecked | Iz′ tablodan bulunamıyor (Al, 60 °C kauçuk, tablo dışı; besleme hattında uçlardan biri de olsa) | IEC 60364-5-52 523 |
 | `PNL.VD` | error | %e > devre türü sınırı; tali pano beslemesinde en yüklü fazdaki değer de | IEC 60364-5-52 525; İç Tesisler Yönetmeliği sınırları |
 | `PNL.VDSUM` | error | kaynaktan Σ%e > sınır | IEC 60364-5-52 525 |
 | `PNL.LOOP` | error | Zs·Ia > U0 (MCB ile otomatik kesme yok, KAK da yok) | IEC 60364-4-41 411.4.4 |

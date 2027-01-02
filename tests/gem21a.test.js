@@ -55,7 +55,7 @@ test('2: kg girildiğinde paralel kablolar zaten varsa uyarı yoktur', () => {
   const pn = pano({ method: 'D2', group: 2, kgBuried: 0.75 }, [devre({ P: 200, S: 150, n: 2, cable: '2x(N2XY 4x150)', In: 400 })]);
   assert.ok(!computePanel(pn).rows[0].izMiss?.length);
   const c = {}; markKg(c, [pano({ method: 'C', kgBuried: 0.75 })], 1);
-  assert.equal(c.kgFor, undefined); // gömülü değil
+  assert.deepEqual(c.kgFor, { n: 1, kg: [0.75] }); // gömülü değil ama döşeme sonradan gömülü seçilebilir
 });
 
 test('2: DEVRELER listesinde paralel sayısı artınca da kg yeniden istenir', () => {

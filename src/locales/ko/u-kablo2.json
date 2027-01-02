@@ -1,0 +1,7 @@
+{
+  "kg (B.52.18/19; paralel kablo sayısı arttı: PANO penceresinde \"kg göm.\" alanına yeni sayının katsayısını yazın, değer aynıysa onu yeniden yazın)": "kg(B.52.18/19, 병렬 케이블 수가 늘었음: PANEL 창의 \"지중 kg\" 칸에 새 수량의 계수를 입력하고, 값이 같으면 다시 입력하십시오)",
+  "BOYUTLANDIR ile denetleyin": "BOYUTLANDIR로 확인하십시오",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyor: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; anahtarlar o zaman şifrelenir. Ya da kayıtlı anahtarları silin.": "저장된 에이전트 키가 이 컴퓨터에서 보호되지 않고 있습니다. 시스템 키링을 열 수 없습니다. 키링의 잠금을 풀고 프로그램을 다시 시작하면 키가 암호화됩니다. 또는 저장된 키를 삭제하십시오.",
+  "Kayıtlı ajan anahtarları bu bilgisayarda korumasız duruyordu; şimdi sistemin parola kasasıyla şifrelendi.": "저장된 에이전트 키가 이 컴퓨터에서 보호되지 않고 있었으나, 이제 시스템 키링으로 암호화되었습니다.",
+  "Lisans bilgisi bu bilgisayarda korumasız kayıtlı: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; kayıt o zaman şifrelenir.": "라이선스 정보가 이 컴퓨터에 보호 없이 저장되어 있습니다. 시스템 키링을 열 수 없습니다. 키링의 잠금을 풀고 프로그램을 다시 시작하면 기록이 암호화됩니다."
+}

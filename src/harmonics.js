@@ -13,6 +13,8 @@ import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { pctOut } from './i18nout.js';
 import { alanDenetimi } from './karar.js';
 import { csvRow, csvDec } from './csvout.js';
+import { annexE2009, annexE2024 } from './net/thd3.js';
+export { ANNEX_E_2024, annexE2009, annexE2024 } from './net/thd3.js';
 
 // analyze() iletileri (errors / warnings, yük ve kablo devresi adları) hem diyalogda hem PDF raporunda gösterilir:
 // N_ ile işaretlenir, tl() o anki dilde çevirir — varsayılan arayüz dili (t, sayılar fmtUI); harmonicsReport
@@ -262,36 +264,6 @@ export function neutralCurrent(Ih) {
   let s = 0, s3 = 0;
   for (let h = 3; h <= H_MAX; h += 3) { const v = Ih[h] || 0; s += (3 * v) ** 2; s3 += v * v; }
   return { IN: Math.sqrt(s), I3n: Math.sqrt(s3) };
-}
-
-/** IEC 60364-5-52:2009/AMD1:2024 Tablo E.52.1: [THDi3n %, k (nötr = faz kesiti), k (nötr = faz kesitinin yarısı; null: NA)] */
-export const ANNEX_E_2024 = [
-  [5, 0.99, 0.99], [10, 0.98, 0.97], [15, 0.96, 0.93], [20, 0.93, null], [25, 0.89, null],
-  [30, 0.86, null], [35, 0.82, null], [40, 0.78, null], [45, 0.74, null], [50, 0.71, null],
-];
-/**
- * Güncel Ek E: IL ≤ Iz = k·IzB (E.52.1), IL: şebeke frekanslı yük akımı (I1), THDi3n = √ΣI3n² / I1.
- * Tablo ara değerlerinde bir üst satır kullanılır (güvenli taraf kabulü); THDi3n > %50 tablo dışı.
- */
-export function annexE2024(I1, I3n) {
-  const x = I1 > 0 ? (I3n / I1) * 100 : NaN;
-  if (!(x >= 0)) return null;
-  if (x <= 1e-9) return { x: 0, row: 0, kEq: 1, kHalf: 1, IzEq: I1, IzHalf: I1 };
-  const row = ANNEX_E_2024.find(([t]) => x <= t + 1e-9);
-  if (!row) return { x, row: null, kEq: null, kHalf: null, IzEq: null, IzHalf: null, outOfTable: true };
-  const [t, kEq, kHalf] = row;
-  return { x, row: t, kEq, kHalf, IzEq: I1 / kEq, IzHalf: kHalf ? I1 / kHalf : null };
-}
-/**
- * AMD1:2024 öncesi Ek E (IEC 60364-5-52:2009; 2001 baskısında Ek D) — faz akımındaki 3. harmonik içeriği h3 = I3n / Ifaz:
- * 0–15 % faz akımı, k = 1 · 15–33 % faz akımı, k = 0,86 · 33–45 % nötr akımı, k = 0,86 · > 45 % nötr akımı, k = 1. IN = 3·I3n.
- */
-export function annexE2009(Iphase, I3n) {
-  if (!(Iphase > 0)) return null;
-  const h3 = (I3n / Iphase) * 100, IN = 3 * I3n;
-  const [basis, k] = h3 <= 15 + 1e-9 ? ['phase', 1] : h3 <= 33 + 1e-9 ? ['phase', 0.86] : h3 <= 45 + 1e-9 ? ['neutral', 0.86] : ['neutral', 1];
-  const base = basis === 'phase' ? Iphase : IN;
-  return { h3, IN, basis, k, Isize: base / k };
 }
 
 // ---------------- Ana hesap ----------------

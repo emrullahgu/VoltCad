@@ -212,7 +212,7 @@ export function conventionalI2(model) {
 /** PANO satırının I2 ≤ 1,45·Iz′ koşulu (IEC 60364-4-43 433.1; BOYUTLANDIR ölçüt 1 ile aynı): MCB / MCCB'de In ≤ Iz′ bunu zaten sağlar. I2 null: aM sigorta aşırı yükte korumaz; motorda bunu termik röle yapar, o burada bilinmez (ok: null), başka yükte uygunsuzluktur. @returns {{I2, lim, ok: boolean|null}|null} */
 export function rowI2(row, cat = null) {
   if (!row.InUsed || !(row.IzC > 0)) return null;
-  const q = conventionalI2(modelOf(deviceOf({ ...row, ...cat }))), lim = 1.45 * row.IzC;
+  const q = conventionalI2(modelOf(deviceOf({ ...row, ...cat }))), lim = 1.45 * (row.IzH ?? row.IzC); // IzH: elle girilen THDi3 ile düzeltilmiş (Ek E)
   return q && { I2: q.I2, lim, ok: q.I2 == null ? (row.kind === 'motor' ? null : false) : q.I2 <= lim * (1 + 1e-9) };
 }
 

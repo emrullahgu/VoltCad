@@ -4,7 +4,8 @@
 //     (Electron safeStorage ASENKRON API; electron/ipc/secrets.cjs ile aynı ilke: senkron yöntemler kullanılmaz). Linux'ta
 //     arka uç 'basic_text' / 'unknown' ise DİSKE YAZILMAZ (NO_KEYRING): oluşturucu oturum belleğinde tutar. Dosya:
 //     <userData>/license-cache.json {v:1, at, blob (base64)}; yazım atomik, izin 0600. Linux'ta kayıt yokken 'status' ve
-//     'load' anahtarlığı açmaz; sabit anahtarlı ('v10') çıktı yazılmaz (gerekçe: electron/ipc/secrets.cjs).
+//     'load' anahtarlığı açmaz; sabit anahtarlı ('v10') çıktı yazılmaz (gerekçe: electron/ipc/secrets.cjs). Eski sürümün
+//     böyle yazdığı önbellek okunur ve yeniden şifrelenir; olmazsa eskisi kalır, 'load' {weak: true} döndürür.
 //  2. Cihaz kimliği: rastgele 32 bayt <userData>/license-device.json; oluşturucuya yalnız özeti gider
 //     (base64url SHA-256("voltcad-device-v1:" + kimlik)). Donanım bilgisi OKUNMAZ (KVKK md. 4 veri en aza indirme).
 //  3. RFC 8252 loopback yönlendirme: 127.0.0.1 üzerinde rastgele portta geçici dinleyici (yalnız GET /callback), sistem
@@ -84,8 +85,9 @@ function createLicenseVault({ safeStorage, dir, fs = nodeFs, platform = process.
     try {
       const r = await safeStorage.decryptStringAsync(Buffer.from(j.blob, 'base64'));
       const text = r && typeof r === 'object' ? r.result : r;
-      if (r && typeof r === 'object' && r.shouldReEncrypt) { try { await save(String(text)); } catch { /* sonraki kayıtta */ } }
-      return { data: String(text) };
+      let weak = isWeakBlob(Buffer.from(j.blob, 'base64'), platform);
+      if (weak || (r && typeof r === 'object' && r.shouldReEncrypt)) { try { await save(String(text)); weak = false; } catch { /* eski kayıt kalır */ } }
+      return { data: String(text), ...(weak ? { weak: true } : {}) };
     } catch { return { data: null }; }
   }
 

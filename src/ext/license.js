@@ -70,9 +70,9 @@ export const featureMap = createFeatureMap();
 function desktopStorage(D) {
   return {
     persistent: true,
-    async load() { const r = await D.call('license', 'load', null); return r?.data ? JSON.parse(r.data) : null; },
-    async save(o) { try { await D.call('license', 'save', { data: JSON.stringify(o) }); this.persistent = true; } catch (err) { this.persistent = false; throw err; } },
-    async clear() { await D.call('license', 'clear', null); },
+    async load() { const r = await D.call('license', 'load', null); this.weak = !!r?.weak; return r?.data ? JSON.parse(r.data) : null; },
+    async save(o) { try { await D.call('license', 'save', { data: JSON.stringify(o) }); this.persistent = true; this.weak = false; } catch (err) { this.persistent = false; throw err; } },
+    async clear() { await D.call('license', 'clear', null); this.weak = false; },
   };
 }
 async function webDeviceHash() {
@@ -357,7 +357,8 @@ function planRows(st) {
   if (st.offline) rows.push([t('Çevrimdışı'), tn('{n} gün daha çevrimdışı çalışabilir', '{n} gün daha çevrimdışı çalışabilir', st.offlineDaysLeft)]);
   if (st.seat) rows.push([t('Ekip'), `${st.account?.team?.name || st.seat.team} · ${st.seat.role}`]);
   if (st.watermark === 'edu') rows.push([t('Not'), t('Eğitim sürümü: çıktılara filigran eklenir')]);
-  if (!st.persistent && desktop()) rows.push([t('Uyarı'), t('İşletim sistemi kasası yok: lisans bilgisi yalnız bu oturumda tutulur.')]);
+  if (st.weak) rows.push([t('Uyarı'), t('Lisans bilgisi bu bilgisayarda korumasız kayıtlı: sistemin parola kasası açılamadı. Kasayı açıp programı yeniden başlatın; kayıt o zaman şifrelenir.')]);
+  else if (!st.persistent && desktop()) rows.push([t('Uyarı'), t('İşletim sistemi kasası yok: lisans bilgisi yalnız bu oturumda tutulur.')]);
   return rows;
 }
 

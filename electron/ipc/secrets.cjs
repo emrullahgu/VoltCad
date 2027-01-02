@@ -9,7 +9,8 @@
 //  - Linux'ta anahtarlığı açmak kullanıcıya parola penceresi gösterebilir. Bu yüzden kayıt yokken 'status' kasayı AÇMAZ
 //    (arka uç adını sormak açmaz); kasa ancak anahtar saklanırken ya da kayıtlı anahtar varken açılır.
 //  - Linux'ta anahtarlık açılamazsa (pencerede Vazgeç) Chromium sabit, herkesçe bilinen anahtarla şifreleyebilir ('v10' öneki):
-//    böyle bir çıktı korumasızdır, DİSKE YAZILMAZ (NO_KEYRING).
+//    böyle bir çıktı korumasızdır, DİSKE YAZILMAZ (NO_KEYRING). Eski sürümün böyle yazdığı kayıt okunur, silinmez; anahtarlık
+//    açılınca yeniden şifrelenir (fixWeak). status.weak: hâlâ korumasız kayıt sayısı, status.fixed: bu oturumda düzeltilen.
 //  - Dosya: <userData>/agent-keys.json  {v:1, entries: {sağlayıcı: {origin, auth, at, blob (base64 şifreli)}}}.
 //    Şifreli içerik JSON {v, provider, key, origin, auth}: bağ (köken + şema) şifrenin İÇİNDE de durur; dıştaki origin
 //    alanı yalnız listeleme içindir, dosya elle değiştirilerek anahtar başka kökene bağlanamaz. Yazım atomik (geçici dosya +
@@ -55,6 +56,28 @@ function createVault({ safeStorage, file, fs = nodeFs, platform = process.platfo
   const filePath = () => (typeof file === 'function' ? file() : file);
 
   let denied = false; // Linux: anahtarlık bu oturumda açılamadı (ör. kullanıcı vazgeçti)
+  let fixed = 0, fixing = null; // korumasız eski kayıtlar: bu oturumda düzeltilen sayısı; süren / biten tek deneme
+
+  const isWeak = (e) => typeof e?.blob === 'string' && isWeakBlob(Buffer.from(e.blob, 'base64'), platform);
+  const weakIds = () => (platform === 'linux' ? Object.entries(readFile().entries).filter(([id, e]) => PROVIDER_RE.test(id) && isWeak(e)).map(([id]) => id) : []);
+  /** Korumasız kayıtları anahtarlıkla yeniden şifrele; olmazsa eski kayıt olduğu gibi kalır (anahtar kaybolmaz) */
+  async function fixWeak() {
+    for (const id of weakIds()) {
+      const e = readFile().entries[id];
+      try {
+        const r = await safeStorage.decryptStringAsync(Buffer.from(e.blob, 'base64'));
+        await reseal(id, e.blob, String(r && typeof r === 'object' ? r.result : r));
+      } catch (x) { log('korumasız kayıt yeniden şifrelenemedi', x && x.message); if (denied) return; }
+    }
+  }
+  /** Kaydı yeniden şifrele; bu arada değiştirilen ya da silinen kayda dokunmaz */
+  async function reseal(id, old, text) {
+    const weak = isWeak({ blob: old }), blob = await seal(text), d = readFile();
+    if (d.entries[id]?.blob !== old) return;
+    d.entries[id] = { ...d.entries[id], blob };
+    writeFile(d);
+    if (weak) fixed++;
+  }
 
   /** open: kasayı gerçekten aç (yalnız anahtar saklanırken) */
   async function status({ open = false } = {}) {
@@ -69,7 +92,9 @@ function createVault({ safeStorage, file, fs = nodeFs, platform = process.platfo
     let reason = '';
     if (available === false || (denied && !open)) reason = 'NO_ENCRYPTION';
     else if (platform === 'linux' && UNSAFE_BACKENDS.includes(backend)) reason = 'BASIC_TEXT';
-    return { available, backend, platform, persistent: !reason, reason, stored };
+    if (!reason && !open && stored) { await (fixing ??= fixWeak()); if (denied) reason = 'NO_ENCRYPTION'; }
+    const weak = weakIds().length;
+    return { available, backend, platform, persistent: !reason, reason, stored, ...(weak ? { weak } : {}), ...(fixed ? { fixed } : {}) };
   }
 
   function readFile() {
@@ -116,6 +141,7 @@ function createVault({ safeStorage, file, fs = nodeFs, platform = process.platfo
     d.entries = { ...d.entries, [provider]: { origin: b.origin, auth: b.auth, at: now(), blob } };
     writeFile(d);
     cache.set(provider, { key: k, origin: b.origin, auth: b.auth });
+    await fixWeak(); // anahtarlık açık: öbür korumasız kayıtlar da düzeltilir
     return { stored: true, provider, origin: b.origin, auth: b.auth };
   }
 
@@ -145,12 +171,8 @@ function createVault({ safeStorage, file, fs = nodeFs, platform = process.platfo
       const out = { key: j.key, origin: b.origin, auth: b.auth };
       cache.set(provider, out);
       // anahtar döndürüldüyse (ya da güvenlik düzeyi değiştiyse) yeniden şifrele (asenkron API'nin önerdiği yol)
-      if (r && typeof r === 'object' && r.shouldReEncrypt) {
-        try {
-          const nb = await seal(String(text));
-          const d = readFile();
-          if (d.entries[provider]) { d.entries[provider] = { ...d.entries[provider], blob: nb }; writeFile(d); }
-        } catch (x) { log('anahtar yeniden şifrelenemedi', x && x.message); }
+      if ((r && typeof r === 'object' && r.shouldReEncrypt) || (isWeak(e) && !denied)) {
+        try { await reseal(provider, e.blob, String(text)); } catch (x) { log('anahtar yeniden şifrelenemedi', x && x.message); }
       }
       return { ...out };
     } catch (x) {
