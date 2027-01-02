@@ -218,7 +218,7 @@ export function applyReconcile(pre = S.reconcile, H = getHost()) {
     H.renderer?.request?.();
   };
   set(after);
-  commitAcross(md, per, `PLCGERIOKU: ${describeSummary(res.summary)}`, { undo: () => set(before), redo: () => set(after), journal: { cmd: 'PLCGERIOKU' } });
+  commitAcross(H.doc || md, per, `PLCGERIOKU: ${describeSummary(res.summary)}`, { undo: () => set(before), redo: () => set(after), journal: { cmd: 'PLCGERIOKU' } });
   md.dirty = true;
   H.renderer?.request?.();
   S.reconcile = null;

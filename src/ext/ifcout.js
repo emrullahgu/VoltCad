@@ -66,7 +66,7 @@ registerNativeHook({
 
 const baseName = (H) => String(docOf(H)?.name || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 /** İçe aktarılmış IFC modelinin (ifcin) kaydı */
-const alignModel = (S) => (S.align && S.align !== 'units' ? ifcModels({ doc: docOf() }).find((m) => m.id === S.align) || null : null);
+const alignModel = (S, doc) => (S.align && S.align !== 'units' ? ifcModels({ doc }).find((m) => m.id === S.align) || null : null);
 
 /**
  * Çizimi IFC4 metnine çevirir (dosyaya yazmaz).
@@ -76,7 +76,7 @@ export function buildIfc({ H = getHost(), settings = null, time = undefined } = 
   const doc = docOf(H);
   if (!doc) throw new Error(t('Açık çizim yok'));
   const S = sanitize(settings || ifcoutSettings(doc));
-  const am = alignModel(S);
+  const am = alignModel(S, doc);
   const xf = makeXf({ unitMm: +H?.unitMm?.() || 1, place: am?.place || null });
   const warnings = [];
   const project = H?.project?.() || null;

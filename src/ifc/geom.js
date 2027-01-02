@@ -206,14 +206,14 @@ export function createGeometry(M, { scale = 1, angle = 1, arcSeg = ARC_SEG } = {
     const trimPt = (lst) => arr(lst).find((x) => isRef(x) && M.typeOf(x.ref) === 'IFCCARTESIANPOINT');
     const trimPar = (lst) => { const p = arr(lst).find((x) => x && typeof x === 'object' && x.type === 'IFCPARAMETERVALUE'); return p ? num(p) : null; };
     if (!basis) return [];
-    if (basis.type === 'IFCLINE') {
+    if (basis.type === 'IFCLINE') { // kırpılmış eğri her zaman Trim1'den Trim2'ye gider (ISO 10303-42); SenseAgreement yalnız temel doğruya göre yönü söyler
       const p1 = trimPt(a[1]), p2 = trimPt(a[2]);
-      if (p1 && p2) { const A = point(p1), B = point(p2); return sense ? [[A[0], A[1]], [B[0], B[1]]] : [[B[0], B[1]], [A[0], A[1]]]; }
+      if (p1 && p2) { const A = point(p1), B = point(p2); return [[A[0], A[1]], [B[0], B[1]]]; }
       const P = point(basis.args[0]), V = ent(basis.args[1]);
       const d = direction(V?.args?.[0], [1, 0, 0]), mag = num(V?.args?.[1], 1);
       const t1 = trimPar(a[1]) ?? 0, t2 = trimPar(a[2]) ?? 1;
       const at = (t) => [P[0] + d[0] * mag * t, P[1] + d[1] * mag * t];
-      return sense ? [at(t1), at(t2)] : [at(t2), at(t1)];
+      return [at(t1), at(t2)];
     }
     if (basis.type === 'IFCCIRCLE' || basis.type === 'IFCELLIPSE') {
       const P = axisPlacement(basis.args[0]);

@@ -57,6 +57,8 @@ export const STRIP_LABELS = Object.freeze({
 export const DEFAULT_REPLICATE = Object.freeze({ before: 3, after: 3 });
 /** Hesap alanından itibaren hesaba katılan armatür bölgesi, H'nin katı olarak */
 export const REPLICATE_REACH_H = 5;
+/** Parıltıda gözlemcinin baktığı yöndeki bölge: r-tablosunun son satırı tanγ = 12 (rtable.js CIE_TANG); karşıdan parlayan armatürler 5·H'de kesilmez */
+export const LUMINANCE_REACH_H = 12;
 
 /**
  * Girdi sınırları. `.vcad` dosyası güvenilmeyen girdidir; aşırı değerler bellek tüketimini ya da bozuk yerleşimi önlemek
@@ -358,12 +360,12 @@ function nearestCarriagewayAt(cs, y) {
  * Geometriden çoğaltma sayıları: hesap alanı (x0 … x0+S) her noktasından 5·H uzaklığa kadar olan armatürler
  * sayılır (H sıraların en büyüğü). x = x0 + (i + faz)·S olduğundan
  *   before = ⌈5H/S + maxFaz⌉ + 1,  after = ⌈1 + 5H/S − minFaz⌉ + 1   (+1 güvenlik payı; 0–1000 ile sınırlı).
- * @param {{H:number, phase?:number}[]} rows  @param {number} S
+ * @param {{H:number, phase?:number}[]} rows  @param {number} S  @param {number} [reachH]  bölge, H'nin katı (parıltıda bakış yönünde LUMINANCE_REACH_H)
  */
-export function autoReplicate(rows, S) {
+export function autoReplicate(rows, S, reachH = REPLICATE_REACH_H) {
   const H = Math.max(0, ...rows.map((r) => r.H || 0));
   const ph = rows.map((r) => r.phase || 0);
-  const reach = (REPLICATE_REACH_H * H) / S;
+  const reach = (reachH * H) / S;
   const clamp = (v) => Math.min(1000, Math.max(0, v));
   return {
     before: clamp(Math.ceil(reach + Math.max(0, ...ph) - 1e-9) + 1),

@@ -205,7 +205,7 @@ export function collect3D(doc, colorOf, { infinite = true, hidden = false } = {}
         // blok içindeki ya da kendi bloğu olan nesne (ölçü, tablo) tess içinde kalan 3B bütçesiyle açılır
         // (bir birim birden çok parça verebilir: parça tavanı ayrıca aşağıda, çıkarken denetlenir)
         const pass = wholeTessPass(Math.min(TESS_LIMITS.ref, visits, maxParts - stats.faces - stats.segs));
-        const prims = []; tess(e, { m, layer, color: null, blocks: doc.blocks, depth, pass }, prims);
+        const prims = []; tess(e, { m, layer, color, blocks: doc.blocks, depth, pass }, prims);
         visits -= pass.used;
         if (pass.truncated) cut = true;
         const z = (getElevation(e) ?? (e.elevation || e.insertionPoint?.z || e.startPoint?.z || (isInf(e) && infBase(e)?.z) || 0)) + zOff;

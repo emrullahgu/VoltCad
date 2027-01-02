@@ -214,7 +214,7 @@ export function scanDocAcis(doc, opts = {}) {
       total.polyfaces++;
       rows.push({ ...base, type: isSubd(e) ? 'MESH' : pm?.kind === 'mesh' ? tOut('POLYLINE (M×N ağ)') : 'POLYLINE (POLYFACE)', format: 'DXF', version: '', faces: pm?.faces || 0, drawn: pm ? pm.faces : 0,
         unsupported: 0, unsupportedKinds: '', failed: pm ? 0 : 1, failedReasons: pm ? '' : tOut('okunamadı'), approxEdges: 0, tris: pm ? pm.tri.length / 3 : 0, area: 0, status: pm ? tOut('çizildi') : tOut('okunamadı') });
-      total.tris += pm ? pm.tri.length / 3 : 0;
+      if (pm) { total.faces += pm.faces; total.drawn += pm.faces; total.tris += pm.tri.length / 3; } else total.unread++;
       continue;
     }
     total.acis++;

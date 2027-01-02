@@ -279,7 +279,7 @@ registerTool('section2d', (ed) => {
 const VIEW_KEYS = { ON: 'front', FRONT: 'front', A: 'back', ARKA: 'back', BACK: 'back', SOL: 'left', LEFT: 'left', SAG: 'right', RIGHT: 'right', U: 'top', UST: 'top', TOP: 'top', ALT: 'bottom', BOTTOM: 'bottom', I: 'iso', IZO: 'iso', ISO: 'iso', IZOKD: 'isoNE' };
 registerTool('flatshot', (ed) => {
   const doc = ed.doc;
-  const o = { view: null, busy: false };
+  const o = { view: null, named: null, busy: false };
   const cur = viewer && ed.app.in3D ? currentView() : null;
   const askInsert = () => ed.setPrompt(t('FLATSHOT — Yerleştirme noktası (sol alt köşe; Enter: çizimin sağına)'));
   const tt = {
@@ -287,26 +287,26 @@ registerTool('flatshot', (ed) => {
     onValue(s) {
       if (o.busy) return false;
       const u = up(s);
-      if (o.view) return false;
+      if (o.view || o.named) return false;
       if ((u === 'G' || u === 'GECERLI' || u === 'C' || u === 'CURRENT') && cur) { o.view = cur; askInsert(); return true; }
       const k = VIEW_KEYS[u];
       if (!k) return false;
-      import('../hlr.js').then((H) => { o.view = H.NAMED_VIEWS[k]; askInsert(); });
+      o.named = k; askInsert(); // yönü run çözer: ardından hemen gelen nokta / Enter varsayılan görünüşe düşmesin
       return true;
     },
     onPoint(p) {
       if (o.busy) return;
-      if (!o.view) { o.view = cur || { dir: [0, 1, 0], up: [0, 0, 1] }; }
+      if (!o.view && !o.named) { o.view = cur || { dir: [0, 1, 0], up: [0, 0, 1] }; }
       tt.run([p[0], p[1]]);
     },
     finish() {
       if (o.busy) return;
-      if (!o.view) { o.view = cur || { dir: [0, 1, 0], up: [0, 0, 1] }; askInsert(); return; }
+      if (!o.view && !o.named) { o.view = cur || { dir: [0, 1, 0], up: [0, 0, 1] }; askInsert(); return; }
       tt.run(null);
     },
     run(ins) {
       o.busy = true;
-      runSolidJob(ed, tt, 'FLATSHOT', (signal) => flatshotCommand(doc, o.view, { insert: ins, signal }), report, { stop: () => { hlrClient?.terminate(); hlrClient = null; } });
+      runSolidJob(ed, tt, 'FLATSHOT', async (signal) => flatshotCommand(doc, o.view || (await import('../hlr.js')).NAMED_VIEWS[o.named], { insert: ins, signal }), report, { stop: () => { hlrClient?.terminate(); hlrClient = null; } });
     },
   };
   return tt;

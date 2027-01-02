@@ -28,6 +28,7 @@ import { separateSheets } from '../kernel3d/localcsg.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 import { brepState, hasBrep, dropBrep, countBrep } from '../brep/entity.js'; // brep-solid-model
 import { runSolidJob, cancelled, isAborted, checkedResult } from '../solidjob.js';
+import { unlockedIds } from '../selection.js';
 import { promptTool, prompt } from '../prompt.js';
 import { exactProps, measureExact, inertiaSummary } from '../brep/massprop.js'; // brep-solid-model
 import { xf3Mesh } from '../kernel3d/solids.js';
@@ -466,15 +467,15 @@ export function solidMassProps(doc, ids, { live = null, needOcct = null } = {}) 
         + (i.closed ? t('Katı hacmi geçersiz') : t('Katı kapalı hacim değil (açık yüzey); işlem yapılamadı')));
       continue;
     }
+    // brep-solid-model: kesin değerler (OCCT modülü yoksa önbellekten; eksik kalan değer için modül önerilir). Özet, toplam ve ayrıntı aynı değerleri yazar
+    const p = live?.get(id) || i.exact, q = { ...i, ...Object.fromEntries(['volume', 'area', 'bbox', 'centroid'].filter((k) => p?.[k] != null).map((k) => [k, p[k]])) };
     measured++;
-    V += i.volume;
-    const b = i.bbox || [0, 0, 0, 0, 0, 0];
-    let txt = t('{v}Hacim: {volume}\nYüzey alanı: {area}\n', { v: title, volume: f3(i.volume, 6), area: f3(i.area, 6) })
+    V += q.volume;
+    const b = q.bbox || [0, 0, 0, 0, 0, 0];
+    let txt = t('{v}Hacim: {volume}\nYüzey alanı: {area}\n', { v: title, volume: f3(q.volume, 6), area: f3(q.area, 6) })
       + t('Sınır kutusu: X {v} – {v1}, Y {v2} – {v3}, Z {v4} – {v5}\n', { v: f3(b[0]), v1: f3(b[3]), v2: f3(b[1]), v3: f3(b[4]), v4: f3(b[2]), v5: f3(b[5]) })
-      + t('Kütle merkezi (birim yoğunluk): {v}\n', { v: i.centroid.map((v) => f3(v, 4)).join('; ') })
+      + t('Kütle merkezi (birim yoğunluk): {v}\n', { v: q.centroid.map((v) => f3(v, 4)).join('; ') })
       + t('Üçgen / köşe: {tris} / {verts} · kapalı hacim: {v}', { tris: i.tris, verts: i.verts, v: i.closed ? t('evet') : t('HAYIR') });
-    // brep-solid-model: kesin değerler (OCCT modülü yoksa önbellekten; eksik kalan değer için modül önerilir)
-    const p = live?.get(id) || i.exact;
     if (p) txt += '\n' + exactLines(p, i.mesh);
     else if (i.brep === 'stale' || i.brep === 'bad') txt += '\n' + t('B-rep verisi bu ağa ait değil ya da okunamadı: ağ değerleri gösteriliyor.');
     else txt += '\n' + t('B-rep: yok (ağ katısı; değerler üçgen ağından)') + (i.closed ? '\n' + inertiaLines(i.mesh.inertia, i.mesh.volume).join('\n') : '');
@@ -676,7 +677,7 @@ registerAction('solidBrepInfo', (ed) => {
   H.openDlg((fEl, resolve, close) => {
     fEl.append(h('h3', {}, t('Katı B-rep durumu')), h('pre', { style: 'white-space:pre-wrap;user-select:text' }, text),
       h('div', { class: 'row' },
-        canDrop ? h('button', { class: 'btn', type: 'button', 'data-act': 'drop', onclick: () => { close(); const r = dropBrepCommand(ed.doc, ids); ed.app.message(r.msg, !r.ok); } }, t('Seçimin B-rep verisini sil')) : null,
+        canDrop ? h('button', { class: 'btn', type: 'button', 'data-act': 'drop', onclick: () => { close(); const r = dropBrepCommand(ed.doc, unlockedIds(ed, ids)); ed.app.message(r.msg, !r.ok); } }, t('Seçimin B-rep verisini sil')) : null,
         h('button', { class: 'btn', type: 'button', 'data-act': 'occt', onclick: () => { close(); getHost().editor.run('OCCT'); } }, t('B-rep modülü (OCCT)…')),
         h('button', { class: 'btn', type: 'button', onclick: () => close() }, t('Kapat'))));
   });
