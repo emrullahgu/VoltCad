@@ -76,6 +76,8 @@ function clear() { CC.run?.job.stop(); CC.run = CC.res = CC.meta = CC.stamp = CC
 function onLoad() { clear(); CC.skip.clear(); queueMicrotask(refresh); }
 
 // ---------------- çalıştırma ----------------
+/** Pafta nesneleri, okuma anındaki sırayla (kimlik "pafta:sıra") */
+const entsOf = (m) => new Map((m.layouts || []).map((l) => [l.name, l._doc ? l._doc.order.map((id) => l._doc.items.get(id)?.e) : [...(l.entities || [])]]));
 const spacesOf = (m) => ['', ...(m?.layouts || []).map((l) => l.name)];
 /** Denetimi başlatır; sonuç CC.res. o: startCheck seçenekleri (test) */
 export async function start(o = {}) {
@@ -86,7 +88,7 @@ export async function start(o = {}) {
   if (!spaces.length) { msg(t('Bakılacak en az bir çizim alanı seçin'), true); return null; }
   watch(m); onDocLoad(m, onLoad);
   const { areas } = stored(), sig = signature(), st = docStamp(m), at = Date.now();
-  const ents = new Map((m.layouts || []).map((l) => [l.name, l._doc ? l._doc.order.map((id) => l._doc.items.get(id)?.e) : [...(l.entities || [])]]));
+  const ents = entsOf(m);
   const run = { changed: false, text: t('Çizim okunuyor…'), ratio: 0, job: null };
   CC.stamp = st;
   run.job = startCheck(m, { panels: P?.list || null, source: P?.source || null, areas, spaces, ...o, onProgress: (p) => progress(run, p) });
@@ -129,17 +131,17 @@ function goSpace(space) {
   return true;
 }
 /** Sonuçtaki kimlik → {space, id | e} */
-function locate(id) {
+function locate(id, ents = CC.ents) {
   if (model().items.has(id)) return { space: '', id };
   const k = typeof id === 'string' ? id.lastIndexOf(':') : -1;
   if (k < 0) return null;
-  const space = id.slice(0, k), e = CC.ents?.get(space)?.[+id.slice(k + 1)];
+  const space = id.slice(0, k), e = ents?.get(space)?.[+id.slice(k + 1)];
   return e ? { space, e } : null;
 }
 /** Nesneleri seçer ve yakınlaşır; gerekirse paftasına geçer. Nesnesi olmayan belgede kutusuna yakınlaşır */
-export function show(ids, box = null, space = '') {
-  if (!stampValid(CC.stamp, model())) { clear(); refresh(); return 0; }
-  const h = H(), at = ids.map(locate).filter(Boolean), gone = () => { msg(t('Nesne artık çizimde yok: denetimi yenileyin'), true); return 0; };
+export function show(ids, box = null, space = '', from = CC) { // from: {stamp, ents} başka okumanın sonucu (CIZIMDENPANO)
+  if (!stampValid(from.stamp, model())) { if (from === CC) { clear(); refresh(); } return 0; }
+  const h = H(), at = ids.map((id) => locate(id, from.ents)).filter(Boolean), gone = () => { msg(t('Nesne artık çizimde yok: denetimi yenileyin'), true); return 0; };
   if (!at.length && (ids.length || !box)) return gone();
   const cur = h.app?.inLayout ? model().layouts?.[h.app.layoutIndex]?.name : '', to = !at.length ? space : at.some((x) => x.space === cur) ? cur : at[0].space;
   if (!goSpace(to)) { msg(t('{space} paftası artık yok', { space: to }), true); return 0; }
@@ -159,15 +161,15 @@ export function show(ids, box = null, space = '') {
 
 // ---------------- elle gösterilen alan ----------------
 const kindName = (k) => ({ schedule: t('pano cetveli'), diagram: t('tek hat şeması'), skip: t('okunmayacak alan') }[k]);
-function areaTool(ed) {
+function areaTool(ed, kind = null, done = addArea) {
   let a = null;
   return {
-    prompt: t('Alanın ilk köşesi ({kind}):', { kind: kindName(CC.kind) }),
+    prompt: t('Alanın ilk köşesi ({kind}):', { kind: kindName(kind || CC.kind) }),
     onPoint(p) {
       if (!a) { a = p; ed.setPrompt(t('Karşı köşe:')); return; }
       if (Math.abs(p[0] - a[0]) < 1e-9 || Math.abs(p[1] - a[1]) < 1e-9) { msg(t('Pencere alanı sıfır — farklı bir köşe seçin'), true); return; }
       ed.finishTool();
-      addArea([Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[0], p[0]), Math.max(a[1], p[1])]);
+      done([Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[0], p[0]), Math.max(a[1], p[1])]);
     },
     preview(ctx, r, c) {
       if (!a || !c) return;
@@ -177,7 +179,7 @@ function areaTool(ed) {
   };
 }
 /** Alanı projeye yazar ve denetimi yeniden çalıştırır (o: test) */
-export function addArea(box, kind = CC.kind, name = CC.name.trim(), o = {}) {
+export function addArea(box, kind = CC.kind, name = CC.name.trim(), o = {}, run = start) {
   const h = H(), m = model(), space = h.doc === m ? '' : (m.layouts || []).find((l) => l._doc === h.doc)?.name;
   if (space == null) { msg(t('Alan yalnız model alanında ya da bir paftada gösterilebilir'), true); return null; }
   const ok = change(t('Çapraz kontrol: elle gösterilen alan'), (q) => {
@@ -187,7 +189,7 @@ export function addArea(box, kind = CC.kind, name = CC.name.trim(), o = {}) {
   if (!ok) return null;
   CC.name = '';
   CC.skip.delete(space);
-  return start(o);
+  return run(o);
 }
 const dropArea = (id) => { if (change(t('Çapraz kontrol: alan kaldırıldı'), (o) => { o.areas = o.areas.filter((a) => a.id !== id); }) && CC.res) start(); };
 
@@ -294,3 +296,5 @@ registerTool('crosscheckarea', (ed) => areaTool(ed));
 registerMenuItem({ label: t('Çapraz kontrol: plan, cetvel ve tek hat birbirini tutuyor mu (deneme)…'), kbd: 'CAPRAZKONTROL', run: () => getHost()?.editor.run('crosscheck') });
 
 export { render as _render, areaTool as _areaTool };
+// CIZIMDENPANO (src/ext/readpanels.js) aynı alan işaretlerini ve çizimde göstermeyi kullanır
+export { stored as _stored, change as _change, goSpace as _goSpace, entsOf as _entsOf, spacesOf as _spacesOf, locate as _locate, kindName as _kindName };

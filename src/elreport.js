@@ -17,6 +17,7 @@ import { driftFor, driftHead, driftLines } from './autocircuit.js';
 import { tOut, tnOut, numLocale, localeNum, getOutLang, lowerFirst, tcOut } from './i18n.js';
 import { rowKey } from './loadwords.js';
 import { pctOut, toOut, dateOut } from './i18nout.js';
+import { curveShown, mainCurveShown } from './readmark.js';
 
 // PDF raporu: tüm metinler belgenin çıktı dilinde (tOut), sayılar çıktı dilinin yerel biçiminde
 const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : localeNum(+v, numLocale(getOutLang()), d));
@@ -139,8 +140,12 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       : `${f(p.ambient ?? 30, 0)} °C`;
     const mainIi = mainIiOf(p, r.main, catalogRecord(p.mainCatalogId));
     const mainOwn = mainIi == null && isMccbMain(p, r.main) ? mainOwnDevice(p, r.main) : null; // kaydın ayarı 10·In kabulü değilse cihaz kendi ayarlarıyla yazılır
+<<<<<<< HEAD
     const mainText = (mainOwn && assumedIi(mainOwn)?.[1] !== 10 ? selDeviceText(mainOwn, true) : isMccbMain(p, r.main) ? `MCCB ${r.main ?? '?'} A, Ii = ${+p.mainIi > 0 || r.main > 0 ? f(mainIi ?? 10 * r.main, 0) : '?'} A${r.main > 0 && mainIi == null ? ' ' + tOut('(girilmedi: 10·In kabul)') : ''}` : `MCB ${p.mainCurve || 'C'}${r.main ?? '?'} A`)
       + (r.mainIr ? `, Ir = ${f(r.mainIr, 1)} A` : '')
+=======
+    const mainText = (mainOwn && assumedIi(mainOwn)?.[1] !== 10 ? selDeviceText(mainOwn, true) : isMccbMain(p, r.main) ? `MCCB ${r.main ?? '?'} A, Ii = ${+p.mainIi > 0 || r.main > 0 ? f(mainIi ?? 10 * r.main, 0) : '?'} A${r.main > 0 && mainIi == null ? ' ' + tOut('(girilmedi: 10·In kabul)') : ''}` : `MCB ${mainCurveShown(p)}${r.main ?? '?'} A`)
+>>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
       + (mainRcdLabel(p) ? ' + ' + tOut('KAK {rcd}', { rcd: mainRcdLabel(p) }) : '')
       + (r.mainSel ? '; ' + tOut('{up} ile {sel}', { up: toOut(r.mainSelUp), sel: levelText(r.mainSel) }) : '');
     const zeText = r.Ze != null
@@ -192,7 +197,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       const Ivd = c.loadMode ? Math.max(c.I, c.Imax || 0) : c.I;
       if (c.loadMode) lines.push(`Ib = ${f(c.Imax, 2)} A (${tOut('işletme modu: {mode}', { mode: toOut(c.loadMode) })})`);
       else if (c.Imax > c.I * 1.0001) lines.push(tOut('En yüklü fazın akımı {i} A (tek fazlı yüklerin dağılımıyla); koruma bununla seçilir', { i: f(c.Imax, 2) }));
-      lines.push(`In = ${c.InUsed ?? '?'} A (${c.mccb ? 'MCCB' : c.curve || 'B'})${c.IrUsed ? `, Ir = ${f(c.IrUsed, 1)} A` : ''} ${c.I == null ? `— ${tOut('KONTROL EDİLEMEDİ')}` : `${c.warnIn ? '<' : '≥'} Ib`}`);
+      lines.push(`In = ${c.InUsed ?? '?'} A (${c.mccb ? 'MCCB' : curveShown(c)})${c.IrUsed ? `, Ir = ${f(c.IrUsed, 1)} A` : ''} ${c.I == null ? `— ${tOut('KONTROL EDİLEMEDİ')}` : `${c.warnIn ? '<' : '≥'} Ib`}`);
       const inIr = (s) => (c.IrUsed ? s.replace(/ In(?= {2}|$)/, ' Ir') : s); // koşul Ir ile denetlendi
       if (c.busway && c.Iz != null) { const q = panelBusIz(c.busway); lines.push(inIr(`Iz′ = In·kT·kH·kM = ${f(q.In, 1)} · ${f(q.kT, 3)} · ${f(q.kH, 3)} · ${f(q.kM, 3)} = ${f(c.IzC, 1)} A ${c.okIz === false ? '<' : c.okIz == null ? '?' : '≥'} In`) + `  (${cableShown(c, tOut)})`); }
       else if (c.IzC != null) lines.push(c.izManual ? inIr(tOut('Iz′ = {izc} A (elle) {op} In', { izc: f(c.IzC, 1), op: c.okIz === false ? '<' : '≥' })) : inIr(tOut('Iz′ = {iz} · {kt} · {kg} = {izc} A {op} In  [{ins}, {method}, {n} yüklü iletken]', { iz: f(c.Iz, 1), kt: f(c.kt, 2), kg: f(c.kg, 2), izc: f(c.IzC, 1), op: c.okIz === false ? '<' : c.okIz == null ? '?' : '≥', ins: c.ins, method: c.method, n: three ? 3 : 2 })));

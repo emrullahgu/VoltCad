@@ -323,10 +323,14 @@ function nFor(X, S, n = 1) {
   const N = Math.min(S, stdCeil(Math.max(lim, S / 2)) ?? S);
   return X.st.onlyIncrease && N * n < X.Ncur - 1e-9 ? S : N; // yalnız büyüt: kablodaki nötr de küçültülmez
 }
+<<<<<<< HEAD
 /** Harmonikli devrede denetlenen akımın adı ve PANO'dan farkı */
 const ibName = (X) => (X.F > 1 ? 'Irms' : 'Ib');
 const harmText = (X) => t('HARMONIK: THDi = %{thd}, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO yalnız temel bileşeni (Ib = {Ib} A) denetler', { thd: nf(X.thdi, 1), Ib: nf(X.Ib, 1), F: nf(X.F, 3), Irms: nf(X.Irms, 1) }) + (X.ibSrc === 'lf' || X.cos < 1 ? t('; cos φ temel bileşenin değeri sayılır: toplam güç katsayısı girildiyse harmonik akım iki kez sayılmıştır (güvenli taraf)') : '');
 const missLine = (X) => (X.miss.includes('net') ? netUnkText(X.row.netUnk, t) : t('Girdi eksik ({list}) — kontrol edilemedi', { list: X.miss.map((k) => ({ P: 'P', cos: 'cos φ', load: t('tali pano yükü'), U: 'U' }[k] || k)).join(', ') }));
+=======
+const missLine = (X) => (X.miss.includes('net') ? netUnkText(X.row.netUnk, t) : t('Girdi eksik ({list}) — kontrol edilemedi', { list: X.miss.map((k) => ({ P: 'P', cos: 'cos φ', load: t('tali pano yükü'), U: 'U', mat: t('iletken cinsi (Cu / Al)'), rcd: t('KAK var mı'), kind: t('devrenin türü'), phase: t('faz'), eta: t('motor verimi η') }[k] || k)).join(', ') }));
+>>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
 const worst = (arr) => (arr.includes('bad') ? 'bad' : arr.includes('unchecked') ? 'unchecked' : arr.includes('ok') ? 'ok' : 'na');
 
 /** Kesit aramasında ölçüt 2: yargı I²t kabulüyle verilmez, ama kullanıcı kabulü açtıysa kesit yine onunla büyütülür (est) */

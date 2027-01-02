@@ -1,0 +1,111 @@
+{
+  "Gerilim": "전압",
+  "Besleme boyu (m)": "간선 길이 (m)",
+  "olası: onay bekliyor": "추정: 확인 대기 중",
+  "olası, onaylandı": "추정, 확인됨",
+  "elle düzeltildi": "직접 수정함",
+  "İnceleme modunda çizimden pano alınmaz.": "검토 모드에서는 도면에서 분전반을 가져오지 않습니다.",
+  "{n} pano okundu: değerleri denetleyin, sonra PANO'ya alın": {
+    "other": "분전반 {n}개를 읽었습니다. 값을 확인한 뒤 PANO로 가져오세요"
+  },
+  "Okunabilen pano cetveli ya da tek hat şeması bulunamadı": "읽을 수 있는 분전반 결선표나 단선결선도를 찾지 못했습니다",
+  "Çizim okunamadı: {message}": "도면을 읽을 수 없습니다: {message}",
+  "Okuma durduruldu": "읽기를 중지했습니다",
+  "Önce çizimi okuyun": "먼저 도면을 읽으세요",
+  "PANO verisi bu arada değişti: karşılaştırmaya yeniden bakıp tekrar deneyin": "그사이 PANO 데이터가 변경되었습니다. 비교를 다시 확인한 뒤 재시도하세요",
+  "Alınacak bir fark yok, proje değişmedi": "가져올 차이가 없으며 프로젝트는 변경되지 않았습니다",
+  "Çizimden pano: {list}": "도면에서 분전반: {list}",
+  "Alındı: {list} — geri almak için U.": "가져옴: {list} — 실행 취소하려면 U.",
+  "{n} yeni devre.": {
+    "other": "새 회로 {n}개."
+  },
+  "{n} olası değer onaylanmadığı için boş bırakıldı.": {
+    "other": "확인하지 않아 비워 둔 추정값 {n}개."
+  },
+  "{n} devreye boş numara verildi: numarası okunamadı ya da çift.": {
+    "other": "번호를 읽을 수 없거나 중복되어 빈 번호를 부여한 회로 {n}개."
+  },
+  "Boş kalan değerler PANO'da girilene kadar hesap \"kontrol edilemedi\" der.": "빈 값을 PANO에 입력할 때까지 계산은 \"확인 불가\"로 표시합니다.",
+  "Çizimden pano (Deneme): okunan her değeri çizimle karşılaştırın": "도면에서 분전반(시험): 읽은 모든 값을 도면과 비교하세요",
+  "Okumayı durdurur": "읽기를 중지합니다",
+  "Çizimi oku": "도면 읽기",
+  "Yeniden oku (düzeltmeler silinir)": "다시 읽기(수정 내용이 삭제됨)",
+  "Yeniden oku": "다시 읽기",
+  "Alanlar Çapraz kontrol penceresiyle ortaktır; çizim yeniden okunur.": "영역은 교차 검사 창과 공유되며 도면을 다시 읽습니다.",
+  "Çizimdeki pano cetveli ve tek hat şeması okunur, değerler burada denetlenir. \"PANO'ya al\" demeden proje değişmez; hiçbir şey dışarı gönderilmez.": "도면의 분전반 결선표와 단선결선도를 읽고 값을 여기에서 확인합니다. \"PANO로 가져오기\"를 누르기 전에는 프로젝트가 바뀌지 않으며 외부로 아무것도 전송하지 않습니다.",
+  "Çizim okunduktan sonra değişti: değerler eski olabilir, yeniden okuyun": "읽은 뒤 도면이 변경되었습니다. 값이 오래되었을 수 있으니 다시 읽으세요",
+  "{kind} bulundu ama okunamadı{name}": "찾았지만 읽을 수 없음: {kind}{name}",
+  "Çizimdeki yazı": "도면의 문자",
+  "\"{text}\" anlaşılmadı, değer değişmedi ({field})": "\"{text}\"을(를) 해석하지 못해 값을 변경하지 않았습니다({field})",
+  "Bu değeri onayla": "이 값 확인",
+  "Onayı geri al": "확인 취소",
+  "{doc}: \"{text}\"": "{doc}: \"{text}\"",
+  "çizimde yok: {list}": "도면에 없음: {list}",
+  "Hangi değer kalsın": "유지할 값",
+  "PANO": "PANO",
+  "Farklı": "다름",
+  "PANO'ya alınsın": "PANO로 가져오기",
+  "Adı okunamadı": "이름을 읽을 수 없음",
+  "Okunan değerleri gösterir": "읽은 값을 표시합니다",
+  "Cetvele ya da şemaya yakınlaşır": "결선표나 결선도로 확대합니다",
+  "PANO'da var: karşılaştırılır": "PANO에 있음: 비교합니다",
+  "PANO'ya yeni pano": "PANO에 추가할 새 분전반",
+  "{n} değer alınacak": {
+    "other": "가져올 값 {n}개"
+  },
+  "{n} değer onay bekliyor": {
+    "other": "확인 대기 중인 값 {n}개"
+  },
+  "Aynı adlı, içeriği farklı başka bir belge var: hangisinin alınacağını siz seçin": "이름은 같고 내용이 다른 문서가 있습니다. 어느 것을 가져올지 직접 선택하세요",
+  "Satırların toplam gücü {sum} kW, çizimde yazan {said} kW: satır eksik ya da yanlış okunmuş olabilir (motorda verim farkı da olabilir)": "행 합계는 {sum} kW, 도면 표기는 {said} kW입니다. 행이 누락되었거나 잘못 읽혔을 수 있습니다(전동기는 효율 차이일 수도 있음)",
+  "{n} satır anlaşılamadı ve listede yok: çizimden bakıp PANO'da ekleyin": {
+    "other": "해석하지 못해 목록에 없는 행 {n}개. 도면에서 확인하고 PANO에 추가하세요"
+  },
+  "Farklarda çizimi seç": "차이는 도면 선택",
+  "Farklı bütün değerlerde çizimdeki alınır": "서로 다른 모든 값에서 도면 값을 가져옵니다",
+  "Farklarda PANO'yu seç": "차이는 PANO 선택",
+  "Farklı bütün değerlerde PANO'daki kalır": "서로 다른 모든 값에서 PANO 값을 유지합니다",
+  "Yalnız PANO'da olan devreler (değişmez): {list}": "PANO에만 있는 회로(변경 없음): {list}",
+  "Bu sütundaki olası değerlerin hepsini onayla": "이 열의 추정값을 모두 확인",
+  "{name} panosunun beslemesi": "분전반 {name} 급전",
+  "tali pano çıkışı": "하위 분전반 급전 회로",
+  "PANO'ya al": "PANO로 가져오기",
+  "İşaretli panoları tek geri alma adımıyla projeye yazar": "선택한 분전반을 한 번의 실행 취소 단계로 프로젝트에 기록합니다",
+  "{n} pano işaretli": {
+    "other": "선택한 분전반 {n}개"
+  },
+  "{n} tanesi PANO'da var": {
+    "other": "그중 PANO에 있음: {n}개"
+  },
+  "PANO penceresi": "PANO 창",
+  "Onaylanmayan ve okunamayan değerler boş alınır; hesap bunlar için varsayılan kullanmaz, \"kontrol edilemedi\" der. Döşeme şekli, ortam sıcaklığı, gruplama, kesme kapasitesi ve kaynak çizimde okunmaz: PANO'da siz girersiniz.": "승인하지 않았거나 읽을 수 없는 값은 비워서 가져옵니다. 계산은 기본값을 쓰지 않고 \"확인 불가\"로 표시합니다. 포설 방법, 주위 온도, 집합 포설, 차단용량, 전원은 도면에서 읽지 않으므로 PANO에 직접 입력하세요.",
+  "Çizimden pano (Deneme)": "도면에서 분전반(시험)",
+  "Çizimden pano sekmesi çizilemedi: {message}": "도면에서 분전반 탭을 표시할 수 없습니다: {message}",
+  "Çizimden pano: cetveli ya da tek hattı PANO'ya oku (deneme)…": "도면에서 분전반: 결선표나 단선결선도를 PANO로 읽기(시험)…",
+  "iletken cinsi (Cu / Al)": "도체 재질 (Cu / Al)",
+  "KAK var mı": "누전차단기 유무",
+  "devrenin türü": "회로 종류",
+  "motor verimi η": "전동기 효율 η",
+  "{name}: iletken cinsi (Cu / Al) çizimden okunamadı ve girilmedi ({list}) — ağ hesabı bakır kabul ediyor, sonucu yalnız yaklaşıktır": "{name}: 도체 재질(Cu / Al)을 도면에서 읽지 못했고 입력되지 않았습니다({list}) — 계통 계산은 구리로 가정하며 결과는 근사치입니다",
+  "{name}: motor verimi (η) ya da kalkış akımı oranı çizimden okunamadı ve girilmedi ({list}) — motorların akımı ve kısa devre katkısı yalnız yaklaşıktır": "{name}: 전동기 효율(η) 또는 기동전류 비를 도면에서 읽지 못했고 입력되지 않았습니다({list}) — 전동기 전류와 단락 기여분은 근사치입니다",
+  "{name}/{no}: KAK tipi çizimden okunamadı ve girilmedi, kontrol edilemedi": "{name}/{no}: 누전차단기 형식을 도면에서 읽지 못했고 입력되지 않아 확인할 수 없습니다",
+  "{name}: ana KAK tipi çizimden okunamadı ve girilmedi, kontrol edilemedi": "{name}: 주 누전차단기 형식을 도면에서 읽지 못했고 입력되지 않아 확인할 수 없습니다",
+  "Giriş KAK tipi": "인입 누전차단기 형식",
+  "Alınacak pano seçilmedi": "가져올 분전반을 선택하지 않았습니다",
+  "Adı okunamayan ya da onaylanmayan pano var: önce adını onaylayın ya da yazın": "이름을 읽을 수 없거나 확인하지 않은 분전반이 있습니다. 먼저 이름을 확인하거나 입력하세요",
+  "Aynı adlı iki pano seçili: {name}. Birinin işaretini kaldırın ya da adını değiştirin.": "이름이 같은 분전반 두 개가 선택되었습니다: {name}. 하나를 선택 해제하거나 이름을 바꾸세요.",
+  "Kaynaktan Σ%e kontrol edilemedi: besleme hattının iletken cinsi (Cu / Al) girilmedi": "전원부터의 Σ%e 확인 불가: 간선의 도체 재질(Cu / Al)이 입력되지 않았습니다",
+  "KAK olup olmadığı çizimden okunamadı": "누전차단기 유무를 도면에서 읽을 수 없음",
+  "iletken cinsi (Cu / Al) çizimden okunamadı": "도체 재질(Cu / Al)을 도면에서 읽을 수 없음",
+  "Ana şalterin anma akımı çizimden okunamadı ve girilmedi: ana şalter ve besleme kablosu kontrol edilemedi": "주 차단기의 정격전류를 도면에서 읽지 못했고 입력되지 않았습니다: 주 차단기와 간선 케이블을 확인할 수 없습니다",
+  "Eşzamanlılık katsayısı ks çizimden okunamadı ve girilmedi: talep gücü yalnız alt sınır, ana şalter ve besleme kontrol edilemedi": "동시율 ks를 도면에서 읽지 못했고 입력되지 않았습니다: 수요전력은 하한값일 뿐이며 주 차단기와 간선을 확인할 수 없습니다",
+  "koruma anma akımı In": "보호장치 정격전류 In",
+  "kalkış akımı oranı (Ist/In) girilmedi": "기동전류 비(Ist/In) 미입력",
+  "Çizimden okunan değerler": "도면에서 읽은 값",
+  "{n} değer çizimde bulunamadı ve hâlâ boş": {
+    "other": "도면에서 찾지 못해 아직 비어 있는 값 {n}개"
+  },
+  "Dosya: {file} · {date}. Sonradan değiştirdiğiniz değer bu listeden düşer.": "파일: {file} · {date}. 나중에 변경한 값은 이 목록에서 빠집니다.",
+  "çizimde bulunamadı": "도면에서 찾지 못함",
+  "Çizimde bulunamadı: siz girene kadar kontrol edilemez": "도면에서 찾지 못함: 입력할 때까지 확인할 수 없습니다"
+}

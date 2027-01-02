@@ -583,7 +583,7 @@ export function panelList(p) {
   if (Array.isArray(p.circuits)) return [p];
   return [];
 }
-const PANEL_SKIP = new Set(['circuits', 'name', '_id', 'id', 'uid']);
+const PANEL_SKIP = new Set(['circuits', 'name', '_id', 'id', 'uid', 'read']); // read: çizimden okuma notu (src/readmark.js)
 /**
  * Pano cetveli farkı (ada göre eşleme). Satırlar autocircuit.js panelDiff ile (eklenen satır + alan farkı), silinen satırlar ters
  * yöndeki panelDiff'in "eklenen"leriyle bulunur. Dönüş: [{name, kind, props:[{key,from,to}], rows:{added, deleted, changed}}]
@@ -610,7 +610,7 @@ export function comparePanels(projA, projB) {
       if (PANEL_SKIP.has(k) || k.startsWith('_')) continue; // "_": iç kayıt alanı, cetvel verisi değildir
       if (JSON.stringify(b[k] ?? null) !== JSON.stringify(a[k] ?? null)) props.push({ key: k, from: clone(b[k]), to: clone(a[k]) });
     }
-    const rows = { added: fwd.added, deleted: back.added, changed: fwd.changed.filter((c) => !c.field.startsWith('_')) };
+    const rows = { added: fwd.added, deleted: back.added, changed: fwd.changed.filter((c) => !c.field.startsWith('_') && c.field !== 'read') };
     if (props.length || rows.added.length || rows.deleted.length || rows.changed.length) out.push({ name, kind: KIND.MODIFIED, props, rows });
   }
   return out;

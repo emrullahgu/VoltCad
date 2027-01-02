@@ -27,6 +27,7 @@ import { isAcisSolid, acisSolidMesh } from '../acis/solid.js';
 import { ROOM_DEFAULTS } from '../light/room.js';
 import { IFC_CLASSES, predefinedOf } from './psets.js';
 import { t, tn, tOut } from '../i18n.js'; // uyarılar arayüz (t); IFC'ye yazılan ad / açıklama / kaynak çıktı dili (tOut)
+import { curveShown } from '../readmark.js';
 
 /** Montaj yükseklikleri (m, kat döşemesinden; PROJE KABULÜ — ayarlardan değiştirilir) */
 export const DEFAULT_HEIGHTS = Object.freeze({ light: 2.8, outlet: 0.4, switch: 1.1, board: 1.5, cable: 2.9, tray: 3.0, sensor: 2.9, meter: 1.5, junction: 2.9, camera: 2.6, other: 1.0 });
@@ -316,8 +317,13 @@ export function collectExport(doc, o = {}) {
         const In = +c.In > 0 ? +c.In : r?.InUsed || null;
         const three = c.phase === '3F';
         const ck = `${pn.name}/${c.no}`;
+<<<<<<< HEAD
         dev(`cb:${c.no}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: three ? 3 : 1, ratedVoltage: three ? +pn.U || 400 : +pn.U1 || 230, ...cb(c, In, 'B'), icn: +c.Icn || +pn.Icn || null, catalogId: c.catalogId || null, circuit: ck, circuitNo: String(c.no), circuitKind: c.kind || null, phase: c.phase || null, panel: pn.name },
           `${pn.name}-${c.no} ${mccb(c, In) ? 'MCCB ' : c.curve || 'B'}${In || ''} A`, ck);
+=======
+        dev(`cb:${c.no}`, 'CIRCUITBREAKER', { ratedCurrent: In, poles: three ? 3 : 1, ratedVoltage: three ? +pn.U || 400 : +pn.U1 || 230, ...cb(c, In, 'B'), icn: +pn.Icn || null, catalogId: c.catalogId || null, circuit: ck, circuitNo: String(c.no), circuitKind: c.kind || null, phase: c.phase || null, panel: pn.name },
+          `${pn.name}-${c.no} ${mccb(c, In) ? 'MCCB ' : curveShown(c)}${In || ''} A`, ck);
+>>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
         if (c.rcd) {
           const idn = +c.rcdIdn > 0 ? +c.rcdIdn : 30;
           dev(`rcd:${c.no}`, 'RESIDUALCURRENTCIRCUITBREAKER', { sensitivity: idn / 1000, poles: three ? 4 : 2, ratedVoltage: three ? +pn.U || 400 : +pn.U1 || 230, circuit: ck, circuitNo: String(c.no), panel: pn.name, rcdType: c.rcdType || 'A' },

@@ -253,7 +253,7 @@ const LINK = ['parent', 'supply', 'sys'], link = (p) => JSON.stringify(LINK.map(
  * Seçilen panoları tek geri alma adımıyla alır. Geri al / yinele yalnız bu panolara (ve silinen panonun yeniden bağlanan tali panolarına) dokunur;
  * aradaki düzenleme, adım yinelenince geri gelir. project: güncel proje (işlev). @returns {{notes: string[], vetoed: boolean}} vetoed: işlem reddedildi (salt okunur çizim), değişiklik geri çevrildi
  */
-export function commitTakenPanels({ project, doc, active = doc, other, otherNet, names, save = () => {} }) {
+export function commitTakenPanels({ project, doc, active = doc, other, otherNet, names, save = () => {}, label = null, journal = { cmd: 'COMPARE' } }) {
   const known = sides(project(), doc.net, other, otherNet, { ticked: new Set(names) }).known, secs = new Set();
   const snap = () => { // yalnız bu panoların kayıtlarını taşıyan bölümler
     const P = project(), S = sides(P, doc.net, other, otherNet, { known });
@@ -277,6 +277,6 @@ export function commitTakenPanels({ project, doc, active = doc, other, otherNet,
     saved = now; save();
   };
   let undone = false;
-  panelStep(active, t('Pano al: {list}', { list: names.join(', ') }), [], { undo: () => { undone = true; swap('b', 'a'); }, redo: () => swap('a', 'b'), journal: { cmd: 'COMPARE' } }, clean);
+  panelStep(active, label || t('Pano al: {list}', { list: names.join(', ') }), [], { undo: () => { undone = true; swap('b', 'a'); }, redo: () => swap('a', 'b'), journal }, clean);
   return { notes: r.notes, vetoed: undone };
 }

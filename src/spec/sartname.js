@@ -22,6 +22,7 @@ import { PdfDoc, wrap } from '../pdfdoc.js';
 
 import { numLocale, getOutLang, tOut, t, N_ } from '../i18n.js';
 import { pctOut, srcOut, itemOut, dateOut } from '../i18nout.js';
+import { curveShown } from '../readmark.js';
 export const SPEC_SCHEMA = 'voltcad.sartname/1';
 /** Rapor kaynağı adı (registerReportSource) */
 export const SPEC_SOURCE = 'sartname';
@@ -193,8 +194,13 @@ export function catalogLinks(list = [], inserts = [], src = null, lookup = null)
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
       const k = rcdOf(c);
+<<<<<<< HEAD
       if (isRcbo(c, In)) { add(`Şalt|${rcboName(c.curve || 'B', In, three, k)}`, c.catalogId, 1, P); continue; }
       if (c.catalogId) add(`Şalt|${deviceName(c.curve || 'B', In, three, c)}`, c.catalogId, 1, P);
+=======
+      if (isRcbo(c, In)) { add(`Şalt|${rcboName(curveShown(c), In, three, k)}`, c.catalogId); continue; }
+      if (c.catalogId) add(`Şalt|${deviceName(curveShown(c), In, three, c)}`, c.catalogId);
+>>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
       // KAK kaydı: rcdCatalogId (catalog.js applyDevice RCD/RCBO için yazar); yoksa koruma kaydı yalnız RCBO/RCD ise
       let rid = c.rcdCatalogId || null;
       if (!rid && c.catalogId && typeof lookup === 'function') {

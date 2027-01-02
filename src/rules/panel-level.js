@@ -6,6 +6,7 @@ import { wrongCount } from './panel-rows.js';
 import { given, posOf, wrong } from '../verdict.js';
 import { buswayMiss } from '../sc60909.js';
 import { izMissText } from '../ampacity.js';
+import { matLacks } from '../readmark.js';
 import { isMccbMain, mainIiOf, mainOwnDevice, catalogRecord, selDeviceText } from '../selectivity.js';
 import { iiLowX, assumedIi } from '../tcc/devices.js';
 import { tOut, fmtNum, fmtNumOut, N_ } from '../i18n.js';
@@ -13,7 +14,11 @@ import { rowKey } from '../loadwords.js';
 import { toOut } from '../i18nout.js';
 
 /** Beslemenin gerilim düşümü hesaplanabilir mi (boy 0: pano kaynağın yanında — geçerli; boş ya da eksi değil) */
+<<<<<<< HEAD
 export const feedDropKnown = (pn) => (pn.feeder?.busway ? !buswayMiss(pn.feeder) : given(pn.feeder?.L) && +pn.feeder.L >= 0 && posOf(pn.feeder?.S) != null && !wrong(pn.x));
+=======
+export const feedDropKnown = (pn) => (pn.feeder?.busway ? buswayXKnown(pn.feeder.busway) : given(pn.feeder?.L) && +pn.feeder.L >= 0 && posOf(pn.feeder?.S) != null && !wrong(pn.x) && !matLacks(pn.feeder));
+>>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
 
 /** Beslemenin düşümünü bilinmez kılan girdi: 'feedL' | 'feedS' | 'feedLS' | 'feedX' | 'feedBW' (X′) | 'feedBR' (In, R′20) ya da null */
 export function feedDropMiss(pn) {
@@ -21,7 +26,7 @@ export function feedDropMiss(pn) {
   const f = pn.feeder || {};
   if (f.busway) return { R: 'feedBR', L: 'feedL', X: 'feedBW' }[buswayMiss(f)];
   const L = !(given(f.L) && +f.L >= 0), S = posOf(f.S) == null;
-  return L && S ? 'feedLS' : L ? 'feedL' : S ? 'feedS' : 'feedX';
+  return L && S ? 'feedLS' : L ? 'feedL' : S ? 'feedS' : matLacks(f) ? 'feedMat' : 'feedX';
 }
 /** net: beslemenin işletme modlarındaki akımı neden bilinmiyor (computeProject res.cumNet) */
 export const feedMissText = (miss, t, net = []) => ({
@@ -29,6 +34,7 @@ export const feedMissText = (miss, t, net = []) => ({
   feedBW: () => t('Kaynaktan Σ%e kontrol edilemedi: besleme bara kanalının X′ değeri girilmedi'),
   feedBR: () => t('Kaynaktan Σ%e kontrol edilemedi: besleme bara kanalının tipi eksik (In, R′20)'),
   feedS: () => t('Kaynaktan Σ%e kontrol edilemedi: besleme hattının kesiti girilmedi'),
+  feedMat: () => t('Kaynaktan Σ%e kontrol edilemedi: besleme hattının iletken cinsi (Cu / Al) girilmedi'),
   feedLS: () => t('Kaynaktan Σ%e kontrol edilemedi: besleme hattının boyu ve kesiti girilmedi'),
   sep: () => t('Kaynaktan Σ%e kontrol edilemedi: IT sistemi besleyen ayırma trafosunun gerilim düşümü modelde yok'),
   feedX: () => t('Kaynaktan Σ%e kontrol edilemedi: reaktans x′ geçersiz'),
@@ -161,7 +167,12 @@ export const loopMissText = (miss, t, alts = null) => (miss === 'SRC' && alts?.l
   Ze: () => t('Ze bilinmiyor'), RA: () => t('TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, "Koruma" bölümü, RA alanı)'), In: () => t('koruma anma akımı bilinmiyor'), II: () => t('Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)'), L: () => t('hat boyu girilmedi'), S: () => t('kesit girilmedi'), U: () => t('pano gerilimi geçersiz'),
   DEV: () => t('cihaz kaydında geçerli açma eğrisi yok'),
   SRC: () => t('ağ modelinde başka kaynak (jeneratör, KGK, trafo) da besliyor; o kaynağın beslediği işletme modu eksik ya da hesaplanamadı — modu ISLETMEMODU ile, kaynak verisini AGMODELI ile girin ya da KAK kullanın'),
+<<<<<<< HEAD
   bwX: () => t('bara kanalı X′ değeri girilmedi'), bwR: () => t('bara kanalı In, R′20'),
+=======
+  bwX: () => t('bara kanalı X′ değeri girilmedi'),
+  RCD: () => t('KAK olup olmadığı çizimden okunamadı'), MAT: () => t('iletken cinsi (Cu / Al) çizimden okunamadı'),
+>>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
   TTZ: () => t('TT: KAK yok ve döngü empedansı ölçülmedi (türetilen Ze topraklayıcı dirençlerini içermez)'), IDN: () => t('KAK IΔn (mA) girilmedi ya da geçersiz'), CURVE: () => t('açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)'), Z: () => t('reaktans x′ ya da PE kesiti geçersiz'), ITKAK: () => t('IT: ikinci arızada KAK ile kesme elle doğrulanmalı'),
 }[miss]?.() ?? '');
 
@@ -299,8 +310,11 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   const Id = Math.max(res.It || 0, res.Imax || 0), Ineed = Math.max(Id, res.IbMax?.I || 0, res.netLoad?.I || 0);
   const root = !pn.parent || res.rootFeed !== false;
   const veri = panelDataProblem(pn, root, !!res.demand && !res.demand.useKs);
-  if (veri) out.push({ code: 'PNL.PDATA', text: t('Geçersiz pano değeri, sonuç kontrol edilemedi: {liste}', { liste: veri }) });
-  if (Ineed > 0 && !res.main && !res.noU) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Ineed, 0) }) });
+  const veriler = [veri && t('Geçersiz pano değeri, sonuç kontrol edilemedi: {liste}', { liste: veri }),
+    res.mainMiss && t('Ana şalterin anma akımı çizimden okunamadı ve girilmedi: ana şalter ve besleme kablosu kontrol edilemedi'),
+    res.ksMiss && t('Eşzamanlılık katsayısı ks çizimden okunamadı ve girilmedi: talep gücü yalnız alt sınır, ana şalter ve besleme kontrol edilemedi')].filter(Boolean);
+  if (veriler.length) out.push({ code: 'PNL.PDATA', text: veriler.join('; ') });
+  if (Ineed > 0 && !res.main && !res.noU && !res.mainMiss) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Ineed, 0) }) });
   if (res.warnMain) out.push({ code: 'PNL.MAIN', text: res.warnMainBy === 'mode' ? mainModeText(res, nf, t) : res.warnMainBy === 'circuit' ? mainCircuitText(res, nf, t) : t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: mainAmp(res, nf), I: nf(Id, 1) }) });
   if (res.mainILf > 0) out.push({ code: 'PNL.MAINLF', text: `${t('Ana şalter')}: ${res.mainIr ? t('Yük akışında {I} A > 1,05·Ir = {lim} A: hat sonunda düşen gerilimle akım, şalterin geleneksel açmama akımını aşıyor (IEC 60947-2) — kontrol edilemedi', { I: nf(res.mainILf, 1), lim: nf(1.05 * res.mainIr, 1) }) : t('Yük akışında {I} A > 1,05·In: hat sonunda düşen gerilimle akım, sınır olarak alınan en düşük geleneksel açmama akımını aşıyor (IEC 60947-2: 1,05·In; IEC 60898-1: 1,13·In) — kontrol edilemedi', { I: nf(res.mainILf, 1) })}` });
   if (res.warnMainCb) out.push({ code: 'PNL.MAINCB', text: mainCbText(res, nf, t) });

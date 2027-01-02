@@ -156,7 +156,11 @@ export function izCorrected(S, o = {}) {
 }
 
 /** izMiss kodlarının adı. T: çevirmen (arayüz: t, çıktı: tOut) */
+<<<<<<< HEAD
 export const izMissText = (list, T = t) => (list || []).map((k) => ({ ambient: () => T('Hava sıcaklığı'), ground: () => T('Toprak sıcaklığı'), group: () => T('Gruplanan devre'), n: () => T('Paralel kablo'), kg: () => T('kg (B.52.18/19)'), ksoil: () => 'kρ (B.52.16)', Ta: () => T('Hava sıcaklığı'), bwR: () => T('bara kanalı In, R′20') }[k]?.() ?? k)).join(', ');
+=======
+export const izMissText = (list, T = t) => (list || []).map((k) => ({ ambient: () => T('Hava sıcaklığı'), ground: () => T('Toprak sıcaklığı'), group: () => T('Gruplanan devre'), kg: () => T('kg (B.52.18/19)'), ksoil: () => 'kρ (B.52.16)', mat: () => T('İletken cinsi (Cu / Al)'), method: () => T('Döşeme şekli') }[k]())).join(', ');
+>>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
 
 /** In ≤ Iz' sağlayan en küçük kesit */
 export function minSectionForIn(In, o = {}) {

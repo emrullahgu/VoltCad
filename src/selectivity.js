@@ -17,6 +17,7 @@ import { rangeText } from './tcc/overlays.js';
 import { tccFromLegacy, tccFromCatalog, normalizeTccDevice, applySetting, assumedIi, recordIiX, recordEtuRanges, iiLowX, deviceBand, deviceLabel } from './tcc/devices.js';
 import { breakingCapacity } from './catalog.js';
 import { t, tOut, N_, fmtNum, fmtNumOut, getLang } from './i18n.js';
+import { curveShown } from './readmark.js';
 
 /** Ani açma bölgesi (×In). K ve Z standart dışıdır: tipik üretici aralığı (tek kaynak: data/tcc/tolerance-presets.json) */
 export const MAG = P.mcb.mag;
@@ -142,7 +143,11 @@ export const selDeviceText = (d, out = false) => (d?.parametric ? deviceLabel(d,
 /** Hesapta kullanılan cihazın adı: satırın kendi kaydı (row.ownDev), yoksa cetvel alanları */
 export const usedDeviceText = (r, out = false) => (r?.ownDev ? selDeviceText(r.ownDev, out) : rowDeviceText(r));
 /** Satır cihazının kısa adı: "C16" ya da "MCCB 250"; aşırı yük ayarı anma akımından farklıysa "MCCB 250 (Ir 125)" */
+<<<<<<< HEAD
 export const rowDeviceText = (r, curve = 'B', num = fmtNumOut) => (isMccbRow(r) ? `MCCB ${r.InUsed ?? r.In}` : `${r?.curve || curve}${r?.InUsed ?? '?'}`) + (r?.IrUsed > 0 && Math.abs(r.IrUsed - (r.InUsed ?? r.In)) > 1e-6 ? ` (Ir ${num(r.IrUsed, 1)})` : '');
+=======
+export const rowDeviceText = (r, curve = 'B', num = fmtNumOut) => (isMccbRow(r) ? `MCCB ${r.InUsed ?? r.In}` : `${curveShown(r, curve)}${r?.InUsed ?? '?'}`) + (r?.IrUsed > 0 ? ` (Ir ${num(r.IrUsed, 1)})` : '');
+>>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
 
 /**
  * Cihaz: {kind:'MCB', curve:'B'|'C'|'D'|'K'|'Z', In} veya {kind:'MCCB', In, Ii}

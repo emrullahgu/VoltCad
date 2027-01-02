@@ -17,7 +17,11 @@ import { alanDenetimi } from './karar.js';
 import { ikMinText } from './rules/panel-level.js';
 import { csvRow, csvCell, csvCellQ } from './csvout.js';
 import { isMccbRow } from './selectivity.js';
+<<<<<<< HEAD
 import { coreCount } from './cabletext.js';
+=======
+import { mainCurveShown } from './readmark.js';
+>>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
 
 // ---------------------------------------------------------------- sabitler ve başvurular
 
@@ -312,7 +316,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
     if (rec) g = rec;
     else if (mccb) { const [W, H, D] = mccbTypical(main); g = { w: W, h: H, d: D, modules: null, mount: 'plate', src: t('tipik MCCB gövdesi (kabul)') }; }
     else g = dinDev(3);
-    const lb = tOut('Ana şalter {type}{In} A 3K', { type: mccb ? 'MCCB' : (pn.mainCurve || 'C'), In: main });
+    const lb = tOut('Ana şalter {type}{In} A 3K', { type: mccb ? 'MCCB' : mainCurveShown(pn), In: main });
     add({ key: 'main', tag: freeTag('-Q1', '-Q0'), label: lb, bom: g.src?.startsWith('katalog') ? `${lb} — ${g.src}` : lb, group: 'Q', kind: mccb ? 'MCCB' : 'MCB', In: main, poles: 3, catalogId: pn.mainCatalogId || null, ...stripRec(g),
       wires: feederWires(pn) });
     if (+pn.mainRcd > 0) add({ key: 'mainrcd', tag: freeTag('-F0'), label: tOut('Ana KAK 4K {idn} mA', { idn: +pn.mainRcd }), bom: tOut('Ana KAK 4K {idn} mA', { idn: +pn.mainRcd }), group: 'Q', kind: 'RCD', In: main, poles: 4, ...dinDev(4) });

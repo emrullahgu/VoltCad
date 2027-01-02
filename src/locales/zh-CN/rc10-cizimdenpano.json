@@ -1,0 +1,111 @@
+{
+  "Gerilim": "电压",
+  "Besleme boyu (m)": "进线电缆长度 (m)",
+  "olası: onay bekliyor": "可能：待确认",
+  "olası, onaylandı": "可能，已确认",
+  "elle düzeltildi": "已手动更正",
+  "İnceleme modunda çizimden pano alınmaz.": "审阅模式下不能从图形取用配电箱。",
+  "{n} pano okundu: değerleri denetleyin, sonra PANO'ya alın": {
+    "other": "已读取 {n} 个配电箱：请核对数值，然后导入 PANO"
+  },
+  "Okunabilen pano cetveli ya da tek hat şeması bulunamadı": "未找到可读取的配电箱系统表或单线图",
+  "Çizim okunamadı: {message}": "无法读取图形：{message}",
+  "Okuma durduruldu": "已停止读取",
+  "Önce çizimi okuyun": "请先读取图形",
+  "PANO verisi bu arada değişti: karşılaştırmaya yeniden bakıp tekrar deneyin": "PANO 数据在此期间已更改：请重新查看对比后再试",
+  "Alınacak bir fark yok, proje değişmedi": "没有可导入的差异，项目未更改",
+  "Çizimden pano: {list}": "从图形取配电箱：{list}",
+  "Alındı: {list} — geri almak için U.": "已导入：{list} — 用 U 撤销。",
+  "{n} yeni devre.": {
+    "other": "新回路 {n} 个。"
+  },
+  "{n} olası değer onaylanmadığı için boş bırakıldı.": {
+    "other": "因未确认而留空的可能值 {n} 个。"
+  },
+  "{n} devreye boş numara verildi: numarası okunamadı ya da çift.": {
+    "other": "因编号无法读取或重复而分配空闲编号的回路 {n} 个。"
+  },
+  "Boş kalan değerler PANO'da girilene kadar hesap \"kontrol edilemedi\" der.": "在 PANO 中输入空缺数值之前，计算会显示“无法检查”。",
+  "Çizimden pano (Deneme): okunan her değeri çizimle karşılaştırın": "从图形取配电箱（试用）：请将每个读取的数值与图形核对",
+  "Okumayı durdurur": "停止读取",
+  "Çizimi oku": "读取图形",
+  "Yeniden oku (düzeltmeler silinir)": "重新读取（更正将被删除）",
+  "Yeniden oku": "重新读取",
+  "Alanlar Çapraz kontrol penceresiyle ortaktır; çizim yeniden okunur.": "区域与“交叉检查”窗口共用；将重新读取图形。",
+  "Çizimdeki pano cetveli ve tek hat şeması okunur, değerler burada denetlenir. \"PANO'ya al\" demeden proje değişmez; hiçbir şey dışarı gönderilmez.": "读取图形中的配电箱系统表和单线图，并在此核对数值。点击“导入 PANO”之前项目不会更改；不会向外发送任何内容。",
+  "Çizim okunduktan sonra değişti: değerler eski olabilir, yeniden okuyun": "读取后图形已更改：数值可能过时，请重新读取",
+  "{kind} bulundu ama okunamadı{name}": "已找到但无法读取：{kind}{name}",
+  "Çizimdeki yazı": "图形中的文字",
+  "\"{text}\" anlaşılmadı, değer değişmedi ({field})": "无法理解“{text}”，数值未更改（{field}）",
+  "Bu değeri onayla": "确认此数值",
+  "Onayı geri al": "撤回确认",
+  "{doc}: \"{text}\"": "{doc}：“{text}”",
+  "çizimde yok: {list}": "图形中没有：{list}",
+  "Hangi değer kalsın": "保留哪个数值",
+  "PANO": "PANO",
+  "Farklı": "不同",
+  "PANO'ya alınsın": "导入 PANO",
+  "Adı okunamadı": "名称无法读取",
+  "Okunan değerleri gösterir": "显示读取的数值",
+  "Cetvele ya da şemaya yakınlaşır": "缩放到系统表或单线图",
+  "PANO'da var: karşılaştırılır": "PANO 中已有：将进行对比",
+  "PANO'ya yeni pano": "PANO 的新配电箱",
+  "{n} değer alınacak": {
+    "other": "将导入 {n} 个数值"
+  },
+  "{n} değer onay bekliyor": {
+    "other": "{n} 个数值待确认"
+  },
+  "Aynı adlı, içeriği farklı başka bir belge var: hangisinin alınacağını siz seçin": "存在另一份同名但内容不同的文档：请自行选择导入哪一份",
+  "Satırların toplam gücü {sum} kW, çizimde yazan {said} kW: satır eksik ya da yanlış okunmuş olabilir (motorda verim farkı da olabilir)": "各行合计 {sum} kW，图形中标注 {said} kW：可能有行缺失或误读（电动机也可能因效率产生差异）",
+  "{n} satır anlaşılamadı ve listede yok: çizimden bakıp PANO'da ekleyin": {
+    "other": "{n} 行无法理解且不在列表中：请查看图形并在 PANO 中补充"
+  },
+  "Farklarda çizimi seç": "差异处选图形",
+  "Farklı bütün değerlerde çizimdeki alınır": "所有不同的数值均取图形中的值",
+  "Farklarda PANO'yu seç": "差异处选 PANO",
+  "Farklı bütün değerlerde PANO'daki kalır": "所有不同的数值均保留 PANO 中的值",
+  "Yalnız PANO'da olan devreler (değişmez): {list}": "仅在 PANO 中的回路（不变）：{list}",
+  "Bu sütundaki olası değerlerin hepsini onayla": "确认此列的所有可能值",
+  "{name} panosunun beslemesi": "为配电箱 {name} 供电",
+  "tali pano çıkışı": "分配电箱出线",
+  "PANO'ya al": "导入 PANO",
+  "İşaretli panoları tek geri alma adımıyla projeye yazar": "将勾选的配电箱以一个撤销步骤写入项目",
+  "{n} pano işaretli": {
+    "other": "已勾选 {n} 个配电箱"
+  },
+  "{n} tanesi PANO'da var": {
+    "other": "其中 {n} 个已在 PANO 中"
+  },
+  "PANO penceresi": "PANO 窗口",
+  "Onaylanmayan ve okunamayan değerler boş alınır; hesap bunlar için varsayılan kullanmaz, \"kontrol edilemedi\" der. Döşeme şekli, ortam sıcaklığı, gruplama, kesme kapasitesi ve kaynak çizimde okunmaz: PANO'da siz girersiniz.": "未确认和无法读取的数值以空值导入；计算不会使用默认值，而是显示“无法检查”。敷设方式、环境温度、成束敷设、分断能力和电源不从图形读取：请在 PANO 中自行输入。",
+  "Çizimden pano (Deneme)": "从图形取配电箱（试用）",
+  "Çizimden pano sekmesi çizilemedi: {message}": "无法显示“从图形取配电箱”选项卡：{message}",
+  "Çizimden pano: cetveli ya da tek hattı PANO'ya oku (deneme)…": "从图形取配电箱：将系统表或单线图读入 PANO（试用）…",
+  "iletken cinsi (Cu / Al)": "导体材料 (Cu / Al)",
+  "KAK var mı": "是否有 RCD",
+  "devrenin türü": "回路类型",
+  "motor verimi η": "电动机效率 η",
+  "{name}: iletken cinsi (Cu / Al) çizimden okunamadı ve girilmedi ({list}) — ağ hesabı bakır kabul ediyor, sonucu yalnız yaklaşıktır": "{name}：无法从图形读取导体材料 (Cu / Al)，也未输入（{list}）— 网络计算按铜假定，结果仅为近似值",
+  "{name}: motor verimi (η) ya da kalkış akımı oranı çizimden okunamadı ve girilmedi ({list}) — motorların akımı ve kısa devre katkısı yalnız yaklaşıktır": "{name}：无法从图形读取电动机效率 (η) 或启动电流倍数，也未输入（{list}）— 电动机电流及其短路贡献仅为近似值",
+  "{name}/{no}: KAK tipi çizimden okunamadı ve girilmedi, kontrol edilemedi": "{name}/{no}：无法从图形读取 RCD 类型，也未输入，无法检查",
+  "{name}: ana KAK tipi çizimden okunamadı ve girilmedi, kontrol edilemedi": "{name}：无法从图形读取总 RCD 类型，也未输入，无法检查",
+  "Giriş KAK tipi": "进线 RCD 类型",
+  "Alınacak pano seçilmedi": "未选择要导入的配电箱",
+  "Adı okunamayan ya da onaylanmayan pano var: önce adını onaylayın ya da yazın": "有配电箱名称无法读取或未确认：请先确认或输入名称",
+  "Aynı adlı iki pano seçili: {name}. Birinin işaretini kaldırın ya da adını değiştirin.": "选中了两个同名配电箱：{name}。请取消勾选其中一个或更改名称。",
+  "Kaynaktan Σ%e kontrol edilemedi: besleme hattının iletken cinsi (Cu / Al) girilmedi": "无法检查从电源起的 Σ%e：未输入进线电缆的导体材料 (Cu / Al)",
+  "KAK olup olmadığı çizimden okunamadı": "无法从图形读取是否有 RCD",
+  "iletken cinsi (Cu / Al) çizimden okunamadı": "无法从图形读取导体材料 (Cu / Al)",
+  "Ana şalterin anma akımı çizimden okunamadı ve girilmedi: ana şalter ve besleme kablosu kontrol edilemedi": "无法从图形读取总开关额定电流，也未输入：无法检查总开关和进线电缆",
+  "Eşzamanlılık katsayısı ks çizimden okunamadı ve girilmedi: talep gücü yalnız alt sınır, ana şalter ve besleme kontrol edilemedi": "无法从图形读取同时系数 ks，也未输入：需用功率仅为下限，无法检查总开关和进线",
+  "koruma anma akımı In": "保护电器额定电流 In",
+  "kalkış akımı oranı (Ist/In) girilmedi": "未输入启动电流倍数 (Ist/In)",
+  "Çizimden okunan değerler": "从图形读取的数值",
+  "{n} değer çizimde bulunamadı ve hâlâ boş": {
+    "other": "{n} 个数值在图形中未找到，仍为空"
+  },
+  "Dosya: {file} · {date}. Sonradan değiştirdiğiniz değer bu listeden düşer.": "文件：{file} · {date}。之后更改的数值将从此列表中移除。",
+  "çizimde bulunamadı": "图形中未找到",
+  "Çizimde bulunamadı: siz girene kadar kontrol edilemez": "图形中未找到：在您输入之前无法检查"
+}

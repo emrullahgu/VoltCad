@@ -35,6 +35,7 @@ const P = {
   'x-dc': '<rect x="3" y="4" width="7" height="16" rx="1"/><path d="M5 8h3M5 11.500h3M5 15h3"/><rect x="13" y="4" width="8" height="6" rx="1"/><rect x="13" y="14" width="8" height="6" rx="1"/>',
   'x-blocks': '<rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><circle cx="16.500" cy="16.500" r="3.500"/>',
   'x-precheck': '<rect x="5" y="4" width="14" height="17" rx="1"/><path d="M9 2.500h6v3H9zM8.500 14l2.500 2.500 4.500-5.500"/>',
+  'x-readpanels': '<rect x="3" y="3" width="9" height="18"/><path d="M3 8h9M3 13h9"/><path d="M14 12h7M18 9l3 3-3 3"/>',
   'x-crosscheck': '<rect x="3" y="3" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/><path d="M14 7h4v3M10 17H6v-3"/>',
   'x-compare': '<rect x="3" y="5" width="11" height="11"/><rect x="10" y="9" width="11" height="11" stroke-dasharray="2 2"/>',
   'x-gecmis': '<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="9" r="2"/><path d="M6 8v8M15 10c-5 1-9 2-9 6"/>',
