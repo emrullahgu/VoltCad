@@ -2,6 +2,7 @@
 // pdf.js operatör listesinden geometri çıkarılır; ölçek: PDF punto -> mm -> çizim birimi.
 import { unitToMeter } from './calc.js';
 import { importPdf2 } from './pdfimport2.js';
+import { t } from './i18n.js';
 import { grouped, groupedWhy, groupedValue, commaWins, tmPair, decimalJudge } from './pv/numgroup.js';
 
 let pdfjsPromise = null;
@@ -157,11 +158,15 @@ export function importPoints(text, { swapXY = false, labels = true, h = 1, layer
     if (coords.length < 2) { few(); continue; }
     rows.push({ line: i + 1, parts, nums, coords, comma, id: firstIsId ? parts[0] : null, raw: coords.slice(0, 3).map((c) => parts[c]) });
   }
+  // "612;1382;900": numara;sağa;yukarı da olur, sağa;yukarı;kot da. Ardışık numara, ondalıklı ya da TM koordinatı, dördüncü sayı belli eder
+  const three = rows.filter((r) => r.id != null && r.nums[0] != null), whole = (q) => /^[-+]?\d+$/.test(q);
+  const odd = three.length > 1 && three.every((r) => r.coords.length === 2 && (whole(r.raw[0]) || (/^[-+]?[1-9]\d{0,2}[.,]\d{3}$/.test(r.raw[0]) && whole(r.raw[1]))) && !tmPair(r.nums[r.coords[0]], r.nums[r.coords[1]]))
+    && (rows.some((r) => r.id == null && r.coords.length === 2) || three.filter((r, i) => i && Math.abs(r.nums[0] - three[i - 1].nums[0]) === 1).length < (three.length - 1) / 2);
   // virgül ayraçlı satırda nokta ondalıktır; öteki satırlarda "1.100" için dosyanın bütününe bakılır
   const judged = rows.filter((r) => !r.comma), tm = judged.some((r) => r.coords.slice(0, 2).some((c) => r.nums[c] >= 3.9e6 && r.nums[c] <= 4.7e6));
   const J = decimalJudge(judged.map((r) => r.raw), tm ? 9000 : unitM > 0 ? 9000 / unitM : Infinity);
   for (const r of rows) {
-    const { parts, nums, coords, id } = r, why = r.raw.some(grouped) ? groupedWhy() : r.comma ? null : J.why(r.raw);
+    const { parts, nums, coords, id } = r, why = r.raw.some(grouped) ? groupedWhy() : odd && r.id != null && nums[0] != null ? t('ilk sayı nokta numarası mı koordinat mı belli değil: numaraysa {a}, koordinatsa {b} yazın', { a: `N${id}`, b: `${id}.0` }) : r.comma ? null : J.why(r.raw);
     if (why) { badRows.push({ line: r.line, no: id ?? '', why }); continue; }
     let x, y, z = 0, desc = '';
     x = nums[coords[0]]; y = nums[coords[1]]; z = coords[2] != null ? nums[coords[2]] : 0;

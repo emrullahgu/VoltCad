@@ -556,7 +556,7 @@ function openDlg(focus = null) {
   };
   const exportCsv = async () => {
     if (!fresh()) return;
-    try { await H.saveBlob(`${safeName(last.info.systemName)}_saatlik.csv`, new Blob([hourlyCsv(last.res, last.loadVals)], { type: 'text/csv' }), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]); if (last.res.warnings.length) msg(t('CSV yalnız sayıları taşır; sonucun uyarıları: {v}', { v: last.res.warnings.join(' · ') }), true); } catch (err) { msg(t('CSV yazılamadı: {message}', { message: err.message }), true); }
+    try { if (await H.saveBlob(`${safeName(last.info.systemName)}_saatlik.csv`, new Blob([hourlyCsv(last.res, last.loadVals)], { type: 'text/csv' }), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]) === null) return; if (last.res.warnings.length) msg(t('CSV yalnız sayıları taşır; sonucun uyarıları: {v}', { v: last.res.warnings.join(' · ') }), true); } catch (err) { msg(t('CSV yazılamadı: {message}', { message: err.message }), true); }
   };
 
   const showResult = () => {

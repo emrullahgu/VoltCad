@@ -41,6 +41,7 @@ import { newUid, validUid } from './uid.js';
 import { builtinMacros, feederMacro, BUS, BUS_NAMES, POLES } from './schemgen-macros.js';
 import { t, tn, tOut, fmtNum, fmtNumOut } from './i18n.js';
 import { leadNum } from './leadnum.js';
+import { copyName, findLayout } from './layout/names.js';
 import { carryWireNumbers } from './wirecarry.js';
 
 export const SG_VERSION = 1;
@@ -640,6 +641,27 @@ function applyDirect(pd, changes, marker) {
 }
 
 /**
+ * Üretim adımının bir ucuna (s; öbür ucu o) dönerken pafta listesi ve sayfa kayıtları FARK olarak değişir: adım başka sekmenin yığınında
+ * olabilir, arada eklenen ya da silinen pafta ve öbür sayfaların özellikleri bugünkü hâliyle kalır.
+ * @param {{layouts: object[], tabs: number[], refdes?: object}} s  @param {{layouts: object[], refdes?: object}} o
+ */
+export function putPages(md, s, o) {
+  const cur = md.layouts || [], later = cur.filter((L) => !s.layouts.includes(L) && !o.layouts.includes(L));
+  const list = s.layouts.filter((L) => cur.includes(L) || !o.layouts.includes(L)), same = !later.length && list.length === s.layouts.length;
+  const A = s.refdes?.sheets || {}, B = o.refdes?.sheets || {}, data = md.vcRefdes;
+  const diff = [...new Set([...Object.keys(A), ...Object.keys(B)])].filter((k) => JSON.stringify(A[k]) !== JSON.stringify(B[k]));
+  if (data || s.refdes) {
+    const d = data || (md.vcRefdes = clone(s.refdes));
+    d.sheets ||= {};
+    for (const k of diff) { if (later.some((L) => L.name === k)) continue; if (A[k]) d.sheets[k] = clone(A[k]); else delete d.sheets[k]; }
+    if (!s.refdes && JSON.stringify(d) === JSON.stringify({ ...o.refdes, sheets: {} })) delete md.vcRefdes;
+  }
+  md.layouts = [...list, ...later];
+  for (const L of list) if (!cur.includes(L)) { const rest = md.layouts.filter((x) => x !== L); if (findLayout(rest, L.name) >= 0) { const n = copyName(rest, L.name); if (A[L.name]) ensureData(md).sheets[n] = clone(A[L.name]); L.name = n; } } // adı bu arada başka paftaya verilmiş
+  md.layouts.forEach((L, i) => { L.tab = same ? s.tabs[i] : i + 1; });
+}
+
+/**
  * Planı belgeye işler: kaldırılan / eklenen paftalar, sayfa kayıtları (doc.vcRefdes), SEMAURET durumu ve çapraz referans
  * güncellemeleri tek geri alma adımıdır. Öncü adım `opt.lead` belgesindedir (yoksa model); öteki alanlardaki CREF
  * değişiklikleri bağlı adımlardır (src/multicommit.js).
@@ -700,12 +722,15 @@ export function applyGeneration(md, plan, opt = {}) {
   const keptRecs = plan.kept.map((k) => ({ ...(k.rec || { pid: k.pid, name: k.L.name, pageNo: '', group: k.group, hash: k.hash, locked: false, circuits: k.circuits.map((key) => ({ key, macro: '', start: '', dts: {}, instance: '', col: 1, span: 1 })) }), name: k.L.name, locked: k.reason === 'kilit' ? true : !!k.rec?.locked, hash: k.rec?.hash || k.hash }));
   const newRecs = plan.pages.map((p) => ({ pid: p.pid, name: p.name, pageNo: p.pageNo, group: p.group, hash: pageHash(p.pd), locked: false, circuits: p.circuits }));
   md.vcSchemgen = { v: SG_VERSION, settings: plan.settings, pages: [...keptRecs, ...newRecs] };
-  const after = snap();
+  const after = snap(), keptPids = new Set(plan.kept.map((k) => k.pid));
   const restore = (s) => {
-    md.layouts = s.layouts.slice();
-    md.layouts.forEach((L, i) => { L.tab = s.tabs[i]; });
-    if (s.refdes) md.vcRefdes = clone(s.refdes); else delete md.vcRefdes;
+    putPages(md, s, s === before ? after : before);
+    const cur = md.vcSchemgen?.pages || [];
     if (s.state) md.vcSchemgen = clone(s.state); else delete md.vcSchemgen;
+    for (const p of md.vcSchemgen?.pages || []) { // yerinde kalan sayfanın sonradan değişen kilidi korunur (adımı o paftanın yığınındadır)
+      const c = keptPids.has(p.pid) && cur.find((q) => q.pid === p.pid);
+      if (c && !!c.locked !== !!p.locked) { p.locked = c.locked; p.hash = c.hash; }
+    }
     try { opt.onChange?.(); } catch (err) { console.warn('SEMAURET', err); }
   };
   let lead = opt.lead && opt.lead !== md && !plan.removed.some((p) => p.L._doc === opt.lead) ? opt.lead : md;
