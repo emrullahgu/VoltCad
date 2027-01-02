@@ -255,14 +255,14 @@ test('web kasası: varsayılan kapalı; açık rızayla AES-GCM şifreli; düz m
 
 // ---------------------------------------------------------------- masaüstü kasası (safeStorage asenkron)
 /** Sahte safeStorage: XOR + önek (gerçek şifreleme değil; yalnız düz metnin diske gitmediğini sınamak için) */
-function fakeSafeStorage({ available = true, backend = 'gnome_libsecret', reencrypt = false } = {}) {
+function fakeSafeStorage({ available = true, backend = 'gnome_libsecret', reencrypt = false, tag = 'v10' } = {}) {
   const calls = [];
   const x = (b) => Buffer.from([...b].map((c) => c ^ 0x5a));
   return {
     calls,
     isAsyncEncryptionAvailable: async () => { calls.push('avail'); return available; },
-    encryptStringAsync: async (s) => { calls.push('enc'); return Buffer.concat([Buffer.from('v10'), x(Buffer.from(s, 'utf8'))]); },
-    decryptStringAsync: async (b) => { calls.push('dec'); const buf = Buffer.from(b); if (buf.subarray(0, 3).toString() !== 'v10') throw new Error('bad'); return { result: x(buf.subarray(3)).toString('utf8'), shouldReEncrypt: reencrypt }; },
+    encryptStringAsync: async (s) => { calls.push('enc'); return Buffer.concat([Buffer.from(tag), x(Buffer.from(s, 'utf8'))]); },
+    decryptStringAsync: async (b) => { calls.push('dec'); const buf = Buffer.from(b); if (buf.subarray(0, 3).toString() !== tag) throw new Error('bad'); return { result: x(buf.subarray(3)).toString('utf8'), shouldReEncrypt: reencrypt }; },
     getSelectedStorageBackend: () => backend,
     // senkron yöntemler çağrılırsa test başarısız olur
     encryptString: () => { throw new Error('sync API used'); },
@@ -323,7 +323,7 @@ test("Linux'ta safeStorage basic_text: anahtar diske yazılmaz (NO_KEYRING), dur
   }
   // libsecret varken Linux'ta saklanır; şifreleme hiç yoksa saklanmaz
   const dir = tmpDir();
-  const ok = secretsIpc.createVault({ safeStorage: fakeSafeStorage({ backend: 'kwallet6' }), file: path.join(dir, 'k.json'), platform: 'linux' });
+  const ok = secretsIpc.createVault({ safeStorage: fakeSafeStorage({ backend: 'kwallet6', tag: 'v11' }), file: path.join(dir, 'k.json'), platform: 'linux' });
   assert.equal((await ok.store({ provider: 'p', key: 'k-123456789', origin: 'https://a.example', auth: 'bearer' })).stored, true);
   const none = secretsIpc.createVault({ safeStorage: fakeSafeStorage({ available: false }), file: path.join(dir, 'n.json'), platform: 'win32' });
   assert.equal((await none.status()).reason, 'NO_ENCRYPTION');

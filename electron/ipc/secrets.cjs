@@ -6,6 +6,10 @@
 //    Windows: DPAPI, macOS: Anahtar Zinciri, Linux: libsecret / kwallet.
 //  - Linux'ta arka uç 'basic_text' (anahtarlık yok, sabit parola) ya da 'unknown' ise anahtar DİSKE YAZILMAZ:
 //    store NO_KEYRING ile reddeder; oluşturucu anahtarı yalnız oturum belleğinde tutar ve kullanıcıyı uyarır.
+//  - Linux'ta anahtarlığı açmak kullanıcıya parola penceresi gösterebilir. Bu yüzden kayıt yokken 'status' kasayı AÇMAZ
+//    (arka uç adını sormak açmaz); kasa ancak anahtar saklanırken ya da kayıtlı anahtar varken açılır.
+//  - Linux'ta anahtarlık açılamazsa (pencerede Vazgeç) Chromium sabit, herkesçe bilinen anahtarla şifreleyebilir ('v10' öneki):
+//    böyle bir çıktı korumasızdır, DİSKE YAZILMAZ (NO_KEYRING).
 //  - Dosya: <userData>/agent-keys.json  {v:1, entries: {sağlayıcı: {origin, auth, at, blob (base64 şifreli)}}}.
 //    Şifreli içerik JSON {v, provider, key, origin, auth}: bağ (köken + şema) şifrenin İÇİNDE de durur; dıştaki origin
 //    alanı yalnız listeleme içindir, dosya elle değiştirilerek anahtar başka kökene bağlanamaz. Yazım atomik (geçici dosya +
@@ -24,6 +28,9 @@ const FILE_NAME = 'agent-keys.json';
 const KEY_SCHEMES = ['x-api-key', 'bearer', 'api-key'];
 const PROVIDER_RE = /^[a-z0-9][a-z0-9._-]{0,47}$/;
 const UNSAFE_BACKENDS = ['basic_text', 'unknown'];
+
+/** Linux'ta Chromium'un sabit anahtarla ürettiği çıktı ('v10'; anahtarlık 'v11' / 'v12' yazar). Windows ve macOS'ta 'v10' olağandır. */
+const isWeakBlob = (buf, platform) => platform === 'linux' && Buffer.from(buf).subarray(0, 3).toString('latin1') === 'v10';
 
 const err = (code, message) => Object.assign(new Error(message), { code });
 
@@ -47,17 +54,22 @@ function createVault({ safeStorage, file, fs = nodeFs, platform = process.platfo
   const cache = new Map(); // sağlayıcı → {key, origin, auth} (yalnız ana süreç belleği)
   const filePath = () => (typeof file === 'function' ? file() : file);
 
-  async function status() {
-    let available = false;
-    try { available = !!(safeStorage && typeof safeStorage.isAsyncEncryptionAvailable === 'function' && await safeStorage.isAsyncEncryptionAvailable()); } catch { available = false; }
+  let denied = false; // Linux: anahtarlık bu oturumda açılamadı (ör. kullanıcı vazgeçti)
+
+  /** open: kasayı gerçekten aç (yalnız anahtar saklanırken) */
+  async function status({ open = false } = {}) {
+    const stored = list().length;
+    const lazy = platform === 'linux' && !open && !stored;
+    let available = lazy ? null : false; // null: sorulmadı
+    if (!lazy) try { available = !!(safeStorage && typeof safeStorage.isAsyncEncryptionAvailable === 'function' && await safeStorage.isAsyncEncryptionAvailable()); } catch { available = false; }
     let backend = '';
     if (platform === 'linux') {
       try { backend = String(safeStorage && typeof safeStorage.getSelectedStorageBackend === 'function' ? safeStorage.getSelectedStorageBackend() : 'unknown'); } catch { backend = 'unknown'; }
     }
     let reason = '';
-    if (!available) reason = 'NO_ENCRYPTION';
+    if (available === false || (denied && !open)) reason = 'NO_ENCRYPTION';
     else if (platform === 'linux' && UNSAFE_BACKENDS.includes(backend)) reason = 'BASIC_TEXT';
-    return { available, backend, platform, persistent: !reason, reason, stored: list().length };
+    return { available, backend, platform, persistent: !reason, reason, stored };
   }
 
   function readFile() {
@@ -91,20 +103,29 @@ function createVault({ safeStorage, file, fs = nodeFs, platform = process.platfo
     if (!k) throw err('SCHEMA', t('API anahtarı boş'));
     const b = normBinding(origin, auth);
     if (!b) throw err('SCHEMA', t('Geçersiz sağlayıcı adresi: {url}', { url: String(origin).slice(0, 120) }));
-    const st = await status();
+    const st = await status({ open: true });
     if (!st.persistent) {
+      denied = st.reason === 'NO_ENCRYPTION' && platform === 'linux';
       throw err('NO_KEYRING', st.reason === 'BASIC_TEXT'
         ? t('Bu Linux oturumunda güvenli anahtarlık (libsecret / KWallet) yok; anahtar diske yazılmadı. Yalnız bu oturum boyunca bellekte tutulur.')
         : t('İşletim sistemi şifrelemesi kullanılamıyor; anahtar diske yazılmadı. Yalnız bu oturum boyunca bellekte tutulur.'));
     }
     const plain = JSON.stringify({ v: 1, provider, key: k, origin: b.origin, auth: b.auth });
-    const buf = await safeStorage.encryptStringAsync(plain);
-    const blob = Buffer.from(buf).toString('base64');
+    const blob = await seal(plain);
     const d = readFile();
     d.entries = { ...d.entries, [provider]: { origin: b.origin, auth: b.auth, at: now(), blob } };
     writeFile(d);
     cache.set(provider, { key: k, origin: b.origin, auth: b.auth });
     return { stored: true, provider, origin: b.origin, auth: b.auth };
+  }
+
+  /** Şifrele → base64. Linux'ta anahtarlık açılmadıysa NO_KEYRING (sabit anahtarlı çıktı kabul edilmez) */
+  async function seal(text) {
+    let buf = null;
+    try { buf = await safeStorage.encryptStringAsync(text); } catch (x) { if (platform !== 'linux') throw x; }
+    denied = platform === 'linux' && (!buf || isWeakBlob(buf, platform));
+    if (denied) throw err('NO_KEYRING', t('İşletim sistemi şifrelemesi kullanılamıyor; anahtar diske yazılmadı. Yalnız bu oturum boyunca bellekte tutulur.'));
+    return Buffer.from(buf).toString('base64');
   }
 
   /** Ana süreç içi: sağlayıcının bağı {key, origin, auth} ya da null (agent.cjs setKeyResolver) */
@@ -126,7 +147,7 @@ function createVault({ safeStorage, file, fs = nodeFs, platform = process.platfo
       // anahtar döndürüldüyse (ya da güvenlik düzeyi değiştiyse) yeniden şifrele (asenkron API'nin önerdiği yol)
       if (r && typeof r === 'object' && r.shouldReEncrypt) {
         try {
-          const nb = Buffer.from(await safeStorage.encryptStringAsync(String(text))).toString('base64');
+          const nb = await seal(String(text));
           const d = readFile();
           if (d.entries[provider]) { d.entries[provider] = { ...d.entries[provider], blob: nb }; writeFile(d); }
         } catch (x) { log('anahtar yeniden şifrelenemedi', x && x.message); }
@@ -188,7 +209,7 @@ module.exports = {
     ipc.handle('removeAll', SCHEMAS.removeAll, async () => vault.removeAll());
   },
   // testler için
-  createVault, normBinding, SCHEMAS, FILE_NAME,
+  createVault, isWeakBlob, normBinding, SCHEMAS, FILE_NAME,
   get vault() { return vault; },
   _reset() { vault = null; },
 };

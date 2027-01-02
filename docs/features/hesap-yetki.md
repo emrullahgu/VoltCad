@@ -77,7 +77,8 @@ zamandan 6 saatten fazla geri). Sonuç: `valid` → `offline` (exp geçti, grace
 `clock`, `invalid`.
 
 Önbellek: masaüstünde belirteç + oturum tek JSON olarak Electron `safeStorage` (asenkron API) ile şifrelenir
-(`<userData>/license-cache.json`); Linux'ta anahtarlık yoksa (`basic_text`) diske yazılmaz, yalnız oturumda tutulur. Web'de
+(`<userData>/license-cache.json`); Linux'ta anahtarlık yoksa (`basic_text`) diske yazılmaz, yalnız oturumda tutulur. Linux'ta
+kayıt yokken anahtarlık açılmaz. Web'de
 yalnız sayfa belleği (sekme kapanınca yeniden giriş). Cihaz kimliği rastgele 32 bayttır; sunucuya yalnız SHA-256 özeti gider,
 donanım bilgisi okunmaz.
 

@@ -3,7 +3,8 @@
 //  1. Şifreli önbellek: yetki belirteci + yenileme belirteci tek JSON olarak işletim sistemi kasasıyla şifrelenir
 //     (Electron safeStorage ASENKRON API; electron/ipc/secrets.cjs ile aynı ilke: senkron yöntemler kullanılmaz). Linux'ta
 //     arka uç 'basic_text' / 'unknown' ise DİSKE YAZILMAZ (NO_KEYRING): oluşturucu oturum belleğinde tutar. Dosya:
-//     <userData>/license-cache.json {v:1, at, blob (base64)}; yazım atomik, izin 0600.
+//     <userData>/license-cache.json {v:1, at, blob (base64)}; yazım atomik, izin 0600. Linux'ta kayıt yokken 'status' ve
+//     'load' anahtarlığı açmaz; sabit anahtarlı ('v10') çıktı yazılmaz (gerekçe: electron/ipc/secrets.cjs).
 //  2. Cihaz kimliği: rastgele 32 bayt <userData>/license-device.json; oluşturucuya yalnız özeti gider
 //     (base64url SHA-256("voltcad-device-v1:" + kimlik)). Donanım bilgisi OKUNMAZ (KVKK md. 4 veri en aza indirme).
 //  3. RFC 8252 loopback yönlendirme: 127.0.0.1 üzerinde rastgele portta geçici dinleyici (yalnız GET /callback), sistem
@@ -17,6 +18,7 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 // Ana süreç metinleri src/locales kataloğundan (çıkarıcı işareti: from 'i18n')
 const { t } = require('../i18n.cjs');
+const { isWeakBlob } = require('./secrets.cjs');
 
 const CACHE_FILE = 'license-cache.json';
 const DEVICE_FILE = 'license-device.json';
@@ -38,27 +40,37 @@ function createLicenseVault({ safeStorage, dir, fs = nodeFs, platform = process.
   const base = () => (typeof dir === 'function' ? dir() : dir) || '';
   const file = (n) => (base() ? path.join(base(), n) : '');
 
-  async function status() {
-    let available = false;
-    try { available = !!(safeStorage && typeof safeStorage.isAsyncEncryptionAvailable === 'function' && await safeStorage.isAsyncEncryptionAvailable()); } catch { available = false; }
+  let denied = false; // Linux: anahtarlık bu oturumda açılamadı
+  const noKeyring = () => err('NO_KEYRING', t('İşletim sistemi kasası kullanılamıyor; lisans bilgisi diske yazılmadı (yalnız bu oturumda geçerli).'));
+
+  /** open: kasayı gerçekten aç (yalnız kaydederken) */
+  async function status({ open = false } = {}) {
+    let hasCache = false;
+    try { hasCache = !!file(CACHE_FILE) && fs.existsSync(file(CACHE_FILE)); } catch { hasCache = false; }
+    const lazy = platform === 'linux' && !open && !hasCache;
+    let available = lazy ? null : false; // null: sorulmadı
+    if (!lazy) try { available = !!(safeStorage && typeof safeStorage.isAsyncEncryptionAvailable === 'function' && await safeStorage.isAsyncEncryptionAvailable()); } catch { available = false; }
     let backend = '';
     if (platform === 'linux') { try { backend = String(safeStorage?.getSelectedStorageBackend?.() ?? 'unknown'); } catch { backend = 'unknown'; } }
     let reason = '';
-    if (!available) reason = 'NO_ENCRYPTION';
+    if (available === false || (denied && !open)) reason = 'NO_ENCRYPTION';
     else if (platform === 'linux' && UNSAFE_BACKENDS.includes(backend)) reason = 'BASIC_TEXT';
-    let hasCache = false;
-    try { hasCache = !!file(CACHE_FILE) && fs.existsSync(file(CACHE_FILE)); } catch { hasCache = false; }
     return { persistent: !reason, reason, backend, hasCache };
   }
 
   async function save(data) {
     const s = String(data ?? '');
     if (!s || s.length > MAX_CACHE) throw err('SCHEMA', t('Lisans önbelleği geçersiz'));
-    const st = await status();
-    if (!st.persistent) throw err('NO_KEYRING', t('İşletim sistemi kasası kullanılamıyor; lisans bilgisi diske yazılmadı (yalnız bu oturumda geçerli).'));
+    if (denied) throw noKeyring(); // vazgeçilen parola penceresi her kayıtta yeniden açılmasın
+    const st = await status({ open: true });
+    if (!st.persistent) { denied = st.reason === 'NO_ENCRYPTION' && platform === 'linux'; throw noKeyring(); }
     const p = file(CACHE_FILE);
     if (!p) throw err('NO_PATH', t('Lisans önbelleği yolu yok'));
-    const blob = Buffer.from(await safeStorage.encryptStringAsync(s)).toString('base64');
+    let buf = null;
+    try { buf = await safeStorage.encryptStringAsync(s); } catch (x) { if (platform !== 'linux') throw x; }
+    denied = platform === 'linux' && (!buf || isWeakBlob(buf, platform));
+    if (denied) throw noKeyring();
+    const blob = Buffer.from(buf).toString('base64');
     atomicWrite(fs, p, JSON.stringify({ v: 1, at: now(), blob }));
     return { saved: true };
   }

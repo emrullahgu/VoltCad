@@ -34,7 +34,7 @@ Fuse'lar Electron yürütülebilir dosyasına gömülü açma / kapama anahtarla
 | `EnableEmbeddedAsarIntegrityValidation` | açık | `app.asar` özeti yürütülebilir dosyaya gömülür; değiştirilen `app.asar` yüklenmez (Windows ve macOS) |
 | `OnlyLoadAppFromAsar` | açık | Yanına konan `app/` klasörü ya da `default_app.asar` yok sayılır |
 | `GrantFileProtocolExtraPrivileges` | kapalı | Uygulama `app://` şemasını kullanır; `file://` sayfalarına ek ayrıcalık gerekmez |
-| `EnableCookieEncryption` | açık | Çerez deposu işletim sistemi kasasıyla şifrelenir |
+| `EnableCookieEncryption` | Windows, macOS: açık; Linux: kapalı | Çerez deposu işletim sistemi kasasıyla şifrelenir. Linux'ta açık olsaydı Chromium, kullanıcı hiçbir şey saklamadan açılışta sistem anahtarlığını açtırırdı. Program çerez kullanmaz; API anahtarı ve lisans kasası bu ayara bağlı değildir. Linux paketi `-c.electronFuses.enableCookieEncryption=false` ile derlenir |
 | `LoadBrowserProcessSpecificV8Snapshot` | kapalı | Kullanılmıyor |
 
 `resetAdHocDarwinSignature` macOS'ta fuse yakıldıktan sonra ad-hoc imzayı yeniler (sertifikasız derleme).
