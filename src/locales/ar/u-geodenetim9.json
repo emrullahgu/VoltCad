@@ -1,0 +1,5 @@
+{
+  "{n}. satırda {k} değer var; yalnız Y ve X yazın, nokta numarası ve yükseklik yazmayın": "يحتوي السطر {n} على {k} قيم؛ أدخل Y وX فقط دون رقم النقطة أو الارتفاع",
+  "Çizimde yerleşim kaydı olmayan {n} parsel var; yeni parseller bunlara göre yanlış yere düşebilir. Sıfır noktasını denetleyin": "قطع الأراضي في الرسم بلا سجل تموضع: {n}. قد تقع القطع الجديدة في مكان خاطئ بالنسبة إليها. تحقق من نقطة أصل الرسم",
+  "Çizimdeki {n} parsel okunduğu yerden taşınmış ya da düzenlenmiş; yeni parseller dosyadaki koordinatlarına göre yerleşir": "قطع الأراضي التي نُقلت أو عُدّلت في الرسم بعد الاستيراد: {n}. توضع القطع الجديدة حسب إحداثيات الملف"
+}

@@ -220,7 +220,8 @@ export function readKmz(bytes, o = {}) {
   if (u8.length > max) return out.fail('size', tooBig(u8.length, max));
   let files;
   try { files = unzipLimited(u8, { what: 'KMZ', keep: (n) => /\.kml$/i.test(n), maxEntries: 5000, maxEntryBytes: max, maxTotalBytes: 2 * max }); }
-  catch (e) { return out.fail('zip', t('Arşiv açılamadı: {err}', { err: e.message })); }
+  // fflate'in kendi hataları sayısal kod taşır ve İngilizcedir
+  catch (e) { return out.fail('zip', t('Arşiv açılamadı: {err}', { err: typeof e.code === 'number' ? t('Dosya bozuk ya da eksik; içerik okunamadı') : e.message })); }
   const names = Object.keys(files), pick = names.find((n) => n.toLowerCase() === 'doc.kml') ?? names[0];
   if (!pick) return out.fail('format', t('Arşivde {name} dosyası yok', { name: 'KML' }));
   const res = readKml(files[pick], o);

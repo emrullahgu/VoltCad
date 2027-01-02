@@ -1,0 +1,5 @@
+{
+  "{n}. satırda {k} değer var; yalnız Y ve X yazın, nokta numarası ve yükseklik yazmayın": "La riga {n} contiene {k} valori; inserire solo Y e X, senza numero del punto né quota",
+  "Çizimde yerleşim kaydı olmayan {n} parsel var; yeni parseller bunlara göre yanlış yere düşebilir. Sıfır noktasını denetleyin": "Particelle del disegno senza dati di posizionamento: {n}. Le nuove possono risultare fuori posto rispetto a esse. Controllare l’origine del disegno",
+  "Çizimdeki {n} parsel okunduğu yerden taşınmış ya da düzenlenmiş; yeni parseller dosyadaki koordinatlarına göre yerleşir": "Particelle del disegno spostate o modificate dopo l’importazione: {n}. Le nuove sono posizionate secondo le coordinate del file"
+}

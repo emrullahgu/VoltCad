@@ -1,0 +1,5 @@
+{
+  "{n}. satırda {k} değer var; yalnız Y ve X yazın, nokta numarası ve yükseklik yazmayın": "{n}행에 값이 {k}개 있습니다. 점 번호와 표고 없이 Y와 X만 입력하세요",
+  "Çizimde yerleşim kaydı olmayan {n} parsel var; yeni parseller bunlara göre yanlış yere düşebilir. Sıfır noktasını denetleyin": "도면에서 배치 기록이 없는 필지: {n}. 새 필지가 이들에 대해 잘못된 위치에 놓일 수 있습니다. 도면 원점을 확인하세요",
+  "Çizimdeki {n} parsel okunduğu yerden taşınmış ya da düzenlenmiş; yeni parseller dosyadaki koordinatlarına göre yerleşir": "가져온 후 이동되거나 편집된 도면의 필지: {n}. 새 필지는 파일 좌표에 따라 배치됩니다"
+}
