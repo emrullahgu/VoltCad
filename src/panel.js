@@ -485,8 +485,9 @@ export function computeProject(list, src = null) {
       if (own && icnStatus(pn, { ...res, Ik3: own }).ok === false) { eff.Ik3 = own; ikNet = null; } else { ikUnk = true; ik3Auto = false; eff.Ik3 = ''; }
       res = computePanel(eff, virtual);
     }
-    const up = ik3Auto || ikNet || ikUnk ? null : ik3FromUp(pn, byName.get(pn.parent)); // üst panodan alınan değer
-    if (up?.stale) { eff.Ik3 = ''; res = computePanel(eff, virtual); res.ik3UpOld = +pn.Ik3; } else if (up) { res.ik3Upper = 'P'; res.ik3UpFrom = pn.parent; }
+    const up = ik3Auto || ikNet || ikUnk ? null : ik3FromUp(pn, (n) => byName.get(n)), par = byName.get(pn.parent); // üst panodan alınan değer
+    if (up && !ikChainOk(pn) && ikChainOk(par) && scMap?.get(par.name)?.sc?.Ik3 / 1000 > (1 + 1e-6) * +pn.Ik3) up.stale = true; // üst panonun hesaplanan akımı, alınan değerden büyük
+    if (up?.stale) { eff.Ik3 = ''; res = computePanel(eff, virtual); res.ik3UpOld = +pn.Ik3; res.IkUnk = true; } else if (up) { res.ik3Upper = 'P'; res.ik3UpFrom = pn.parent; }
     res.rootFeed = !(pn.parent && byName.has(pn.parent)); // beslemesi üst panoda satır olarak denetlenmiyor
     if (!res.rootFeed) res.feedLim = numOr(byName.get(pn.parent).limit, VD_DEFAULTS.limit); // beslemenin sınırı üst panonunkidir (rowLimits)
     if (!res.rootFeed) res.upSys = sysOf(pn.parent).sys; // besleme hattının PEN denetimi

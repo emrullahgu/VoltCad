@@ -14,7 +14,7 @@ import { modelFromAnalysis, collisions25d, deviceHeights, lossExtras, heatDensit
 import { CABCHECK_CODES } from './rules/cabinet.js';
 import { t, tOut, tcOut, numLocale, getOutLang, decimalSep, tn } from './i18n.js';
 import { alanDenetimi } from './karar.js';
-import { ikMinText } from './rules/panel-level.js';
+import { ikMinText, ik3UpperText } from './rules/panel-level.js';
 import { csvRow, csvCell, csvCellQ } from './csvout.js';
 import { isMccbRow } from './selectivity.js';
 import { coreCount } from './cabletext.js';
@@ -709,7 +709,7 @@ export function ratingCheck(pn, res, rating = panelRating(pn)) {
   const Ipk = pos(rt.Ipk) ?? (Icw ? ipkFactor(Icw).n * Icw : null);
   const IpkSrc = pos(rt.Ipk) ? t('elle') : Icw ? t('n·Icw (Tablo 7)') : null;
   const lowBad = (lim) => (IkLow && lim && IkLow > lim + 1e-9 ? false : null);
-  const ikMin = !!IkA && +res?.IkMin > 0 && !!res.srcMiss?.length, low = (ok) => (ikMin && ok ? null : ok); // bilinen Ik3 yalnız alt sınır: dayanımı aşıyorsa kesin uygunsuz, aşmıyorsa kanıt değil
+  const ikMin = !!IkA && +res?.IkMin > 0 && !!res.srcMiss?.length, ikTop = !!res?.ik3Upper && IkA === +res.Ik3, low = (ok) => ((ikMin && ok) || (ikTop && ok === false) ? null : ok); // ikTop: Ik3 yalnız üst sınır, aşması kanıt değil (icnStatus ile aynı) · bilinen Ik3 yalnız alt sınır: dayanımı aşıyorsa kesin uygunsuz, aşmıyorsa kanıt değil
   const okIcw = IkA && Icw ? low(IkA <= Icw + 1e-9) : lowBad(Icw);
   const okIpk = ip && Ipk ? low(ip <= Ipk + 1e-9) : null;
   const okIcc = IkA && Icc ? low(IkA <= Icc + 1e-9) : lowBad(Icc);
@@ -717,7 +717,7 @@ export function ratingCheck(pn, res, rating = panelRating(pn)) {
   const form = FORMS[String(rt.form || '').toLowerCase()] ? String(rt.form).toLowerCase() : null;
   return {
     table, tableLabel: alt ? t('tablo seçilmedi, IEC 61439-2 değeri') : RDF_TABLES[table].label, alt, rdfDist, rdfManual: manual, nDist: dist.length, items, phases, sumMax, main, busIn, InA, InAsrc, okInA, okIncomer,
-    IkA, IkLow, ...(ikMin ? { ikMin: { IkMin: res.IkMin, srcMiss: res.srcMiss } } : {}), Icw, tcw: num(rt.tcw, 1), Icc, n: nIk?.n ?? null, ip, Ipk, IpkSrc, okIcw, okIpk, okIcc,
+    IkA, IkLow, ...(ikMin ? { ikMin: { IkMin: res.IkMin, srcMiss: res.srcMiss } } : {}), ...(ikTop && [[IkA, Icw], [ip, Ipk], [IkA, Icc]].some(([a, b]) => a && b && a > b + 1e-9) ? { ikTop: { ik3Upper: res.ik3Upper, ik3UpFrom: res.ik3UpFrom } } : {}), Icw, tcw: num(rt.tcw, 1), Icc, n: nIk?.n ?? null, ip, Ipk, IpkSrc, okIcw, okIpk, okIcc,
     form, formText: form ? FORMS[form] : null, formRaw: rt.form || '', IP: ipc, IK: ikc, location: rt.location === 'dis' ? 'dis' : 'ic',
   };
 }
@@ -852,6 +852,7 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
     if (R.okIcc === false) findings.push(F('PANO.ICW', `${ikTxt} > Icc ${fmtN(R.Icc, 1)} kA`));
     if (R.IkA && !R.Icw && !R.Icc) findings.push(F('PANO.ICW', t('Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA kontrol edilemedi', { ik: fmtN(R.IkA, 2) }), { severity: 'unchecked', fix: t('PANOYERLESIM penceresinde montajın Icw (ya da Icc) değerini üretici belgesinden girin') }));
     if (R.ikMin && (R.Icw || R.Icc) && ![R.okIcw, R.okIpk, R.okIcc].includes(false)) findings.push(F('PANO.ICW', t('Kısa devre dayanımı kontrol edilemedi: {list}', { list: ikMinText(R.ikMin, t) }), { severity: 'unchecked', fix: IK_FIX }));
+    if (R.ikTop) findings.push(F('PANO.ICW', t('Kısa devre dayanımı kontrol edilemedi: {list}', { list: `Ik3 ≤ ${fmtN(R.IkA, 2)} kA${ik3UpperText(R.ikTop, t)}` }), { severity: 'unchecked', fix: IK_FIX }));
     if (R.IkLow && R.okIcw !== false && R.okIcc !== false) findings.push(F('PANO.ICW', t('Kısa devre dayanımı kontrol edilemedi: Ik3 bilinmiyor (Ze değerinden yalnız Ik ≥ {ik} kA) — panoda Ik3 ya da kaynak / trafo verileri girilmeli', { ik: fmtN(R.IkLow, 2) }), { severity: 'unchecked', fix: IK_FIX }));
     if (!R.form) findings.push(F('PANO.FORM', R.formRaw ? t('Geçersiz iç ayırma biçimi "{form}" (1, 2a, 2b, 3a, 3b, 4a, 4b)', { form: R.formRaw }) : t('İç ayırma biçimi kaydedilmemiş'), { severity: R.formRaw ? 'warning' : 'unchecked' }));
     if (!R.IP) findings.push(F('PANO.IP', t('IP koruma derecesi kaydedilmemiş'), { severity: 'unchecked' }));
@@ -1036,7 +1037,7 @@ export function summaryLines(A) {
   const worst = [...A.fill].sort((a, b) => b.fill - a.fill)[0];
   if (worst) out.push(tOut('En dolu kanal {id}: %{fill} ({n} iletken)', { id: worst.id, fill: fmtNOut(worst.fill * 100, 0), n: worst.n }));
   if (R?.InA) out.push(`Σ Inc·RDF = ${fmtNOut(R.sumMax, 1)} A ${R.okInA == null ? '?' : R.okInA ? '≤' : '>'} InA = ${fmtNOut(R.InA, 0)} A (RDF ${fmtNOut(R.rdfDist, 2)})`);
-  if (R?.IkA) out.push(`Ik3 ${R.ikMin ? '≥' : '='} ${fmtNOut(R.IkA, 2)} kA${R.Icw ? `, Icw = ${fmtNOut(R.Icw, 1)} kA` : ''}${R.ip ? `, ip ≈ ${fmtNOut(R.ip, 1)} kA` : ''}${R.Ipk ? `, Ipk = ${fmtNOut(R.Ipk, 1)} kA` : ''}`);
+  if (R?.IkA) out.push(`Ik3 ${R.ikMin ? '≥' : R.ikTop ? '≤' : '='} ${fmtNOut(R.IkA, 2)} kA${R.Icw ? `, Icw = ${fmtNOut(R.Icw, 1)} kA` : ''}${R.ip ? `, ip ≈ ${fmtNOut(R.ip, 1)} kA` : ''}${R.Ipk ? `, Ipk = ${fmtNOut(R.Ipk, 1)} kA` : ''}`);
   else if (R?.IkLow) out.push(tOut('Kısa devre dayanımı: {v}', { v: R.okIcw === false || R.okIcc === false ? tOut('UYGUN DEĞİL') : tOut('KONTROL EDİLEMEDİ') }) + ` — Ik3 ?, Ik ≥ U0/Ze = ${fmtNOut(R.IkLow, 2)} kA${R.Icw ? `, Icw = ${fmtNOut(R.Icw, 1)} kA` : ''}${R.Icc ? `, Icc = ${fmtNOut(R.Icc, 1)} kA` : ''}`);
   if (A.thermal?.ok) out.push(tOut('IEC TR 60890: P = {p} W, T({level}h) = {tdev} °C (sınır {tlim} °C)', { p: fmtNOut(A.thermal.r.P, 0), level: A.thermal.r.level.replace('.', decimalSep(getOutLang())), tdev: fmtNOut(A.thermal.r.Tdev, 1), tlim: fmtNOut(A.thermal.r.Tlim, 0) }) + (A.thermal.r.okDev == null ? ` — ${tOut('KONTROL EDİLEMEDİ')}` : ''));
   return out;

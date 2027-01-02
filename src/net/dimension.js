@@ -228,7 +228,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list, childSys
   const noSrc = noSourceData(B);
   const scIk = (q) => (B && !noSrc && pos(B[q]) ? +B[q] : null);
   // ağ hesabı ile pano değeri birlikte varsa elverişsiz olan: en büyük akımda büyüğü, döngüde büyük empedans
-  const IkmaxStart = Math.max(scIk('Ik3max') ?? 0, scIk('Ik1max') ?? 0, scIk('Ik2max') ?? 0, pos(res.Ik) ?? 0, pos(panelIk(pn, res.ZeIk ?? res.Ze)) ?? 0) || null;
+  const IkmaxStart = Math.max(scIk('Ik3max') ?? 0, scIk('Ik1max') ?? 0, scIk('Ik2max') ?? 0, pos(res.Ik) ?? 0, pos(panelIk(res.ik3UpOld ? { ...pn, Ik3: '' } : pn, res.ZeIk ?? res.Ze)) ?? 0) || null; // ik3UpOld: üst panodan alınan eski değer kullanılmaz
   const IkLowStart = IkmaxStart ? null : pos(panelIkLow(pn, res.ZeIk ?? res.Ze)); // yalnız Ze: alt sınır, uygunluk kanıtı değil
   // girilen Ze geçersizse (0, eksi) PANO gibi denetlenmez; ağ değeri sessizce yerine konmaz
   const Zpan = pos(res.Ze), noZ = Zpan == null && (noSrc || !!res.zeBad), Znet = pos(B?.Ik1min) && !noZ ? (CMIN * U0) / B.Ik1min : null;

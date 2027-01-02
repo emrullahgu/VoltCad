@@ -112,16 +112,18 @@ export function icnBadText(pn, res, nf, t, src = '') {
 }
 /**
  * Üst panodan alınan Ik3 (pn.Ik3Up: alındığı anki değer): üst panoya elle girilen akım tali panonunkinden küçük olamaz, üst sınırdır.
- * @returns {null | {stale: boolean}} null: alan üst panodan alınmamış ya da sonradan elle değiştirilmiş; stale: üst pano değişti, sınır artık kanıtlı değil
+ * @param {(name: string) => object} get adından pano
+ * @returns {null | {stale: boolean}} null: alan üst panodan alınmamış ya da sonradan elle değiştirilmiş; stale: üst pano (ya da onun değerinin geldiği pano) değişti, sınır artık kanıtlı değil
  */
-export function ik3FromUp(pn, parent) {
+export function ik3FromUp(pn, get, depth = 0) {
   if (!(pn?.Ik3Up > 0) || +pn.Ik3 !== +pn.Ik3Up) return null;
-  return { stale: !(+parent?.Ik3 > 0 && +parent.Ik3 <= +pn.Ik3Up + 1e-9 && (+parent.U || 400) === (+pn.U || 400)) };
+  const par = pn.parent ? get(pn.parent) : null;
+  return { stale: depth > 50 || !(+par?.Ik3 > 0 && +par.Ik3 <= +pn.Ik3Up + 1e-9 && (+par.U || 400) === (+pn.U || 400)) || !!ik3FromUp(par, get, depth + 1)?.stale };
 }
 /** Tali panoya önerilecek Ik3 üst sınırı (kA) ya da null: yalnız üst panonun değeri elle girilmişse ve ağda başka kaynak yoksa. res: computeProject */
 export function ik3Offer(pn, list, res, net = null) {
-  const par = pn?.parent && list.find((p) => p.name === pn.parent), r = res?.get(pn?.name), rp = par && res?.get(par.name), up = par && ik3FromUp(pn, par);
-  if (!rp || (+pn.Ik3 > 0 && !up?.stale) || r?.Ik3 > 0 || r?.IkUnk || !(+par.Ik3 > 0) || ik3FromUp(par, list.find((p) => p.name === par.parent))?.stale) return null;
+  const get = (n) => list.find((p) => p.name === n), par = pn?.parent && get(pn.parent), r = res?.get(pn?.name), rp = par && res?.get(par.name), up = par && ik3FromUp(pn, get);
+  if (!rp || (+pn.Ik3 > 0 && !up?.stale) || r?.Ik3 > 0 || (r?.IkUnk && !r.ik3UpOld) || !(+par.Ik3 > 0) || ik3FromUp(par, get)?.stale) return null;
   if ((+par.U || 400) !== (+pn.U || 400) || net?.sources?.length || net?.couplings?.length || rp.srcMiss?.length || rp.IkUnk || rp.ik3Net) return null;
   return +rp.Ik3 || null;
 }

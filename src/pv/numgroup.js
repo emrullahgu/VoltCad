@@ -31,7 +31,7 @@ const one = (S) => (S.size === 1 ? [...S][0] : '');
  * @param {string[][]} rows satırların [sağa, yukarı, kot] hücreleri (yazıldığı gibi)
  * @param {number} zMax dosya biriminde olanaklı en büyük kot; binlik okunuşu bunu aşan kot sütunu ondalıklıdır
  * @returns {{why: (row: string[]) => string|null, note: string}} why: satırın alınmama nedeni; note: işareti belirsiz ama her
- *   koordinatı noktalı dosya ondalık okundu
+ *   koordinatı noktalı ya da virgüllü dosya ondalık okundu
  */
 export function decimalJudge(rows, zMax = Infinity) {
   const cols = [0, 1, 2].map((c) => {
@@ -44,6 +44,8 @@ export function decimalJudge(rows, zMax = Infinity) {
     return S;
   });
   const file = new Set(cols.flatMap((q) => [...q]));
+  // "1,413" ile aynı sütunda "978": binlik virgüllü tam sayılar da böyle yazılır, ondalık sayılmaz
+  const whole = [0, 1, 2].some((c) => rows.some((r) => either(r[c]) === ',') && rows.some((r) => /^[-+]?[1-9]\d\d$/.test(r[c] ?? '')));
   // hiçbir yerde kesin işaret yok: "482000;4420000;1.100" bilinemez; "10.123 20.456 1.100" (her koordinat noktalı) ondalıktır
   const dotted = !file.size && rows.every((r) => either(r[0]) === '.' && either(r[1]) === '.' && either(r[2]) !== ',');
   const why = (r) => {
@@ -52,12 +54,12 @@ export function decimalJudge(rows, zMax = Infinity) {
       const sure = cols[c].size ? one(cols[c]) : one(file);
       if (sure === e) continue;
       if (sure) return groupedWhy();
-      if (file.size || (e === '.' && !dotted)) return unsureWhy(r[c]); // virgül Türkçe dosyada ondalıktır
+      if (file.size || whole || (e === '.' && !dotted)) return unsureWhy(r[c]); // virgül Türkçe dosyada ondalıktır
     }
     return null;
   };
-  const s = dotted && rows.length ? rows[0][0] : '';
-  return { why, note: s ? t('"{v}" gibi sayılar ondalıklı okundu ({a} değil)', { v: s, a: s.replace('.', '') }) : '' };
+  const s = dotted && rows.length ? rows[0][0] : !file.size && !whole ? rows.flat().find((v) => either(v) === ',') ?? '' : '';
+  return { why, note: s ? t('"{v}" gibi sayılar ondalıklı okundu ({a} değil)', { v: s, a: s.replace(/[.,]/, '') }) : '' };
 }
 
 /** COORDIN iletisi: alınmayan satırların numaraları (ilk 5) ve nokta adları, neden başına bir cümle. rows: importPoints badRows */

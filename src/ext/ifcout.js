@@ -225,6 +225,7 @@ export async function runExport({ H = getHost(), ask = true } = {}) {
   const p = await saveText(H, `${baseName(H)}.ifc`, built.text, 'application/x-step', t('IFC4 modeli'), 'ifc');
   const chk = await reopenCheck(built.text, built);
   built.check = chk;
+  if (p === null && H?.saveBlob) return built; // kayıt penceresinde vazgeçildi
   say(`${summaryText(built, chk)}${p ? t(' · kaydedildi: {path}', { path: typeof p === 'string' ? p : `${baseName(H)}.ifc` }) : ''}${built.res.warnings.length ? ` · ${built.res.warnings.slice(0, 3).join('; ')}` : ''}`, !chk.ok);
   return built;
 }

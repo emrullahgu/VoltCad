@@ -15,7 +15,7 @@ import {
 } from '../ext-api.js';
 import { normalizeModel, isEmptyModel, modelOf, commitModel, deviceIndex, assignmentRows, allocate, cardLabel, cardOrder, CARD_KINDS } from '../plc.js';
 import {
-  planPages, applyPages, normalizeState, normalizeSettings, scanPages, setPageLock, validMarker, validField, validCardId, splitPages, PAGE,
+  planPages, applyPages, normalizeState, normalizeSettings, scanPages, setPageLock, validMarker, validField, validCardId, splitPages, PAGE, keepLater,
 } from '../plc/pages.js';
 import { readSheet, diffSheet, diffOps, applyPlcOps, describeSummary, pageTextOps, hashesAfter, FIELDS } from '../plc/reconcile.js';
 import { buildAlarms, normalizeRules as normalizeAlarmRules, defaultRules as defaultAlarmRules, alarmXlsx, alarmCsv, prioritySummary, DEFAULT_RULES as ALARM_RULES } from '../plc/alarms.js';
@@ -212,9 +212,11 @@ export function applyReconcile(pre = S.reconcile, H = getHost()) {
   const per = new Map(docs.map((x) => [x.pd, x.changes]));
   const before = { plc: md.vcPlc ? JSON.parse(JSON.stringify(md.vcPlc)) : undefined, st: md.vcPlcPages ? structuredClone(md.vcPlcPages) : undefined };
   const after = { plc: isEmptyModel(res.model) ? undefined : JSON.parse(JSON.stringify(res.model)), st: docs.length ? hashesAfter(md, docs) : before.st };
+  const pids = new Set((after.st?.pages || []).map((p) => p.pid));
   const set = (s) => {
     if (s.plc) md.vcPlc = JSON.parse(JSON.stringify(s.plc)); else delete md.vcPlc;
-    if (s.st) md.vcPlcPages = structuredClone(s.st); else delete md.vcPlcPages;
+    const st = keepLater(s.st, md.vcPlcPages, pids);
+    if (st) md.vcPlcPages = st; else delete md.vcPlcPages;
     H.renderer?.request?.();
   };
   set(after);
@@ -282,7 +284,12 @@ export function saveAlarmRules(md, rules) {
   const st = normalizeState(md.vcPlcPages);
   if (rules && normalizeAlarmRules(rules).length) st.alarmRules = normalizeAlarmRules(rules); else delete st.alarmRules;
   const after = st;
-  const set = (s) => { if (s) md.vcPlcPages = structuredClone(s); else delete md.vcPlcPages; };
+  const had = !!md.vcPlcPages;
+  const set = (s) => { // yalnız alarm kuralları: sayfa kilitlerinin adımı paftanın yığınındadır, arada değişmiş olabilir
+    const now = normalizeState(md.vcPlcPages);
+    if (s?.alarmRules) now.alarmRules = structuredClone(s.alarmRules); else delete now.alarmRules;
+    if (had || now.pages.length || now.alarmRules) md.vcPlcPages = now; else delete md.vcPlcPages;
+  };
   if (JSON.stringify(before?.alarmRules ?? null) === JSON.stringify(after.alarmRules ?? null)) return false;
   set(after);
   md.commit(t('PLCALARM: alarm kuralları'), [], { undo: () => set(before), redo: () => set(after), journal: { cmd: 'PLCALARM' } });

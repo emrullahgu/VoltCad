@@ -23,7 +23,7 @@ import { setAttr } from '../devices.js';
 import { productLevels } from '../devtag.js';
 import { ensureData, setSheet, sheetMeta, gridEntities, renameSheet } from '../projstruct.js';
 import { normalizeMacro, instantiate, addBlocks, resolveValues } from '../macros.js';
-import { pageHash, onePerPid } from '../schemgen.js';
+import { pageHash, onePerPid, putPages } from '../schemgen.js';
 import { commitAcross } from '../multicommit.js';
 import { natural } from '../refdes.js';
 import { potDefEntity, ensurePotBlock } from '../schemnet.js';
@@ -130,6 +130,21 @@ export function normalizeSettings(o = {}) {
   return s;
 }
 const validPid = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(s);
+/**
+ * Geri alınan / yinelenen durum (s) yazılırken, adımın dokunmadığı ve başka sekmede sonradan değişmiş olabilen veriler bugünkü hâliyle (cur) kalır:
+ * alarm kuralları ve pids sayfalarının kilidi (onların adımı başka yığındadır). Kilit değişince sayfa özeti de onunla gelir.
+ */
+export function keepLater(s, cur, pids) {
+  const out = s ? clone(s) : cur?.alarmRules ? { ...normalizeState(null), alarmRules: cur.alarmRules } : null;
+  if (!out) return null;
+  for (const p of out.pages || []) {
+    const c = pids.has(p.pid) && cur?.pages?.find((q) => q.pid === p.pid);
+    if (c && !!c.locked !== !!p.locked) { p.locked = c.locked; p.hash = c.hash; }
+  }
+  if (cur?.alarmRules) out.alarmRules = clone(cur.alarmRules); else delete out.alarmRules;
+  return out;
+}
+
 /** Kalıcı durum (doc.vcPlcPages) doğrulama; alarmRules ham kalır (src/plc/alarms.js normalizeRules doğrular) */
 export function normalizeState(o) {
   const st = { v: PP_VERSION, settings: normalizeSettings(o?.settings), pages: [] };
@@ -432,12 +447,11 @@ export function applyPages(md, plan, opt = {}) {
   const newRecs = plan.pages.map((p) => ({ pid: p.pid, name: p.name, pageNo: p.pageNo, card: p.card, from: p.from, to: p.to, hash: pageHash(p.pd), locked: false }));
   const prevState = normalizeState(md.vcPlcPages);
   md.vcPlcPages = { ...prevState, v: PP_VERSION, settings: plan.settings, pages: [...keptRecs, ...newRecs] };
-  const after = snap();
+  const after = snap(), keptPids = new Set(plan.kept.map((k) => k.pid));
   const restore = (s) => {
-    md.layouts = s.layouts.slice();
-    md.layouts.forEach((Ly, i) => { Ly.tab = s.tabs[i]; });
-    if (s.refdes) md.vcRefdes = clone(s.refdes); else delete md.vcRefdes;
-    if (s.state) md.vcPlcPages = clone(s.state); else delete md.vcPlcPages;
+    putPages(md, s, s === before ? after : before);
+    const st = keepLater(s.state, md.vcPlcPages, keptPids);
+    if (st) md.vcPlcPages = st; else delete md.vcPlcPages;
     try { opt.onChange?.(); } catch (err) { console.warn('PLCSAYFA', err); }
   };
   let lead = opt.lead && opt.lead !== md && !plan.removed.some((p) => p.L._doc === opt.lead) ? opt.lead : md;
