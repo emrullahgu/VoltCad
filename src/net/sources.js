@@ -149,8 +149,8 @@ export function toc({ price = 0, P0 = 0, Pk = 0 }, { A, B }) {
  */
 export function compareAlternatives(alts, p = {}) {
   const Sload = pos(p.Sload);
-  const errors = alanDenetimi([[p.years, i18n.t('Değerlendirme süresi [yıl]'), 0, 100, { acik: true }], [p.rate, i18n.t('İskonto oranı [%]'), 0, 100],
-    [p.price, i18n.t('Enerji fiyatı [/kWh]'), 0, 1e6, { bos: true }], ...(Sload ? [] : [[p.beta, i18n.t('Tepe yük oranı β (elle)'), 0, 10, { acik: true, bos: true }]])]);
+  const errors = [...(p.errors || []), ...alanDenetimi([[p.years, i18n.t('Değerlendirme süresi [yıl]'), 0, 100, { acik: true }], [p.rate, i18n.t('İskonto oranı [%]'), 0, 100],
+    [p.price, i18n.t('Enerji fiyatı [/kWh]'), 0, 1e6, { bos: true }], ...(Sload ? [] : [[p.beta, i18n.t('Tepe yük oranı β (elle)'), 0, 10, { acik: true, bos: true }]])])];
   const rows = (alts || []).map((a, idx) => {
     const Sr = pos(a.Sr), P0 = pos(a.P0), Pk = pos(a.Pk), price = num(a.price);
     if (!Sr) return { idx, name: a.name || t('Seçenek {v1}', { v1: idx + 1 }), ok: false, error: t('Sr girilmeli') };

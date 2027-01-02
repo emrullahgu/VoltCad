@@ -13,7 +13,7 @@ import { classify } from '../demand.js';
 import { startMethodOf } from '../net/vfdload.js';
 import { motorData, normalizeMsSettings, codeLetterSlr, MS_DEFAULTS } from '../net/motorstart.js';
 import { t, tnOut, tn, tc, tOut, N_, numLocale, getOutLang } from '../i18n.js';
-import { girilen } from '../karar.js';
+import { girilen, sayi } from '../karar.js';
 import { toOut, pctOut, pctUi } from '../i18nout.js';
 import { sectionVerdict, sectionFailed } from '../rules/calcfind.js';
 import { lossesWithoutPrices } from '../commercial.js';
@@ -81,8 +81,9 @@ export function computeAll(ctx = {}) {
   const sel = s.load !== 'manual' && noP.length ? { ok: false, errors: [t('Trafo gücü kontrol edilemedi: panolardan alınan yük eksik. Güçleri PANO cetvelinde girin ya da yükü elle yazın')], warnings: [] } : loadKVA > 0 ? selectTransformer({ loadKVA, diversity: s.diversity, reserve: s.reserve, maxLoading: s.maxLoading, n: s.n, redundant: s.redundant, criterion: s.criterion, alternatives: st.alternatives, cap: capIn, tiers: tiers.rows }) : null;
   // TOC karşılaştırması (alternatifler)
   const betaElle = String(st.toc.beta ?? '').trim() !== ''; // yazılmış ama geçersiz β yükten bulunanla değiştirilmez (compareAlternatives bildirir)
-  const Sload = betaElle ? null : (loadKVA > 0 ? loadKVA * (+s.diversity > 0 ? Math.min(1, +s.diversity) : 1) / Math.max(1, Math.round(+s.n || 1)) : null);
-  const cmp = st.alternatives.length ? compareAlternatives(st.alternatives, { ...capIn, beta: betaElle ? st.toc.beta : 1, Sload, tiers: tiers.rows.length ? tiers.rows : null }) : null;
+  const nT = sayi(s.n), nOk = Number.isInteger(nT) && nT >= 1; // boş ya da kesirli trafo sayısı yuvarlanmaz: birim yük bilinmeden TOC sıralanmaz
+  const Sload = betaElle || !nOk ? null : (loadKVA > 0 ? loadKVA * (+s.diversity > 0 ? Math.min(1, +s.diversity) : 1) / nT : null);
+  const cmp = st.alternatives.length ? compareAlternatives(st.alternatives, { ...capIn, beta: betaElle ? st.toc.beta : 1, Sload, tiers: tiers.rows.length ? tiers.rows : null, errors: nOk || betaElle || !(loadKVA > 0) ? [] : [t('Paralel trafo sayısı 1 ya da daha büyük tam sayı olmalı ({n})', { n: String(s.n ?? '') })] }) : null;
   // mevcut trafo (kaynak tanımı)
   let cur = null;
   if (+source?.Sr > 0) {

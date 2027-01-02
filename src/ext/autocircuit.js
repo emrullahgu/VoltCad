@@ -14,7 +14,7 @@ import {
 } from '../autocircuit.js';
 import { polyLength, parsePowerW } from '../electrical.js';
 import { lowerFirst, t, tn, numLocale, tc } from '../i18n.js';
-import { emptyText } from '../verdict.js';
+import { emptyText, verdictText } from '../verdict.js';
 import { noLoadSymbol } from '../help/advice.js';
 import { noteHeight } from '../schemsize.js';
 
@@ -345,6 +345,10 @@ function selectIds(H, ids, what) {
   H.toast(t('{liveCount} nesne seçildi — {what}. Listeye dönmek için TESISATDENETIM', { liveCount: live.length, what }));
 }
 
+/** Pencere başlığındaki genel sonuç: çizimle uyumsuz cetvelin (A.drift; ör. silinen güzergâhın boyu) sonucu "sorun bulunmadı" olamaz */
+export const auditVerdict = (A) => [A.total ? t('{total} bulgu', { total: A.total }) : '', A.uncheckedRows.length ? tn('{n} satır kontrol edilemedi', A.uncheckedRows.length) : ''].filter(Boolean).join(', ')
+  || (A.empty ? emptyText() : A.drift.length ? verdictText(null) : t('sorun bulunmadı'));
+
 async function auditDialog() {
   const H = getHost(), { h } = H;
   const doc = H.doc;
@@ -358,8 +362,6 @@ async function auditDialog() {
     ];
     const circ = (b, color) => row(`${b.virtual ? t('{pano} → {v} besleme', { pano: b.pano, v: b.no.slice(1) }) : b.no ? `${b.pano}/${b.no}` : b.pano}${b.desc ? ` ${b.desc}` : ''}: `, b.ids, b.virtual ? t('{v} panosu', { v: b.no.slice(1) }) : t('{pano}/{no} nesneleri', { pano: b.pano, no: b.no }),
       h('span', { style: `color:${color}` }, b.issues.length ? b.issues.map((i) => i.text).join('; ') : t('kontrol edilemedi')));
-    const nUnk = A.uncheckedRows.length;
-    const verdict = [A.total ? t('{total} bulgu', { total: A.total }) : '', nUnk ? tn('{n} satır kontrol edilemedi', nUnk) : ''].filter(Boolean).join(', ') || (A.empty ? emptyText() : t('sorun bulunmadı'));
     const un = A.unassigned;
     const sections = [
       ...section(t('Devreye atanmamış yük sembolleri'), un.ids.length ? 1 : 0,
@@ -400,7 +402,7 @@ async function auditDialog() {
       ...(A.uncheckedRows.length ? [h('div', { class: 'section-title', style: 'display:flex;gap:8px', 'data-audit': 'unchecked' }, h('span', {}, t('Kontrol edilemeyen devreler (eksik veri)')), h('span', { style: 'color:var(--unchecked)' }, `${A.uncheckedRows.length}`)),
         h('table', { class: 'count-table' }, h('tbody', {}, ...A.uncheckedRows.map((b) => circ(b, 'var(--unchecked)'))))] : []),
     ];
-    f.append(h('h2', {}, t('Tesisat denetimi — {v}', { v: verdict })),
+    f.append(h('h2', {}, t('Tesisat denetimi — {v}', { v: auditVerdict(A) })),
       h('div', { style: 'max-height:62vh;overflow:auto' }, ...sections),
       h('p', { class: 'note' }, t('Cetvel denetimi pano cetveliyle aynı hesaplardır ve cetveldeki değerlerle yapılır — cetvel çizimle güncel değilse önce güncelleyin. Ölçütler: Ib ≤ In ≤ Iz′ (IEC 60364-4-43, 433.1); Iz′ = Iz · kθ · kg (Iz: IEC 60364-5-52 Tablo B.52.2–B.52.5, yüklü iletken 1F: 2, 3F: 3; kθ: Tablo B.52.14; kg: Tablo B.52.17); %e ≤ pano %e sınırı; Σ%e ≤ proje Σ sınırı (girilmişse); otomatik kesme Zs·Ia ≤ U0 (IEC 60364-4-41, 411.4.4; Ia: IEC 60898-1 ani açma üst sınırı B 5·In, C 10·In, D 20·In; Ze girilmiş veya türetilmişse). %e sınırları, Ze ve döşeme koşulları panoda girilen proje değerleridir.')),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },

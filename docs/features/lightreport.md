@@ -36,7 +36,7 @@ Bu birim hesap sonucu yazmaz; yalnız diğer birimlerin sakladığı sonuçları
 
 ## Rapor bölümleri
 
-1. **Kapak** — proje bilgisi, hesap motoru, kapsam, uygunluk özeti (n ✓ / n ✗ / n kontrol edilemedi), kısa sorumluluk notu.
+1. **Kapak** — proje bilgisi, hesap motoru, kapsam, uygunluk özeti (n ✓ / n ✗ / n kontrol edilemedi); mahal, UGR, enerji, acil aydınlatma ya da fotometri kontrol edilemediyse, uygun değilse ya da eskiyse adıyla yazılır ve özet yeşil olmaz; kısa sorumluluk notu.
 2. **Proje, kullanılan motor ve kabuller** — motor ("yalnız doğrudan bileşen" ya da kayıtlı katkı varsa "doğrudan + dolaylı
    yaklaşım"), dolaylı bileşenin dahil olup olmadığı, mahal sonuçlarındaki MF değerleri, BAKIMFAKTORU açılımı (varsa), ızgara
    kuralı (kural tablosundaki katsayı / taban / üst sınır / madde metni), FOTOMETRİ ızgara aralığı ve çalışma düzlemi, kural

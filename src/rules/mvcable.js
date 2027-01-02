@@ -47,6 +47,8 @@ export function cableLoad(s, r, T = t) {
   const ok = !(IL > r.I + 1e-9), line = `${v1}: ${T('yük akımı')} ${a.IL} A ${ok ? '≤' : '>'} ${a.I} A`;
   // yalıtımın sınırından yüksek θmax ile bulunan kapasite "uygun" kanıtı değildir (aşım yine kesindir)
   if (ok && r.thetaMax > r.thetaIns + 1e-9) return { ok: null, invalid: true, line, text: T(N_('{line}; uygunluk kontrol edilemedi: girilen θmax = {a} °C, seçilen yalıtımın {b} °C sınırından yüksek (üretici belgesiyle doğrulayın)'), { line, a: n(r.thetaMax, 2), b: n(r.thetaIns, 2) }) };
+  // R20 boşken direnç ρ/S'dir, gerçeğinden küçüktür: bulunan kapasite üst sınırdır
+  if (ok && !(+s.cable?.R20 > 0)) return { ok: null, invalid: true, line, text: T(N_('{line}; uygunluk kontrol edilemedi: R20 girilmedi, akım kapasitesi gerçekte daha küçük olur'), { line }) };
   return ok ? { ok, line, text: line } : { ok, line, text: T('{v1}: yük akımı {IL} A > IEC 60287 sürekli akım {I} A ({v2})', a) };
 }
 

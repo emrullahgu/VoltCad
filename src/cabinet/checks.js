@@ -19,6 +19,17 @@ const r1 = (v) => Math.round(v * 10) / 10;
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
+/**
+ * Ek cihaz adedi: {n, ok}. Kesirli, sıfır, eksi, yazı ya da 200'den büyük adet sessizce yuvarlanmaz: ok false (src/cabinet.js bulgu yazar),
+ * yerleşim ve kayıp en yakın büyük tam sayıyla sürer. Hiç yazılmamış adet 1'dir.
+ */
+export function extraQty(x) {
+  const bos = x?.qty == null || x.qty === '', q = bos ? 1 : num(x.qty), n = Math.max(1, Math.min(EXTRA_MAX, Math.ceil(isFinite(q) ? q : 1)));
+  return { n, ok: q === n };
+}
+/** Bir ek cihaz satırının en çok adedi (pano yerleşiminin olabilirlik sınırı) */
+export const EXTRA_MAX = 200;
+
 /** Varsayılanlar (proje kabulü; arayüzden ve pano ayarlarından değiştirilir) */
 export const CHECK_DEFAULTS = Object.freeze({
   plateOffset: 20, // muhafaza arka iç yüzü → plaka yüzeyi (mm)
@@ -238,7 +249,7 @@ export function extraLossRows(extra, lookup = () => null) {
     const man = num(x.Pv, NaN);
     const P = isFinite(man) && man >= 0 ? man : fromRec?.P;
     if (P == null) return;
-    const qty = Math.max(1, Math.min(200, Math.round(num(x.qty, 1))));
+    const qty = extraQty(x).n;
     const src = isFinite(man) && man >= 0 ? 'elle' : `katalog ${rec.id} (${fromRec.basis})`;
     for (let q = 0; q < qty; q++) {
       const tag = x.tag ? `${x.tag}${qty > 1 ? '.' + (q + 1) : ''}` : `-K${i + 1}${qty > 1 ? '.' + (q + 1) : ''}`;
@@ -258,7 +269,7 @@ export function lossExtras(cab, schem, lookup = () => null) {
   const own = Array.isArray(cab?.extra) ? cab.extra : [], out = extraLossRows(own, lookup), have = new Set(out.map((x) => x.key.split(':')[1]));
   own.forEach((x, i) => {
     if (have.has(String(i))) return;
-    const qty = Math.max(1, Math.min(200, Math.round(num(x.qty, 1)))); // kaybı bilinenlerle aynı: her cihaz ayrı satır (tek satıra yazılan kayıp bütün adedin sayılmasın)
+    const qty = extraQty(x).n; // kaybı bilinenlerle aynı: her cihaz ayrı satır (tek satıra yazılan kayıp bütün adedin sayılmasın)
     for (let q = 0; q < qty; q++) out.push({ key: `e:${i}:${q}`, tag: x.tag || '', label: `${x.tag || `-K${i + 1}`}${qty > 1 ? '.' + (q + 1) : ''} ${x.name || t('Ek cihaz')}`, eksik: true });
   });
   if (!schem || cab?.settings?.schem === false) return out;

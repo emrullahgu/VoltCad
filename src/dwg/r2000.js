@@ -50,6 +50,8 @@ export const DWG_MSG_TEMPLATES = [
   N_('DWG\'ye yazılamayan çizim verisi: {list}'),
   N_('{n} nesne ya da katmanın gerçek rengi R2000\'de yok; en yakın renk indeksi yazıldı'), // r2000loss.js
   N_('{n} nesnenin saydamlığı R2000\'de yok; yazılmadı'), // r2000loss.js
+  N_('{n} katmanın saydamlığı R2000\'de yok; yazılmadı'), // r2000loss.js
+  N_('{n} bölge (REGION) kapalı polyline olarak yazıldı'), // r2000loss.js
   N_('{n} MTEXT\'in arka planı R2000\'de yok; yazılmadı'), // r2000loss.js
   N_('{n} 3DFACE\'in gizli kenar bilgisi yazılamadı (bütün kenarlar görünür)'), // r2000loss.js
 ];

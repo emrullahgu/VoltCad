@@ -1,0 +1,11 @@
+{
+  "{n} katmanın saydamlığı R2000'de yok; yazılmadı": "The transparency of {n} layers does not exist in R2000; it was not written",
+  "{n} bölge (REGION) kapalı polyline olarak yazıldı": "{n} regions (REGION) were written as closed polylines",
+  "Mahaller": "Spaces",
+  "Eski sürümün kaydı, güncelliği bilinmiyor": "Record from an older version; it is not known whether it is up to date",
+  "Rapora alınmayan mahaller (kullanıcı ayarı): {list}": "Spaces left out of the report (user setting): {list}",
+  "Noktalar farklı yükseklikte (Z {a} … {b}): alan ve çevre plandaki izdüşümündür": "The points are at different heights (Z {a} … {b}): area and perimeter are those of the projection in plan",
+  "R20 girilmedi, %e ≥ {v}; gerçekte daha büyük olur": "R20 not entered, %e ≥ {v}; the actual value is higher",
+  "{line}; uygunluk kontrol edilemedi: R20 girilmedi, akım kapasitesi gerçekte daha küçük olur": "{line}; compliance could not be checked: R20 not entered, the actual current-carrying capacity is lower",
+  "yalnız iç hava sıcaklığı; standarda göre hesapla doğrulama sayılmaz: {v}": "internal air temperature only; does not count as verification by calculation to the standard: {v}"
+}

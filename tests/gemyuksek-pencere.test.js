@@ -6,9 +6,9 @@ import { setup, openTab, settle } from './_diyalog.js';
 import { newPanel } from '../src/panel.js';
 import { setHost, registry } from '../src/ext-api.js';
 import { commitNet, netOf } from '../src/ext/netmodel.js';
-import '../src/ext/loadflow.js'; import '../src/ext/motorstart.js'; import '../src/ext/motordyn.js'; import '../src/ext/harmflow.js'; import '../src/ext/unbal.js';
+import '../src/ext/gridconn.js'; import '../src/ext/arcflash.js'; import '../src/ext/loadflow.js'; import '../src/ext/motorstart.js'; import '../src/ext/motordyn.js'; import '../src/ext/harmflow.js'; import '../src/ext/unbal.js';
 
-const TABS = ['loadflow', 'motorstart', 'motordyn', 'flicker', 'harmflow', 'unbal'];
+const TABS = ['loadflow', 'motorstart', 'motordyn', 'flicker', 'harmflow', 'unbal', 'gridconn', 'arc'];
 const pano = () => Object.assign(newPanel(), { name: 'ADP', U: 400, U1: 230, circuits: [{ no: '1', desc: 'Pompa', kind: 'motor', phase: '3F', P: 11, cos: 0.85, eta: 0.9, kst: 7, L: 30, S: 6, mat: 'Cu', In: 32, curve: 'D', cable: 'NYY 4x6' }] });
 const eski = (el) => el.querySelectorAll('div').filter((d) => d.getAttribute?.('data-stale') === '1' || d.attrs?.['data-stale'] === '1').length;
 function kur() {
@@ -33,6 +33,23 @@ for (const key of TABS) test(`${key}: ağ modeli değişince, geri alınca ve ce
   el = await openTab(key); doc.redo(); await settle(); assert.equal(eski(el), 1, 'yinele');
   el = await openTab(key); host.project().list[0].circuits[0].P = 15; registry.rulesProject(); await settle(); assert.equal(eski(el), 1, 'cetvel');
   el = await openTab(key); doc.commit('sembol', [{ id: 's1', before: null, after: { type: 'INSERT', name: 'X', layer: '0', insertionPoint: { x: 0, y: 0, z: 0 } } }]); await settle(); assert.equal(eski(el), 1, 'yük sembolü');
+  // mimari blok (kapı) etüdü eskitmez; içinde elektrik sembolü ya da PANO / DEVRE / GUC özniteliği olan blok eskitir
+  const ekle = async (id, name, o = {}) => { el = await openTab(key); doc.commit('blok', [{ id, before: null, after: { type: 'INSERT', name, layer: '0', insertionPoint: { x: 0, y: 0, z: 0 }, ...o } }]); await settle(); return eski(el); };
+  doc.blocks.set('KAPI', { name: 'KAPI', basePoint: { x: 0, y: 0 }, entities: [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 0 } }] });
+  doc.blocks.set('ODA', { name: 'ODA', basePoint: { x: 0, y: 0 }, entities: [{ type: 'INSERT', layer: '0', name: 'PRIZ', insertionPoint: { x: 0, y: 0 }, attribs: [{ tag: 'GUC', text: '300' }] }] });
+  assert.equal(await ekle('k1', 'KAPI'), 0, 'kapı bloğu'); doc.undo(); await settle(); assert.equal(eski(el), 0, 'kapıyı geri al');
+  assert.equal(await ekle('k2', 'KAPI', { attribs: [{ tag: 'DEVRE', text: '1' }] }), 1, 'öznitelikli blok'); assert.equal(await ekle('k3', 'ODA'), 1, 'içinde sembol olan blok');
+});
+
+test('GESBAGLANTI ve ARKPARLAMA: kendi ayarı ve kısa devre ayarı değişince eski yazar; uyarı sekmenin kendi düğmesini söyler', async () => {
+  for (const [key, ayar, dugme] of [['gridconn', 'gridconn', 'Yeniden hesapla'], ['arc', 'arcflash', 'Yenile']]) {
+    const { host, doc } = kur(); let el = await openTab(key); assert.equal(eski(el), 0);
+    doc.sc2 = { Tk: 3 }; registry.rulesProject(); await settle(); assert.equal(eski(el), 1, `${key}: kısa devre ayarı`);
+    el = await openTab(key); (host.project().ext ||= {}).tcc = { devices: [{ id: 'x' }] }; registry.rulesProject(); await settle(); assert.equal(eski(el), key === 'arc' ? 1 : 0, 'TCC cihazı yalnız ark hesabının girdisidir');
+    el = await openTab(key); (host.project().ext[ayar] ||= {})[key === 'arc' ? 'settings' : 'minLoad'] = key === 'arc' ? { thresholdCal: 3 } : 7; registry.rulesProject(); await settle();
+    assert.equal(eski(el), 1, `${key}: kendi ayarı`); assert.ok(el.textContent.includes(`"${dugme}" düğmesine`));
+    assert.ok(el.querySelectorAll('button').some((b) => b.textContent === dugme), 'düğme sekmede var');
+  }
 });
 
 test('başka etüt sekmesinin ilk açılışı ve "rapora ekle" seçimi sonucu eskitmez; o sekmedeki ayar değişikliği eskitir', async () => {
@@ -46,7 +63,7 @@ test('başka etüt sekmesinin ilk açılışı ve "rapora ekle" seçimi sonucu e
 });
 
 test('dosya açılınca motor kalkışı, dinamik kalkış ve flicker sekmesi önceki projeye bağlı kalmaz', async () => {
-  for (const key of ['motorstart', 'motordyn', 'flicker']) {
+  for (const key of ['motorstart', 'motordyn', 'flicker', 'gridconn', 'arc']) {
     const { host, yukle } = kur(), el = await openTab(key), once = el.firstChild;
     host.setProject({ list: [Object.assign(pano(), { name: 'YENI' })], cur: 0, source: null, ext: {} });
     yukle(); await new Promise((r) => setTimeout(r, 80));

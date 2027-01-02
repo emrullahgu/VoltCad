@@ -1,0 +1,11 @@
+{
+  "{n} katmanın saydamlığı R2000'de yok; yazılmadı": "R2000 不支持 {n} 个图层的透明度；未写入",
+  "{n} bölge (REGION) kapalı polyline olarak yazıldı": "{n} 个面域（REGION）已写为闭合多段线",
+  "Mahaller": "空间",
+  "Eski sürümün kaydı, güncelliği bilinmiyor": "旧版本的记录，无法确定是否为最新",
+  "Rapora alınmayan mahaller (kullanıcı ayarı): {list}": "未列入报告的空间（用户设置）：{list}",
+  "Noktalar farklı yükseklikte (Z {a} … {b}): alan ve çevre plandaki izdüşümündür": "各点高度不同（Z {a} … {b}）：面积和周长为平面投影值",
+  "R20 girilmedi, %e ≥ {v}; gerçekte daha büyük olur": "未输入 R20，%e ≥ {v}；实际值更大",
+  "{line}; uygunluk kontrol edilemedi: R20 girilmedi, akım kapasitesi gerçekte daha küçük olur": "{line}；无法检查是否合格：未输入 R20，实际载流量会更小",
+  "yalnız iç hava sıcaklığı; standarda göre hesapla doğrulama sayılmaz: {v}": "仅内部空气温度；不视为按标准进行的计算验证：{v}"
+}

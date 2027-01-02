@@ -9,12 +9,12 @@ import {
   registerCommand, registerAction, registerMenuItem, registerReportSection, registerReportSource, getHost, extData, registry, lightEnergy,
 } from '../ext-api.js';
 import { registerExtBlank } from '../extblank.js';
-import { assembleModel, buildLightReport, reportSection, complianceRows, profileTable, roomResult, mark, fmt, RESPONSIBILITY } from '../light/lightreport.js';
+import { assembleModel, buildLightReport, reportSection, complianceRows, profileTable, roomResult, coverResult, mark, fmt, RESPONSIBILITY } from '../light/lightreport.js';
 import { DEFAULT_RULES_JSON } from '../light/calcsurf.js';
 import { unpackField, PALETTE_LABELS } from '../light/falsecolor.js';
 import { summaryLine, toFindings, disclaimerOut } from '../light/emergency.js';
 import { _internal as LC } from './lightcalc.js';
-import { currentLast as emLast } from './emergency.js';
+import { currentLast as emLast, docState as emState } from './emergency.js';
 import { staleLabels } from './lightauto.js';
 import { checkedRecords } from './outdoor.js';
 import { registerPack, getPack } from '../rules.js';
@@ -77,15 +77,16 @@ function drawingLums(doc) {
 /** Acil aydınlatma denetimi: güncel çizimle yeniden çalıştırılmış son sonuç; yoksa etiketli nesne varsa ilk kez çalıştırılır */
 function emergencyData(doc) {
   let last = null;
-  try { last = emLast(doc); } catch { last = null; }
+  try { last = emLast(doc); } catch (err) { return { results: [], lines: [], findings: [], error: err.message }; } // denetim hata verdi: bölüm sessizce düşmez
   if (!last?.results) return null;
+  const stale = !last.results.length && !!emState(doc).last?.results?.length; // denetlenen nesneler silinmiş
   const lines = [];
   for (const r of last.results) { const t = summaryLine(r); if (t) lines.push({ text: t, ok: r.ok ?? null }); }
   for (const r of last.results.filter((x) => x.kind === 'emphasis')) lines.push({ text: `${r.point?.labelOut || r.point?.label || tOut('Vurgu noktası')}: ${(r.checks || []).map((c) => `${c.labelOut ?? c.label} ${fmt(c.value, 2)} (${c.op} ${fmt(c.limit, 1)})`).join(' · ')}`, ok: r.ok ?? null });
   for (const r of last.results.filter((x) => x.kind === 'signs')) lines.push({ text: tnOut('Güvenlik işareti kapsamı {label}: {covered}/{n} yol noktası görüş mesafesinde', r.total, { label: r.label || '', covered: r.covered }), ok: r.ok ?? null });
   for (const r of last.results.filter((x) => x.kind === 'duration')) lines.push({ text: tOut('Tip {typeId}: anma süresi {value} dk (gerekli ≥ {required} dk)', { typeId: r.typeId, value: r.value ?? '—', required: r.required }), ok: r.missing ? null : !!r.ok });
   // rapora yazılır: bulgular ve dipnot belgenin çıktı dilinde (son analiz arayüz dilinde üretilmiş olabilir)
-  return { ...last, issues: (last.issues || []).map((x) => toOut(x)), findings: toFindings(last.results, { out: true }), lines, disclaimer: disclaimerOut() };
+  return { ...last, stale, issues: (last.issues || []).map((x) => toOut(x)), findings: toFindings(last.results, { out: true }), lines, disclaimer: disclaimerOut() };
 }
 /** Bakım faktörü son açılımı (BAKIMFAKTORU; rapora alınması kapalıysa yok) */
 function maintData(ext) { const s = ext.maint; return s?.last && s.report !== false ? s.last : null; }
@@ -160,6 +161,8 @@ registerAction('lightreport', (ed, app) => {
     const roomsBox = h('div', {});
     const msg = h('div', { class: 'result' });
     let M = null;
+    /** Kapaktaki genel sonuçla aynı satırlar */
+    const coverNodes = () => { const C = coverResult(M, t); return [...C.bad.map((s) => h('div', { class: 'bad' }, '✗ ' + s)), ...C.unk.map((s) => h('div', { style: 'color:var(--unchecked)' }, '? ' + s))]; };
     function refresh() {
       try { M = currentModel(H); } catch (err) { M = null; msg.replaceChildren(h('div', { class: 'bad' }, err.message)); return; }
       const cfgOf = (name) => (own(S.rooms, name) ? S.rooms[name] : (S.rooms[name] = Object.create(null)));
@@ -183,7 +186,7 @@ registerAction('lightreport', (ed, app) => {
         rows.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[tc('aydınlatma', 'Mahal'), t('Kaynak'), 'Em lx', t('Profil'), 'Em ≥', 'Uo ≥', 'UGR ≤', 'Ra ≥', t('Alma'), ''].map((x) => h('th', {}, x))), ...rows)
           : h('div', { class: 'muted' }, t('Henüz sonuç yok — FOTOMETRİ ("Çizime yaz ve rapora kaydet") ya da YUZEYHESAP ile hesap yapın.')),
         h('div', { class: 'muted' }, t('Boş alanlar profilden (AYDKURAL kural tablosu; UGRL / Ra alanları profile eklenebilir) ya da görev alanı tanımından alınır. UGR değeri aynı adlı UGRNOKTA sonucundan gelir.')));
-      msg.replaceChildren(h('div', {}, t('{types} · {rooms} · {ok} ✓ / {bad} ✗{emergency} · motor: {engineLabel}', { types: tn('{n} armatür tipi', M.types.length), rooms: tn('{n} mahal', M.rooms.length), ok: M.rooms.filter((R) => R.ok === true).length, bad: M.rooms.filter((R) => roomResult(R) === false).length, emergency: M.emergency ? t(' · acil denetimi var') : '', engineLabel: M.engineLabel })),
+      msg.replaceChildren(h('div', {}, t('{types} · {rooms} · {ok} ✓ / {bad} ✗{emergency} · motor: {engineLabel}', { types: tn('{n} armatür tipi', M.types.length), rooms: tn('{n} mahal', M.rooms.length), ok: M.rooms.filter((R) => R.ok === true).length, bad: M.rooms.filter((R) => roomResult(R) === false).length, emergency: M.emergency ? t(' · acil denetimi var') : '', engineLabel: M.engineLabel })), ...coverNodes(),
         ...M.warnings.slice(0, 5).map((w) => h('div', { class: 'bad' }, '⚠ ' + w)));
     }
     const make = async () => {

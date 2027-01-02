@@ -32,6 +32,11 @@ export function distanceInfo(a, b, rot = 0) {
 
 /** Uçların kotu farklı: plandaki uzunluğun yanına yazılır (metraj ve ÖZELLİKLER eğik uzunluğu sayar) */
 export const slopeText = (dz, len, f) => t('ΔZ {dz}   eğik uzunluk {len}', { dz: f(dz), len: f(len) });
+/** Alan noktalarının kotu farklıysa sonucun yanına yazılır (alan plandaki izdüşümündür); aynıysa ''. zs: kotlar, bilinmeyen null */
+export function areaZText(zs, f) {
+  const z = zs.filter((v) => v != null), a = Math.min(...z), b = Math.max(...z);
+  return b - a > 1e-9 * (1 + Math.abs(a) + Math.abs(b)) ? t('Noktalar farklı yükseklikte (Z {a} … {b}): alan ve çevre plandaki izdüşümündür', { a: f(a), b: f(b) }) : '';
+}
 /** Nokta dizisinin toplam uzunluğu (çoklu nokta) */
 export function pathLength(pts, closed = false) {
   let s = 0;

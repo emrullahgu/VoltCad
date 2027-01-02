@@ -1,0 +1,11 @@
+{
+  "{n} katmanın saydamlığı R2000'de yok; yazılmadı": "Format R2000 nie obsługuje przezroczystości {n} warstw; nie zapisano jej",
+  "{n} bölge (REGION) kapalı polyline olarak yazıldı": "Liczba regionów (REGION) zapisanych jako zamknięte polilinie: {n}",
+  "Mahaller": "Pomieszczenia",
+  "Eski sürümün kaydı, güncelliği bilinmiyor": "Zapis ze starszej wersji, nie wiadomo, czy jest aktualny",
+  "Rapora alınmayan mahaller (kullanıcı ayarı): {list}": "Pomieszczenia nieujęte w raporcie (ustawienie użytkownika): {list}",
+  "Noktalar farklı yükseklikte (Z {a} … {b}): alan ve çevre plandaki izdüşümündür": "Punkty leżą na różnych wysokościach (Z {a} … {b}): pole i obwód dotyczą rzutu na płaszczyznę planu",
+  "R20 girilmedi, %e ≥ {v}; gerçekte daha büyük olur": "Nie podano R20, %e ≥ {v}; rzeczywista wartość jest większa",
+  "{line}; uygunluk kontrol edilemedi: R20 girilmedi, akım kapasitesi gerçekte daha küçük olur": "{line}; zgodności nie można sprawdzić: nie podano R20, rzeczywista obciążalność prądowa jest mniejsza",
+  "yalnız iç hava sıcaklığı; standarda göre hesapla doğrulama sayılmaz: {v}": "tylko temperatura powietrza wewnątrz; nie stanowi weryfikacji obliczeniowej według normy: {v}"
+}

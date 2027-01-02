@@ -3,6 +3,7 @@
 import { registerInit, onActiveDoc, getHost } from '../ext-api.js';
 import { resultWatch } from '../resultwatch.js';
 import { t, tn, getLang, getOutLang } from '../i18n.js';
+import { symbolInfo, ATTR_TAGS } from '../electrical.js';
 
 const docIds = new WeakMap();
 let docSeq = 0;
@@ -32,21 +33,32 @@ export function lazyRows(h, items, row, { step = ROW_STEP } = {}) {
   return { body, scroll: (e) => { const s = e.currentTarget; if (tail && s.scrollTop + s.clientHeight > s.scrollHeight - 300) more(); } };
 }
 
-const hasInsert = (op) => (op?.changes || []).some((c) => (c.before || c.after)?.type === 'INSERT') || (op?.ops || []).some(hasInsert);
+/** Blok elektrik sembolü mü: bilinen sembol, PANO / DEVRE / GUC özniteliği ya da içinde böyle bir blok. Tanımı bulunmayan blok bilinmediği için sayılır */
+function isElectrical(e, blocks, seen = new Set()) {
+  if (e?.type !== 'INSERT') return false;
+  if (symbolInfo(e.name) || (e.attribs || []).some((a) => ATTR_TAGS.includes(a.tag))) return true;
+  if (seen.has(e.name)) return false;
+  seen.add(e.name);
+  const b = blocks?.get?.(e.name);
+  return !b || (b.entities || []).some((x) => (x.type === 'ATTDEF' ? ATTR_TAGS.includes(x.tag) : isElectrical(x, blocks, seen)));
+}
+/** Çizim adımı elektrik sembolüne dokunuyor mu (kapı, mobilya gibi mimari blok etüdü eskitmez) */
+const hasSymbol = (op, blocks) => (op?.changes || []).some((c) => isElectrical(c.before, blocks) || isElectrical(c.after, blocks)) || (op?.ops || []).some((o) => hasSymbol(o, blocks));
 /**
  * Açık sekmedeki sonucun hesaplandığı ağ, cetvel ya da ayar değişince (geri al / yinele dahil) sekmenin başına "eski" uyarısı koyar. Etüt
  * kendiliğinden yinelenmez: büyük projede uzun sürer. Çizim adımı yalnız yük sembolüne dokunursa sayılır.
  * @param {() => object[]} settings etüdün okuduğu, varsayılanla tamamlanmış ayarlar: ilk kez açılan başka bir sekmenin yazdığı varsayılanlar ve
  *   "rapora ekle" seçimi (report) sonucu değiştirmez
+ * @param {{button?: string}} [o] button: sekmeyi yeniden hesaplayan düğmenin adı
  * @returns {(el: HTMLElement) => void} sekme çizildikten sonra çağrılır
  */
-export function staleMark(settings) {
+export function staleMark(settings, { button = t('Yeniden hesapla') } = {}) {
   let el = null;
   const doc = () => getHost()?.modelDoc || getHost()?.doc || null;
   const sig = () => { const P = getHost()?.project?.(); try { return JSON.stringify([P?.list, P?.source, doc()?.net ?? null, settings(), P?.ext?.demand ?? null, P?.ext?.catalog?.items ?? null], (k, v) => (k === 'report' ? undefined : v)); } catch { return ''; } };
   const watch = resultWatch(() => {
-    if (el?.firstChild) el.prepend(getHost().h('div', { class: 'bad', style: 'font-weight:700;margin-bottom:6px', 'data-stale': '1' }, t('Bu sonuç eski: ağ modeli, pano cetveli ya da ayarlar hesaptan sonra değişti. "{button}" düğmesine basın.', { button: t('Yeniden hesapla') })));
-  }, () => null, { uses: hasInsert, sig });
+    if (el?.firstChild) el.prepend(getHost().h('div', { class: 'bad', style: 'font-weight:700;margin-bottom:6px', 'data-stale': '1' }, t('Bu sonuç eski: ağ modeli, pano cetveli ya da ayarlar hesaptan sonra değişti. "{button}" düğmesine basın.', { button })));
+  }, () => null, { uses: (op) => hasSymbol(op, doc()?.blocks), sig });
   return (x) => { el = x; watch.arm(doc()); };
 }
 

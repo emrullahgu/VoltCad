@@ -8,9 +8,9 @@
 // y yukarı. Standart metni gömülmez; yalnız bağıntılar, madde/tablo numaraları ve kendi sözlerimizle açıklamalar verilir.
 // Dağıtılan jenerik ölçüler "tipik" diye işaretlidir ve hiçbir üreticinin verisi değildir — gerçek ölçüler kullanıcı
 // tarafından katalog içe aktarmayla (src/catalog-import.js) girilir.
-import { advice, busFinding, thermalAnalysis, fillDefaults as thermalDefaults } from './thermal.js';
+import { advice, airOnlyText, busFinding, thermalAnalysis, fillDefaults as thermalDefaults } from './thermal.js';
 // d3c/cabcheck: 2,5B çakışma, ısıl entegrasyon girdileri ve bulgu kodları (bu iki modül cabinet.js'i içe aktarmaz)
-import { modelFromAnalysis, collisions25d, deviceHeights, lossExtras, heatDensity } from './cabinet/checks.js';
+import { modelFromAnalysis, collisions25d, deviceHeights, lossExtras, heatDensity, extraQty, EXTRA_MAX } from './cabinet/checks.js';
 import { CABCHECK_CODES } from './rules/cabinet.js';
 import { t, tOut, tcOut, numLocale, getOutLang, decimalSep, tn } from './i18n.js';
 import { alanDenetimi } from './karar.js';
@@ -374,7 +374,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
     const rec = fromRec(x.catalogId);
     const count = pos(x.modules);
     const g = rec || (count ? dinDev(count) : { w: pos(x.W) ?? 35, h: pos(x.H) ?? DIN_H, d: pos(x.D) ?? DIN_D, modules: null, mount: x.mount === 'plate' ? 'plate' : 'rail', src: 'elle' });
-    const qty = Math.max(1, Math.min(200, Math.round(num(x.qty, 1))));
+    const qty = extraQty(x).n;
     for (let q = 0; q < qty; q++) add({ key: `e:${i}:${q}`, tag: x.tag ? `${x.tag}${qty > 1 ? '.' + (q + 1) : ''}` : `${freeTag(`-K${i + 1}`)}${qty > 1 ? '.' + (q + 1) : ''}`, label: x.name || tOut('Ek cihaz'), group: `E:${i}`, kind: 'OTHER', In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
   });
   return out;
@@ -765,6 +765,7 @@ export function cabinetInputErrors(cab, rating = null) {
     ['PANO.YEDEK', s.reserve, t('Ray yedek payı'), 0, 0.9], ['PANO.YERLESIM', s.groupGap, t('Gruplar arası boşluk [mm]'), 0, 1e4], ['PANO.YERLESIM', s.rows, t('En çok ray sayısı'), 0, 1000, { bos: true }],
     ['PANO.KANAL', s.fillWarn, t('Kanal doluluk uyarı / sınır'), 0, 1], ['PANO.KANAL', s.fillMax, t('Kanal doluluk sınırı'), 0, 1],
     ['PANO.DERINLIK', s.plateOffset, t('Plaka ofseti [mm]'), 0, 5000], ['PANO.DERINLIK', s.doorGap, t('Kapı boşluğu [mm]'), 0, 5000], ['PANO.DERINLIK', s.doorDevGap, t('Kapı cihazı boşluğu [mm]'), 0, 5000],
+    ...(cab.extra || []).filter((x) => !extraQty(x).ok).map((x) => ['PANO.YERLESIM', x.qty, `${x.tag || x.name || '?'}, ${t('Adet')}`, 1, EXTRA_MAX, { tam: true }]),
     ...(cab.door || []).map((x) => ['PANO.DERINLIK', x.D, `${x.tag || x.name || '?'}, ${t('D (içeri)')}`, 0, 5000, { acik: true }]),
     ...(rating ? [['PANO.INA', rating.InA, 'InA [A]', 0, 1e5, bos], ['PANO.INA', rating.busIn, t('Ana bara anma akımı [A]'), 0, 1e5, bos], ['PANO.INA', rating.rdf, t('RDF elle'), 0, 1, bos],
       ['PANO.ICW', rating.Icw, 'Icw [kA]', 0, 1000, bos], ...(+rating.Icw > 0 ? [['PANO.ICW', rating.tcw, 'tcw [s]', 0, 60, { acik: true }]] : []), ['PANO.ICW', rating.Ipk, 'Ipk [kA]', 0, 1000, bos], ['PANO.ICW', rating.Icc, 'Icc [kA]', 0, 1000, bos]] : []),
@@ -1039,7 +1040,7 @@ export function summaryLines(A) {
   if (R?.InA) out.push(`Σ Inc·RDF = ${fmtNOut(R.sumMax, 1)} A ${R.okInA == null ? '?' : R.okInA ? '≤' : '>'} InA = ${fmtNOut(R.InA, 0)} A (RDF ${fmtNOut(R.rdfDist, 2)})`);
   if (R?.IkA) out.push(`Ik3 ${R.ikMin ? '≥' : R.ikTop ? '≤' : '='} ${fmtNOut(R.IkA, 2)} kA${R.Icw ? `, Icw = ${fmtNOut(R.Icw, 1)} kA` : ''}${R.ip ? `, ip ≈ ${fmtNOut(R.ip, 1)} kA` : ''}${R.Ipk ? `, Ipk = ${fmtNOut(R.Ipk, 1)} kA` : ''}`);
   else if (R?.IkLow) out.push(tOut('Kısa devre dayanımı: {v}', { v: R.okIcw === false || R.okIcc === false ? tOut('UYGUN DEĞİL') : tOut('KONTROL EDİLEMEDİ') }) + ` — Ik3 ?, Ik ≥ U0/Ze = ${fmtNOut(R.IkLow, 2)} kA${R.Icw ? `, Icw = ${fmtNOut(R.Icw, 1)} kA` : ''}${R.Icc ? `, Icc = ${fmtNOut(R.Icc, 1)} kA` : ''}`);
-  if (A.thermal?.ok) out.push(tOut('IEC TR 60890: P = {p} W, T({level}h) = {tdev} °C (sınır {tlim} °C)', { p: fmtNOut(A.thermal.r.P, 0), level: A.thermal.r.level.replace('.', decimalSep(getOutLang())), tdev: fmtNOut(A.thermal.r.Tdev, 1), tlim: fmtNOut(A.thermal.r.Tlim, 0) }) + (A.thermal.r.okDev == null ? ` — ${tOut('KONTROL EDİLEMEDİ')}` : ''));
+  if (A.thermal?.ok) out.push(tOut('IEC TR 60890: P = {p} W, T({level}h) = {tdev} °C (sınır {tlim} °C)', { p: fmtNOut(A.thermal.r.P, 0), level: A.thermal.r.level.replace('.', decimalSep(getOutLang())), tdev: fmtNOut(A.thermal.r.Tdev, 1), tlim: fmtNOut(A.thermal.r.Tlim, 0) }) + (A.thermal.r.okDev == null ? ` — ${tOut('KONTROL EDİLEMEDİ')}` : airOnlyText(A.thermal.r)));
   return out;
 }
 

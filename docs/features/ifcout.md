@@ -343,7 +343,7 @@ IFCVER kaydettikten sonra dosyayı üç yoldan yeniden açar:
 - **Şema denetimi.** Varlık ve öznitelik sıraları IFC4 ADD2 TC1 tanımlarına göre yazıldı. WHERE kurallarının tamamı denetlenmedi. `ifcopenshell.validate` betikte koşulur (§7.2).
 - **Tek kat.** Çizim tek bir IfcBuildingStorey'e yazılır. Çok katlı projede her kat ayrı çizimden ayrı dışa aktarılır; kat adı ve kotu ayarlardan verilir. Aynı belgeden ikinci bir kat için GUID'ler aynı UID'lerden türeyeceğinden aynı çizim iki farklı kat olarak dışa aktarılmamalıdır.
 - **Geometri.** Semboller yer tutucu kutulardır. Armatürün gerçek biçimi (L3D / GLDF) yazılmaz. Blok içine gömülü semboller (ör. dizi blokları) açılmaz.
-- **Kablolar.** Yalnız planda çizilmiş linye güzergâhları kablo olur. Pano besleme kabloları ve TAVA3B güzergâhları (tava içi) ayrı kablo nesnesi olarak yazılmaz; boyları cetvelde kalır.
+- **Kablolar.** Yalnız planda çizilmiş linye güzergâhları kablo olur. Pano besleme kabloları ve TAVA3B güzergâhları (tava içi) ayrı kablo nesnesi olarak yazılmaz; boyları cetvelde kalır. Bara kanalıyla beslenen devrenin güzergâhı bara kanalının adıyla yazılır; önceki kablonun adı, kesiti ve kataloğu yazılmaz.
 - **Koruma cihazları.** Cihazlar cetvelin modelinden gelir: devre başına MCB + isteğe bağlı KAK. RCBO / MCCB ayrımı katalog kimliğindedir (`Reference`, `KatalogKimligi`), PredefinedType'ta değildir.
 - **Değerler.** Prizlerin anma akımı / gerilimi ve kutu ölçüleri PROJE KABULÜdür. Gerçek ürün verisi kataloğa kullanıcı tarafından girilir.
 - **Gizlilik ve veri.** Ağ erişimi yoktur. Örnek IDS ve örnek çizim kurgusaldır. Üretici verisi, buildingSMART şeması ya da üçüncü taraf kitaplığı içerilmez.

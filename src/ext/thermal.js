@@ -2,7 +2,7 @@
 // elektrik hesap raporu bölümü. Hesap mantığı src/thermal.js içindedir (DOM'suz, test edilir).
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, extPart, getHost } from '../ext-api.js';
 import { registerExtBlank } from '../extblank.js';
-import { thermalAnalysis, calcSteps, advice, busReason, busFinding, fillDefaults, ARRANGEMENTS, BAR_SIZES, REFS, DEFAULTS } from '../thermal.js';
+import { thermalAnalysis, calcSteps, advice, airOnlyText, busReason, busFinding, fillDefaults, ARRANGEMENTS, BAR_SIZES, REFS, DEFAULTS } from '../thermal.js';
 import { computeProject, computePanel } from '../panel.js';
 import { round } from '../report-round.js';
 import { lookup as catLookup } from './catalog.js'; // d3c/cabcheck: katalog Pv ısıl hesaba otomatik girer
@@ -211,7 +211,7 @@ function resultNodes(a) {
     out.push(h('div', {}, `${s.sym} = `, h('b', {}, `${fmt(s.v, s.dg)}${s.unit ? ' ' + s.unit : ''}`), h('span', { style: 'color:var(--muted);font-size:11px' }, `   ${s.formula}`)));
   }
   out.push(h('div', { style: 'margin-top:8px;font-weight:700' }, t('Kontrol ve öneriler')));
-  advice(r).forEach((tt, i) => out.push(h('div', {}, i === 0 ? h('span', r.okDev == null ? { style: 'color:var(--unchecked)' } : { class: r.okDev ? 'ok' : 'bad' }, tt) : '• ' + tt)));
+  advice(r).forEach((tt, i) => out.push(h('div', {}, i === 0 ? h('span', r.okDev == null || airOnlyText(r) ? { style: 'color:var(--unchecked)' } : { class: r.okDev ? 'ok' : 'bad' }, tt) : '• ' + tt)));
   if (a.bus) out.push(...busNodes(a.bus, r));
   for (const tt of a.warnings) out.push(h('div', { style: WARN }, '⚠ ' + tt));
   return out;
@@ -289,8 +289,9 @@ export function reportSection(D, ctx = {}) {
       rows.push([x.sym, x.formula, `${f(x.v, x.dg)}${x.unit ? ' ' + x.unit : ''}`]);
     }
     D.table([{ t: tOut('Büyüklük'), w: 18 }, { t: tOut('Bağıntı / kaynak'), w: 62 }, { t: tOut('Değer'), w: 20, align: 'right' }], rows, { pt: 7.2, zebra: false });
-    advice(r).forEach((tt, i) => D.para(i === 0 ? tt : '• ' + tt, i === 0 ? 9 : 8.2, { bold: i === 0, color: i === 0 ? (r.okDev == null ? WARNC : r.okDev ? OK : BAD) : null, gap: 0.5 }));
+    advice(r).forEach((tt, i) => D.para(i === 0 ? tt : '• ' + tt, i === 0 ? 9 : 8.2, { bold: i === 0, color: i === 0 ? (r.okDev == null || airOnlyText(r) ? WARNC : r.okDev ? OK : BAD) : null, gap: 0.5 }));
     if (r.okDev == null) reportFinding(ctx, { code: 'THERM.TEMP', severity: 'unchecked', message: tOut('Pano ısıl hesabı ({name}): {v}', { name: pn ? pn.name : tOut('elle'), v: advice(r)[0] }), clause: '', fix: null }); // eksik girdi uygunsuzluk değildir
+    else if (airOnlyText(r)) ctx.remarks?.push(tOut('Pano ısıl hesabı ({name}): {v}', { name: pn ? pn.name : tOut('elle'), v: advice(r)[0] }));
     if (r.okDev === false) ctx.issues?.push(tOut('Pano ısıl hesabı ({v}): iç hava {Tdev} °C > {Tlim} °C', { v: pn ? pn.name : tOut('elle'), Tdev: f(r.Tdev, 1), Tlim: f(r.Tlim, 1) }));
     const b = a.bus;
     if (b?.ok) {
@@ -303,7 +304,7 @@ export function reportSection(D, ctx = {}) {
       D.para(msg, 8.5, { color: BAD });
       sectionFailed(ctx, pn ? `${pn.name}: ${msg}` : msg);
     }
-    sectionVerdict(ctx, tOut('Pano ısıl hesabı — {v} (IEC TR 60890)', { v: pn ? pn.name : tOut('elle girilen kayıp') }), { notes: [a.scope] });
+    sectionVerdict(ctx, tOut('Pano ısıl hesabı — {v} (IEC TR 60890)', { v: pn ? pn.name : tOut('elle girilen kayıp') }), { notes: [r.cond.includes(a.scope) ? null : a.scope] });
     for (const tt of a.warnings) D.para(tOut('Uyarı: {v}', { v: toOut(tt) }), 7.8, { color: WARNC, gap: 0.3 });
     D.para(note(tOut), 7.4, { color: '0.3 0.3 0.35' });
   }

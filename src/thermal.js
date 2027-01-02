@@ -178,7 +178,7 @@ export function coolingSurface({ W, H, D }, arrangement = 'free', topCovered = f
 
 /**
  * Pano sabiti k
- * @returns {{k:number, src:string, warn:string|null, risk?:boolean}} risk: alınan sınır değeri gerçekten daha iyimserdir
+ * @returns {{k:number, src:string, warn:string|null, risk?:boolean, up?:number}} risk: alınan sınır değeri gerçekten daha iyimserdir; up: eğri dışında güvenli taraftaki k
  */
 export function enclosureK(Ae, { vent = false, inlet = 0 } = {}) {
   if (!(Ae > 0)) return { k: NaN, src: '', warn: tOut('Ae sıfır') };
@@ -198,7 +198,7 @@ export function enclosureK(Ae, { vent = false, inlet = 0 } = {}) {
     // son iki noktadan log-log dış değer (k ∝ Ae^−n)
     const [a1, k1] = K_NOVENT[last - 1], [a2, k2] = K_NOVENT[last];
     const n = Math.log(k1 / k2) / Math.log(a2 / a1);
-    return { k: k2 * Math.pow(Ae / a2, -n), src: tOut('havalandırmasız, Ae > 1,25 m² eğrisi'), warn: tOut('Ae = {ae} m² > 14 m² — eğri dışı değer (log-log)', { ae: fmtN(Ae, 2) }) };
+    return { k: k2 * Math.pow(Ae / a2, -n), src: tOut('havalandırmasız, Ae > 1,25 m² eğrisi'), warn: tOut('Ae = {ae} m² > 14 m² — eğri dışı değer (log-log)', { ae: fmtN(Ae, 2) }), up: k2 };
   }
   // log-log ara değer (eğri log ölçekte düzgündür)
   let i = 0;
@@ -283,7 +283,6 @@ export function iec60890(p) {
   const kr = enclosureK(Ae, { vent, inlet });
   const kMan = pos(p.kManual);
   const elle = (m, alan) => kosul(`${m}; ${tOut('standarttaki eğriden okunan değeri "{alan}" alanına girin', { alan })}`);
-  if (kr.warn) (kr.risk && !kMan ? (m) => elle(m, tOut('k elle')) : (m) => warnings.push(m))(kr.warn);
   const k = kMan ?? kr.k;
   const d = partitionD(parts, vent, large);
   const f = Math.pow(dims.H, 1.35) / surf.Ab;
@@ -298,6 +297,8 @@ export function iec60890(p) {
   const level = ['0.5', '0.75', '1.0'].includes(String(p.level)) ? String(p.level) : '1.0';
   const m = levelFactor(level, c, large);
   const Tdev = Ta + m * dt05;
+  // eğrinin dışına uzatılan k: eğrinin son değeriyle sınır aşılıyorsa sonuç onaylanmaz (aşağıda c için de aynı kural)
+  if (kr.warn) (!kMan && (kr.risk || (kr.up && isFinite(Tlim) && Ta + (m * dt05 * kr.up) / k > Tlim + 1e-9)) ? (m2) => elle(m2, tOut('k elle')) : (m2) => warnings.push(m2))(kr.warn);
   // eğri aralığının üstünde c gerçekte daha büyüktür: güvenli taraftaki değerle sınır aşılıyorsa sonuç onaylanmaz
   if (cr.warn && !cMan) (cr.risk || (cr.up && isFinite(Tlim) && Ta + levelFactor(level, cr.up, large) * dt05 > Tlim + 1e-9) ? (m2) => elle(m2, tOut('c elle')) : (m2) => warnings.push(m2))(cr.warn);
   // P = 0 W: pano boş ya da kayıp verisi yok — iç hava = ortam çıkar, bu bir "uygun" sonucu değildir
@@ -650,7 +651,10 @@ export function thermalAnalysis(pn, res, st, opts = {}) {
     const over = losses.rows.filter((x) => x.kind === 'device' && !x.off && x.In > 0 && x.Ib > 0.8 * x.In + 1e-9);
     if (over.length) warnings.push(tnOut('{n} cihazda Ib > %80 In ({devices}) — {ref} koşulu sağlanmıyor', over.length, { devices: over.slice(0, 4).map((x) => x.label.split(' (')[0]).join(', ') + (over.length > 4 ? '…' : ''), ref: REFS.load80 }));
     if (losses.main > 1600) warnings.push(scope = tOut('Pano anma akımı {main} A > 1600 A: hesapla doğrulama kapsam dışı — {test}', { main: losses.main, test: REFS.test }));
-    else if (losses.main > 630 && r?.ok && r.parts === 0) warnings.push(tOut('Anma akımı > 630 A: doğrulama {ref} kapsamındadır', { ref: REFS.verify.split(' / ')[1] }));
+    // kapsam dışı pano "uygun" olamaz (sınır aşımı yine kesindir); %80 koşulu iç hava sıcaklığını değiştirmez, sonucun neyi kapsadığını sınırlar
+    if (r?.ok && r.okDev && scope) { r.okDev = null; r.cond.push(scope); }
+    if (r?.ok && r.okDev && over.length) r.airOnly = warnings[r.warnings.length];
+    if (!scope && losses.main > 630 && r?.ok && r.parts === 0) warnings.push(tOut('Anma akımı > 630 A: doğrulama {ref} kapsamındadır', { ref: REFS.verify.split(' / ')[1] }));
   }
   // d3c/cabcheck: cihaz yükseklikleri verilirse her cihazın çevre havası sıcaklığı (Δt profili)
   let devices = null;
@@ -737,13 +741,15 @@ export function busFinding(b, r, name = '') {
   if (b.pass == null) return tOut('Ana bara ({name}): I = {I} A — KONTROL EDİLEMEDİ: {why}', { name, I: fmtN(b.I, 1), why: busReason(b, r) });
   return tOut('Ana bara ({v}): I = {I} A > Iizin = {Iallow} A{v1}', { v: name, I: fmtN(b.I, 1), Iallow: fmtN(b.Imax ?? b.Iallow, 0), v1: b.Iallow > 0 ? '' : ' (θa ≥ θmax)' });
 }
+/** Sonuç yalnız iç hava sıcaklığını kapsıyorsa (cihaz akımı > %80 In) cümlenin eki, değilse '' (belge dili) */
+export const airOnlyText = (r) => (r?.okDev && r.airOnly ? ` (${tOut('yalnız iç hava sıcaklığı; standarda göre hesapla doğrulama sayılmaz: {v}', { v: r.airOnly })})` : '');
 /** Sonuç özeti ve öneriler (metin) */
 export function advice(r) {
   if (!r?.ok) return [];
   const out = [];
   const lv = { '0.5': '0,5h', '0.75': '0,75h', '1.0': tOut('1,0h (üst)') }[r.level];
   if (r.okDev) {
-    out.push(tOut('Cihaz seviyesinde ({level}) iç hava {t} °C ≤ {lim} °C — UYGUN', { level: lv, t: fmtN(r.Tdev, 1), lim: fmtN(r.Tlim, 1) }));
+    out.push(tOut('Cihaz seviyesinde ({level}) iç hava {t} °C ≤ {lim} °C — UYGUN', { level: lv, t: fmtN(r.Tdev, 1), lim: fmtN(r.Tlim, 1) }) + airOnlyText(r));
     if (r.Pallow != null) out.push(tOut('Pasif soğutmayla bu seviyede izin verilen en büyük kayıp ≈ {p} W (yedek: {spare} W)', { p: fmtN(r.Pallow, 0), spare: fmtN(r.Pallow - r.P, 0) }));
     return out;
   }
