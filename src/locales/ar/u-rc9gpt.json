@@ -19,7 +19,7 @@
   ", +{m} m düşey pay": "، +{m} m سماحية رأسية",
   " (üst sınır: {pano} panosunun değeri; gerçek akım daha küçüktür)": " (حد أعلى: قيمة اللوحة {pano}؛ التيار الفعلي أقل)",
   "Kesme kapasitesi kontrol edilemedi: üst panodan alınan Ik3 ({ik} kA) artık geçerli değil, üst panonun değeri ya da bağlantısı değişti; PANO penceresinde yeniden alın ya da girin": "تعذّر التحقق من قدرة القطع: قيمة Ik3 المأخوذة من اللوحة الأعلى ({ik} kA) لم تعد صالحة لأن قيمتها أو توصيلها تغيّر؛ خذها من جديد أو أدخلها في نافذة PANO",
-  "Güzergâhın devre bilgisi yazılmaz; dosya yeniden açılınca etiketi olmayan şu devrelerin boyu sayılmaz: {list}. Devre etiketlerini ekleyin ya da DXF 2004 ve sonrası bir biçim seçin.": "لا تُكتب دائرة المسارات؛ وعند إعادة فتح الملف لا يُحسب طول هذه الدوائر التي بلا تسمية: {list}. أضف تسميات الدوائر أو اختر DXF 2004 أو أحدث.",
+  "Güzergâhın devre bilgisi yazılmaz; dosya yeniden açılınca etiketi olmayan şu devrelerin boyu sayılmaz: {list}. Devre etiketlerini ekleyin ya da DXF 2004 ve sonrası bir biçim seçin.": "لا تُكتب دارة المسارات؛ وعند إعادة فتح الملف لا يُحسب طول هذه الدارات التي بلا تسمية: {list}. أضف تسميات الدارات أو اختر DXF 2004 أو أحدث.",
   "R12'de gizli nesne yoktur; gizli nesneler dondurulmuş \"{layer}\" katmanına yazılır: {n}": "لا توجد عناصر مخفية في R12؛ تُكتب العناصر المخفية على الطبقة المجمدة \"{layer}\": {n}",
   "{pano} panosunun Ik3 değeri {ik} kA. Bu panodaki akım ondan büyük olamaz, üst sınır olarak kullanılabilir.": "قيمة Ik3 للوحة {pano} هي {ik} kA. لا يمكن أن يكون التيار في هذه اللوحة أكبر منها، لذا يمكن استخدامها حدًا أعلى.",
   "Üst sınır olarak al ({ik} kA)": "استخدامها حدًا أعلى ({ik} kA)",
