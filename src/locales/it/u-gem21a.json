@@ -1,0 +1,7 @@
+{
+  "THDi3 = %{thd3} ile etkin akım {I} A, {v} = {In} A değerini aşabilir — kontrol edilemedi. HARMONIK penceresine devrenin satırını ya da daha büyük bir şalter girin": "Con THDi3 = {thd3}% la corrente efficace {I} A può superare {v} = {In} A — non verificabile. Inserire la riga del circuito nella finestra HARMONIK o un interruttore più grande",
+  "alt KAK da S tipi": "anche l'RCD a valle è di tipo S",
+  "{name}: üst pano {name2} ana KAK'ı ile devre KAK'ları ({list}) arasında seçicilik yok — {text}": "{name}: nessuna selettività tra l'RCD generale del quadro padre {name2} e gli RCD dei circuiti ({list}) — {text}",
+  "kg (B.52.18/19; paralel kablo sayısı arttı, yeniden girin)": "kg (B.52.18/19; numero di cavi in parallelo aumentato, reinserire)",
+  "D1/D2: gömülü kablolar için gruplama katsayısı (B.52.18 / B.52.19, kablo aralığına göre); paralel kablolar sayıya katılır. Boş: 1": "D1/D2: coefficiente di raggruppamento per cavi interrati (B.52.18 / B.52.19, in base all'interasse dei cavi); i cavi in parallelo contano nel numero. Vuoto: 1"
+}

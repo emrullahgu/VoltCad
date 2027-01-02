@@ -1,0 +1,7 @@
+{
+  "THDi3 = %{thd3} ile etkin akım {I} A, {v} = {In} A değerini aşabilir — kontrol edilemedi. HARMONIK penceresine devrenin satırını ya da daha büyük bir şalter girin": "При THDi3 = {thd3}% действующий ток {I} А может превысить {v} = {In} А — не удалось проверить. Введите строку группы в окне HARMONIK или автомат большего номинала",
+  "alt KAK da S tipi": "нижестоящее УЗО тоже типа S",
+  "{name}: üst pano {name2} ana KAK'ı ile devre KAK'ları ({list}) arasında seçicilik yok — {text}": "{name}: нет селективности между главным УЗО вышестоящего щита {name2} и УЗО групп ({list}) — {text}",
+  "kg (B.52.18/19; paralel kablo sayısı arttı, yeniden girin)": "kg (B.52.18/19; число параллельных кабелей увеличилось, введите заново)",
+  "D1/D2: gömülü kablolar için gruplama katsayısı (B.52.18 / B.52.19, kablo aralığına göre); paralel kablolar sayıya katılır. Boş: 1": "D1/D2: коэффициент группирования для кабелей в земле (B.52.18 / B.52.19, по расстоянию между кабелями); параллельные кабели входят в число. Пусто — 1"
+}

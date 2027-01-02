@@ -230,13 +230,13 @@ function certainRcdType(row, need) {
 }
 const rcdTypeOf = (t) => (t in RCD_RANK ? t : 'A');
 
-/** Ardışık KAK seçiciliği: üst S tipi ve IΔn üst ≥ 3·IΔn alt */
+/** Ardışık KAK seçiciliği: üst S tipi, alt gecikmesiz ve IΔn üst ≥ 3·IΔn alt (iki S tipinin gecikme aralığı aynıdır: hangisinin önce açacağı belli değil) */
 export function rcdSelectivity(up, down) {
   if (!up || !down) return null;
   const ratio = up.IdN / down.IdN;
-  const sOk = !!up.S;
+  const both = !!up.S && !!down.S, sOk = !!up.S && !both;
   const rOk = ratio >= 3 - 1e-9;
-  return { ok: sOk && rOk, sOk, rOk, ratio, text: t('üst {IdN} mA{v1} / alt {IdN2} mA: {v2}, oran {v3} {v4} 3', { IdN: up.IdN, v1: up.S ? ' S' : '', IdN2: down.IdN, v2: sOk ? 'S tipi' : t('S tipi değil'), v3: (+ratio.toFixed(2)).toLocaleString(numLocale()), v4: rOk ? '≥' : '<' }) };
+  return { ok: sOk && rOk, sOk, rOk, ratio, text: t('üst {IdN} mA{v1} / alt {IdN2} mA: {v2}, oran {v3} {v4} 3', { IdN: up.IdN, v1: up.S ? ' S' : '', IdN2: down.IdN, v2: both ? t('alt KAK da S tipi') : sOk ? 'S tipi' : t('S tipi değil'), v3: (+ratio.toFixed(2)).toLocaleString(numLocale()), v4: rOk ? '≥' : '<' }) };
 }
 
 // ---------------------------------------------------------------- SPD
@@ -296,10 +296,17 @@ export function protectionCheck(project, { net = null, settings = null, down = n
     const mr = mainRcd(pn);
     // pano ana KAK'ı ↔ üst panonun ana KAK'ı (ardışık)
     const par = !isRoot ? list.find((p) => p.name === pn.parent) : null;
-    const pr = par ? mainRcd(par) : null;
+    // arada ana KAK'ı olmayan panolar atlanır; ayırma trafosu (IT bölümünün sınırı) geçilmez
+    let ust = null;
+    for (let p = pn, q = par, g = 0; q && !ust && g < 50 && (sysOf(p.name).sys === 'IT') === (sysOf(q.name).sys === 'IT'); g++) { if (mainRcd(q)) ust = q; else { p = q; q = q.parent ? list.find((x) => x.name === q.parent) : null; } }
+    const pr = ust ? mainRcd(ust) : null;
+    if (pr && !mr) { // tek satırda: üstteki tek cihazın bulgusudur
+      const bad = (Array.isArray(pn.circuits) ? pn.circuits : []).map((c, i) => ({ r: circuitRcd(c), no: rowKey(c || {}, i) })).filter((x) => x.r).map((x) => ({ no: x.no, sel: rcdSelectivity(pr, x.r) })).filter((x) => !x.sel.ok);
+      if (bad.length) add('PROT.RCDSEL', 'warning', t('{name}: üst pano {name2} ana KAK\'ı ile devre KAK\'ları ({list}) arasında seçicilik yok — {text}', { name: pn.name, name2: ust.name, list: bad.map((x) => x.no).join(', '), text: bad[0].sel.text }), PROT_CLAUSE.rcdSel, { panel: pn.name }, t('Üst KAK\'ı S tipi (gecikmeli) seçin ve IΔn oranını en az 3 yapın'), 'ust');
+    }
     if (mr && pr) {
       const sel = rcdSelectivity(pr, mr);
-      if (!sel.ok) add('PROT.RCDSEL', 'warning', t('{name}: ana KAK {IdN} mA ile üst pano {name2} ana KAK\'ı arasında seçicilik yok — {text}', { name: pn.name, IdN: mr.IdN, name2: par.name, text: sel.text }), PROT_CLAUSE.rcdSel, { panel: pn.name }, t('Üst KAK\'ı S tipi (gecikmeli) seçin ve IΔn oranını en az 3 yapın'), 'main');
+      if (!sel.ok) add('PROT.RCDSEL', 'warning', t('{name}: ana KAK {IdN} mA ile üst pano {name2} ana KAK\'ı arasında seçicilik yok — {text}', { name: pn.name, IdN: mr.IdN, name2: ust.name, text: sel.text }), PROT_CLAUSE.rcdSel, { panel: pn.name }, t('Üst KAK\'ı S tipi (gecikmeli) seçin ve IΔn oranını en az 3 yapın'), 'main');
     }
     // TN-C
     if (S.sys === 'TN-C' && mr) add('PROT.TNC_RCD', 'error', t('{name}: TN-C bölümünde KAK kullanılamaz (PEN iletkeni ayrılmadan) — ana KAK {IdN} mA', { name: pn.name, IdN: mr.IdN }), PROT_CLAUSE.tnRcd, { panel: pn.name }, t('KAK\'tan önce PEN\'i N ve PE olarak ayırın (TN-C-S)'), 'main');

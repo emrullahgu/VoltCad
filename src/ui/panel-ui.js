@@ -3,7 +3,7 @@
 import { boxMax } from './numinput.js';
 import { getHost } from '../ext-api.js';
 import { unitToMeter } from '../calc.js';
-import { GROUP_MODES } from '../ampacity.js';
+import { GROUP_MODES, markKg, unmarkKg } from '../ampacity.js';
 import { MAIN_CURVE, sysText, rowPctText, mainSelDevice, newPanel, exampleCircuits, panelStatus, lowI, cosAvg, rowStatus, rowStatusText, isBadIssue, computeProject, balancePhases, panelCsv, sizeCircuits, cableName, METHODS, KINDS, SUPPLY, VD_DEFAULTS, X_DEFAULT, RCD_TYPES, rowIssues, rcdLabel, kindOf } from '../panel.js';
 import { levelText, tccSvg, rowSelDevice, selDeviceText, rowDeviceText, isMccbMain } from '../selectivity.js';
 import { projectBoq, boqCsv } from '../boq.js';
@@ -197,8 +197,10 @@ export function panelDialog({ focusPick = false } = {}) {
     const izKeep = (obj, fn) => { const iz = +obj.Iz; fn(); if (iz > 0 && !(+obj.Iz > 0)) toast(t('Elle girilen Iz′ = {iz} A önceki kabloya aitti, silindi. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.', { iz: fmtNum(iz) }), true); };
     /** Döşeme şekli değişti: elle girilen düzeltilmiş Iz′ eski döşemenindir; ürün değişmediği için silinmez, söylenir */
     const izStays = (list) => { const l = list.filter((c) => +c.Iz > 0); if (l.length) toast(t('Elle girilen Iz′ döşeme şekliyle değişmez: {list}. Yeni döşemenin değerini girin ya da alanı boşaltın.', { list: l.map((c) => `${rowKey(c, pn.circuits.indexOf(c))} (${fmtNum(+c.Iz)} A)`).join(', ') }), true); };
+    /** Paralel kablo sayısı arttı: elle girilen kg göm. önceki sayı içindi, yeniden girilene dek Iz′ kontrol edilemedi */
+    const kgMark = (obj, n1) => { if ((+obj.n || 1) > n1) markKg(obj, obj === pn.feeder ? [pn, C.project.list.find((p) => p.name === pn.parent)] : [pn], n1); };
     /** Kablo adı: yazarken yalnız metin; bitince kesit / PE / paralel sayısı / malzeme addan alınır */
-    const cableIn = (obj, w, after) => { let old = obj.cable; return h('input', { value: obj.cable ?? '', style: `width:${w}px`, title: t('Kesit, koruma iletkeni, paralel sayısı ve malzeme bu addan hesaba alınır (ör. NYY 3x95+50, 2x(5x120), NAYY 4x150)'), onfocus: () => { old = obj.cable; }, oninput: (e) => { obj.cable = e.target.value; }, onchange: () => { izKeep(obj, () => applyCableText(obj, old)); if (obj.cable !== old && cableUnread(obj)) toast(t('Kablo adı anlaşılmadı: {ad}. Kesit, koruma iletkeni ve paralel sayısı bu addan alınmadı; hesap S = {s} mm² ile sürüyor.', { ad: obj.cable, s: +obj.S > 0 ? fmtNum(+obj.S) : '—' }), true); old = obj.cable; refresh(); after(); } }); };
+    const cableIn = (obj, w, after) => { let old = obj.cable; return h('input', { value: obj.cable ?? '', style: `width:${w}px`, title: t('Kesit, koruma iletkeni, paralel sayısı ve malzeme bu addan hesaba alınır (ör. NYY 3x95+50, 2x(5x120), NAYY 4x150)'), onfocus: () => { old = obj.cable; }, oninput: (e) => { obj.cable = e.target.value; }, onchange: () => { const n1 = +obj.n || 1; izKeep(obj, () => applyCableText(obj, old)); kgMark(obj, n1); if (obj.cable !== old && cableUnread(obj)) toast(t('Kablo adı anlaşılmadı: {ad}. Kesit, koruma iletkeni ve paralel sayısı bu addan alınmadı; hesap S = {s} mm² ile sürüyor.', { ad: obj.cable, s: +obj.S > 0 ? fmtNum(+obj.S) : '—' }), true); old = obj.cable; refresh(); after(); } }); };
     /** Enerji sınıfı (k: ecl | mainEcl); bilinmiyorsa boş kalır, program seçmez */
     const eclSel = (obj, k, w = 42) => { const s = h('select', { style: `width:${w}px`, 'data-k': k, title: t('Otomatik sigortanın üzerindeki küçük karenin içindeki sayı (EN 60898-1: 1, 2 ya da 3). Yazmıyorsa boş bırakın'), onchange: (e) => { if (e.target.value) obj[k] = +e.target.value; else delete obj[k]; refresh(); } }); for (const v of ['', '1', '2', '3']) s.append(h('option', { value: v, selected: String(obj[k] || '') === v }, v || '—')); return s; };
     /** Üreticinin I²t değeri (k: i2t | mainI2t); In otomatikken yazılmaz: değer tek bir şalterindir */
@@ -413,7 +415,7 @@ export function panelDialog({ focusPick = false } = {}) {
     // kablo adı ↔ S, S_PE, n, malzeme: alanlar yerinde tazelenir (pencere yeniden açılmaz)
     const feedN = num(pn.feeder, 'n', 40, '1'), feedPe = num(pn.feeder, 'Spe', 64), feedIz = num(pn.feeder, 'Iz', 54);
     let n0 = +pn.feeder.n || 1; // elle girilen Iz′ paralel kabloların toplamıdır
-    feedN.addEventListener('change', () => { if (n0 === (+pn.feeder.n || 1)) return; izKeep(pn.feeder, () => { delete pn.feeder.Iz; }); feedShow(); });
+    feedN.addEventListener('change', () => { if (n0 === (+pn.feeder.n || 1)) return; kgMark(pn.feeder, n0); izKeep(pn.feeder, () => { delete pn.feeder.Iz; }); feedShow(); });
     const feedShow = () => { n0 = +pn.feeder.n || 1; feedS.value = String(pn.feeder.S ?? ''); feedN.value = String(pn.feeder.n ?? ''); feedPe.value = String(pn.feeder.Spe ?? ''); feedCable.value = pn.feeder.cable ?? ''; feedIz.value = String(pn.feeder.Iz ?? ''); refresh(); };
     const feedS = h('input', { type: 'number', step: 'any', value: String(pn.feeder.S ?? ''), style: 'width:60px', onchange: (e) => {
       const S = +e.target.value; if (!(S > 0)) pn.feeder.S = e.target.value === '' ? '' : S;
@@ -447,7 +449,7 @@ export function panelDialog({ focusPick = false } = {}) {
       h('label', { title: Object.values(GROUP_MODES).join('\n') }, t('Düzen'), (() => { const sl = h('select', { style: 'width:150px', onchange: (e) => { pn.groupMode = e.target.value; refresh(); } }); for (const [k, v] of Object.entries(GROUP_MODES)) sl.append(h('option', { value: k, selected: (pn.groupMode || 'bunch') === k }, v)); return sl; })()),
       h('label', { title: t('D1/D2 (gömülü) için toprak sıcaklığı (B.52.15, referans 20 °C)') }, t('Toprak °C'), num(pn, 'groundTemp', 50)),
       h('label', { title: t('D1/D2: toprak ısıl direnci düzeltmesi (IEC 60364-5-52 B.52.16). Boş: 1 (2,5 K·m/W)') }, 'kρ', num(pn, 'ksoil', 44, '0.01')),
-      h('label', { title: t('D1/D2: gömülü kablolar için gruplama katsayısı (B.52.18 / B.52.19, kablo aralığına göre). Boş: 1') }, t('kg göm.'), num(pn, 'kgBuried', 44, '0.01')),
+      h('label', { title: t('D1/D2: gömülü kablolar için gruplama katsayısı (B.52.18 / B.52.19, kablo aralığına göre); paralel kablolar sayıya katılır. Boş: 1') }, t('kg göm.'), (() => { const i = num(pn, 'kgBuried', 44, '0.01'); i.addEventListener('change', () => { for (const c of [...pn.circuits.filter((x) => !x.kgBuried), pn.feeder, ...C.project.list.filter((p) => p.parent === pn.name).map((p) => p.feeder)]) unmarkKg(c, pn.kgBuried); refresh(); }); return i; })()),
       h('label', { title: t('Pano baralarındaki en büyük üç faz kısa devre akımı (Hesap → Trafo kısa devre akımı veya dağıtım şirketi verisi)') }, 'Ik3 kA', ik3In = num(pn, 'Ik3', 66, '0.1')),
       h('label', { title: t('Devre kesicilerin anma kısa devre kesme kapasitesi (IEC 60898-1 Icn / IEC 60947-2 Icu)') }, 'Icn kA', num(pn, 'Icn', 56, '0.5')),
       h('label', { title: t('Panoya kadar faz-PE döngü empedansı (ölçüm veya hesap). Boş: tali panoda üst panodan türetilir (Ze üst + kablo döngü empedansı); kök panoda kaynak/trafo tanımlıysa IEC 60909 faz-PE döngüsünden (Dyn, Z(0)T = Z(1)T) türetilir') }, 'Ze Ω', zeIn = num(pn, 'Ze', 66, '0.01')),

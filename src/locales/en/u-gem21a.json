@@ -1,0 +1,7 @@
+{
+  "THDi3 = %{thd3} ile etkin akım {I} A, {v} = {In} A değerini aşabilir — kontrol edilemedi. HARMONIK penceresine devrenin satırını ya da daha büyük bir şalter girin": "With THDi3 = {thd3}% the RMS current {I} A may exceed {v} = {In} A — could not be checked. Enter the circuit's row in the HARMONIK window or a larger breaker",
+  "alt KAK da S tipi": "downstream RCD is also type S",
+  "{name}: üst pano {name2} ana KAK'ı ile devre KAK'ları ({list}) arasında seçicilik yok — {text}": "{name}: no selectivity between the main RCD of parent panel {name2} and the circuit RCDs ({list}) — {text}",
+  "kg (B.52.18/19; paralel kablo sayısı arttı, yeniden girin)": "kg (B.52.18/19; number of parallel cables increased, enter it again)",
+  "D1/D2: gömülü kablolar için gruplama katsayısı (B.52.18 / B.52.19, kablo aralığına göre); paralel kablolar sayıya katılır. Boş: 1": "D1/D2: grouping factor for buried cables (B.52.18 / B.52.19, by cable spacing); parallel cables count towards the number. Empty: 1"
+}
