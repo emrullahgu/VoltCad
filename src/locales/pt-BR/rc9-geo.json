@@ -183,5 +183,13 @@
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "As coordenadas são grandes demais para este espaçamento da grade; verifique o posicionamento e a unidade",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Um furo não está dentro do limite externo ou dois limites do mesmo tipo estão aninhados: não é possível calcular a área edificável",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "Um furo não está dentro do limite externo ou dois limites do mesmo tipo estão aninhados: não foi possível calcular a área",
-  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "o nome \"{key}\" se repete no mesmo objeto; somente o último valor foi lido"
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "o nome \"{key}\" se repete no mesmo objeto; somente o último valor foi lido",
+  "Köşe sırası okunamadı: \"{v}\"": "Não foi possível ler a ordem dos vértices: \"{v}\"",
+  "Köşe sırasını yazın (ör. 101-102-103 ya da 101-118)": "Digite a ordem dos vértices (ex.: 101-102-103 ou 101-118)",
+  "Listede olmayan nokta: {list}": "Pontos que não estão na lista: {list}",
+  "Aynı numara iki ayrı yerde: {list}": "Mesmo número em dois locais diferentes: {list}",
+  "Sırada iki kez yazılan nokta: {list}": "Pontos digitados duas vezes na ordem: {list}",
+  "Parsel için en az 3 köşe gerekir": "Um lote precisa de pelo menos 3 vértices",
+  "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "a lista fecha no primeiro ponto e o limite não cruza a si mesmo",
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "os pontos com código \"{code}\" têm números consecutivos e o limite não cruza a si mesmo"
 }

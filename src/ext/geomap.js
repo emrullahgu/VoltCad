@@ -10,6 +10,8 @@ import { GEO_LIMITS, boxOf, tooBig, tooMany, makeResult, checkRange, checkRings,
 import { SYSTEMS, crsOf, guessCrs } from '../geo/crs.js';
 import { fitPlanar, makeShift7, transformPoints } from '../geo/datum.js';
 import { measureParcel, recogniseParcel, removeDuplicateVertices } from '../geo/parcel.js';
+import { cornersResult, orderCorners, proposeOrder } from '../geo/pointlist.js';
+import { decodeTerrainText, readPoints, sniffPoints } from '../pv/terrainio.js';
 import { labelPoint, makePlacement, readPlacement, suggestOrigin, toDrawing, toGrid, DRAWING_UNITS, parcelLabel } from '../geo/siteplan.js';
 
 export const layers = { outer: 'VC-PARSEL', hole: 'VC-PARSEL-DELIK', label: 'VC-PARSEL-YAZI' };
@@ -109,6 +111,21 @@ export async function readParcelFiles(files) {
     return out.fail('read', t('Dosya okunamadı ({msg})', { msg: err.message }));
   }
 }
+
+const pointFile = f => /\.(?:ncn|xyz|txt|csv|asc|pts)$/i.test(f.name);
+/** Nokta listesi dosyasının metni (ARAZIOKU ile aynı okuyucu) */
+export async function readPointText(files) {
+  const [file] = files;
+  if (files.length !== 1 || !pointFile(file)) return fail(t('Tek bir nokta dosyası seçin'));
+  if (file.size > GEO_LIMITS.maxBytes) return fail(tooBig(file.size, GEO_LIMITS.maxBytes));
+  try {
+    return { ok: true, text: decodeTerrainText(await file.arrayBuffer()) };
+  } catch (err) {
+    return fail(t('Dosya okunamadı ({msg})', { msg: err.message }));
+  }
+}
+/** Yapıştırılan metin yalnız Y ve X sütunu değilse nokta listesidir */
+const isPointList = text => { const s = sniffPoints(text); return s.cols > 2 || (s.cols === 2 && s.sep === ','); };
 
 function hasExtraCoordinates(g) {
   if (g?.type === 'FeatureCollection') return g.features.some(hasExtraCoordinates);
@@ -462,23 +479,88 @@ function importView(doc, body, result, place, back) {
   source.onchange();
 }
 
+/** Nokta listesi: sütunlar, parsel köşelerinin sırası. open: okuyucu sonucunu önizlemeye verir */
+function pointView(body, text, props, open, back) {
+  const { h } = getHost();
+  const sn = sniffPoints(text);
+  const role = Array.from({ length: sn.cols }, (_, c) => Object.keys(sn.map).find(f => sn.map[f] === c) || '');
+  const ROLES = [['', t('alma')], ['no', t('Nokta no')], ['x', t('Sağa (Y)')], ['y', t('Yukarı (X)')], ['z', t('Kot (Z)')], ['desc', t('Açıklama')]];
+  const table = h('div', { style: 'overflow:auto' }), info = h('div', {}), offer = h('div', {}), result = h('div', {});
+  const order = h('textarea', { rows: 3, style: 'width:100%' });
+  const checked = h('input', { type: 'checkbox' });
+  let read, corners;
+  const check = () => {
+    corners = read.errors.length ? null : orderCorners(read.pts, order.value);
+    result.replaceChildren(...(!corners || !order.value.trim() ? [] : corners.ok
+      ? [h('div', {}, t('{n} köşe: {list}', { n: corners.names.length, list: corners.names.join(', ') }))] : [h('div', {}, corners.problem)]));
+    submit.disabled = !corners?.ok || !checked.checked;
+  };
+  const changed = () => {
+    const map = {};
+    role.forEach((r, c) => { if (r) map[r] = c; });
+    read = readPoints(text, map, { sep: sn.sep, header: sn.header });
+    checked.checked = false;
+    const lines = [...read.errors];
+    if (!read.errors.length) lines.push(t('{n} nokta okundu; {b} satır okunamadı', { n: read.pts.length, b: read.bad.length }));
+    if (read.note) lines.push(read.note);
+    for (const b of read.bad.slice(0, 20)) lines.push(t('{line}. satır: {why} — "{text}"', { line: b.line, why: b.why, text: b.text.slice(0, 80) }));
+    if (read.bad.length > 20) lines.push(t('… {n} satır daha', { n: read.bad.length - 20 }));
+    info.replaceChildren(...lines.map(v => h('div', {}, v)));
+    const p = read.errors.length ? null : proposeOrder(read.pts, { bad: read.bad.length });
+    offer.replaceChildren(...(p ? [h('p', {}, t('Öneri: {list} ({why}). Öneridir; sırayı plandan denetleyin', { list: p.text, why: p.why })),
+      geoButton(t('Öneriyi kullan'), () => { order.value = p.text; check(); })]
+      : [h('p', {}, t('Sıra önerilmedi: listeden kesin olarak çıkarılamıyor. Köşe sırasını plandan ya da aplikasyon krokisinden yazın'))]));
+    check();
+  };
+  const draw = () => {
+    const heads = role.map((r, c) => {
+      const pick = geoSelect(ROLES, r);
+      pick.onchange = () => {
+        role.forEach((v, i) => { if (i === c) role[i] = pick.value; else if (pick.value && v === pick.value) role[i] = ''; });
+        draw();
+        changed();
+      };
+      return pick;
+    });
+    table.replaceChildren(geoTable(heads, sn.sample.map(row => role.map((_, c) => row[c] ?? ''))));
+  };
+  const submit = geoButton(t('Devam'), () => { if (corners?.ok && checked.checked) open(cornersResult(corners.points, props)); }, true);
+  order.oninput = checked.onchange = check;
+  body.replaceChildren(table, h('p', {}, t('Tahmin: {neden}. Sıra dosyada yazılı değildir; önizlemeden doğrulayın', { neden: sn.why })), info,
+    h('p', {}, t('Parsel köşelerinin sırası (ör. 101-102-103 ya da 101-118)')), order, offer, result,
+    geoField(t('Sütunları denetledim'), checked),
+    h('div', { class: 'actions' }, geoButton(t('Geri'), back), submit));
+  draw();
+  changed();
+}
+
 export function parcelDialog(doc) {
   return geoDialog(doc, t('Parsel oku'), (body, place) => {
     const { h } = getHost();
-    const file = h('input', { type: 'file', multiple: true, accept: '.geojson,.json,.kml,.kmz,.shp,.dbf,.prj,.cpg' });
+    const file = h('input', { type: 'file', multiple: true, accept: '.geojson,.json,.kml,.kmz,.shp,.dbf,.prj,.cpg,.ncn,.xyz,.txt,.csv,.asc,.pts' });
     const list = h('textarea', { rows: 7, style: 'width:100%' });
     const ada = h('input', { size: 12 }), parsel = h('input', { size: 12 });
     const open = result => importView(doc, body, result, place, show);
+    const names = () => ({ ada: ada.value, parsel: parsel.value });
+    const points = text => pointView(body, text, names(), open, show);
     const read = geoButton(t('Dosyayı oku'), async () => {
+      const files = [...file.files || []];
       read.disabled = paste.disabled = true;
-      const result = await readParcelFiles(file.files || []);
+      const asPoints = files.some(pointFile);
+      const result = asPoints ? await readPointText(files) : await readParcelFiles(files);
       read.disabled = paste.disabled = false;
-      open(result);
+      if (!asPoints) open(result);
+      else if (result.ok) points(result.text);
+      else getHost().toast(result.problem, true);
     });
-    const paste = geoButton(t('Koordinatları oku'), () => open(readCoordinates(list.value || '', { ada: ada.value, parsel: parsel.value })));
+    const paste = geoButton(t('Koordinatları oku'), () => {
+      const text = list.value || '';
+      if (text.length <= GEO_LIMITS.maxBytes && isPointList(text)) points(text);
+      else open(readCoordinates(text, names()));
+    });
     function show() {
-      body.replaceChildren(h('p', {}, 'GeoJSON / KML / KMZ / SHP + DBF, PRJ, CPG'), file, read,
-        h('p', {}, t('Her satıra Y (sağa) ve X (yukarı) yazın. Boşluk ya da noktalı virgül kullanın.')),
+      body.replaceChildren(h('p', {}, 'GeoJSON / KML / KMZ / SHP + DBF, PRJ, CPG / NCN, XYZ, TXT, CSV'), file, read,
+        h('p', {}, t('Koordinatları yapıştırın: her satıra Y (sağa) X (yukarı) ya da nokta no, Y, X, kot')),
         list, geoField(t('Ada'), ada), geoField(t('Parsel'), parsel), paste);
     }
     show();

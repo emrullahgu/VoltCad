@@ -183,5 +183,13 @@
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "الإحداثيات كبيرة جدًا بالنسبة إلى تباعد الشبكة هذا؛ تحقق من الموضع والوحدة",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "توجد فتحة ليست داخل الحد الخارجي أو حدّان من النوع نفسه متداخلان: لا يمكن حساب مساحة البناء",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "توجد فتحة ليست داخل الحد الخارجي أو حدّان من النوع نفسه متداخلان: تعذر حساب المساحة",
-  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "الاسم \"{key}\" مكرر في الكائن نفسه؛ قُرئت القيمة الأخيرة فقط"
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "الاسم \"{key}\" مكرر في الكائن نفسه؛ قُرئت القيمة الأخيرة فقط",
+  "Köşe sırası okunamadı: \"{v}\"": "تعذّرت قراءة ترتيب الأركان: \"{v}\"",
+  "Köşe sırasını yazın (ör. 101-102-103 ya da 101-118)": "اكتب ترتيب الأركان (مثال: 101-102-103 أو 101-118)",
+  "Listede olmayan nokta: {list}": "نقاط غير موجودة في القائمة: {list}",
+  "Aynı numara iki ayrı yerde: {list}": "الرقم نفسه في موضعين مختلفين: {list}",
+  "Sırada iki kez yazılan nokta: {list}": "نقاط مكتوبة مرتين في الترتيب: {list}",
+  "Parsel için en az 3 köşe gerekir": "تتطلب قطعة الأرض 3 أركان على الأقل",
+  "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "القائمة تنغلق عند النقطة الأولى والحد لا يتقاطع مع نفسه",
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "أرقام النقاط ذات الرمز \"{code}\" متتالية والحد لا يتقاطع مع نفسه"
 }

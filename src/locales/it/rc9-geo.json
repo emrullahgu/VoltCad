@@ -183,5 +183,13 @@
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "Le coordinate sono troppo grandi per questo passo della griglia; controllare il posizionamento e l’unità",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Un foro non è all’interno del confine esterno oppure due confini dello stesso tipo sono annidati: impossibile calcolare l’area edificabile",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "Un foro non è all’interno del confine esterno oppure due confini dello stesso tipo sono annidati: impossibile calcolare l’area",
-  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "il nome \"{key}\" è ripetuto nello stesso oggetto; è stato letto solo l’ultimo valore"
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "il nome \"{key}\" è ripetuto nello stesso oggetto; è stato letto solo l’ultimo valore",
+  "Köşe sırası okunamadı: \"{v}\"": "Ordine dei vertici non leggibile: \"{v}\"",
+  "Köşe sırasını yazın (ör. 101-102-103 ya da 101-118)": "Inserire l'ordine dei vertici (es. 101-102-103 o 101-118)",
+  "Listede olmayan nokta: {list}": "Punti non presenti nell'elenco: {list}",
+  "Aynı numara iki ayrı yerde: {list}": "Stesso numero in due posizioni diverse: {list}",
+  "Sırada iki kez yazılan nokta: {list}": "Punti inseriti due volte nell'ordine: {list}",
+  "Parsel için en az 3 köşe gerekir": "Una particella richiede almeno 3 vertici",
+  "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "l'elenco si chiude sul primo punto e il confine non si autointerseca",
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "i punti con codice \"{code}\" hanno numeri consecutivi e il confine non si autointerseca"
 }

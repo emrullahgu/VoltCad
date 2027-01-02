@@ -183,5 +183,13 @@
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "이 격자 간격에 비해 좌표가 너무 큽니다. 배치와 단위를 확인하세요",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "구멍이 외부 경계 안에 없거나 같은 종류의 경계가 서로 포함되어 있습니다. 건축 가능 영역을 계산할 수 없습니다",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "구멍이 외부 경계 안에 없거나 같은 종류의 경계가 서로 포함되어 있습니다. 면적을 계산할 수 없었습니다",
-  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "같은 객체에 이름 \"{key}\"이(가) 반복됩니다. 마지막 값만 읽었습니다"
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "같은 객체에 이름 \"{key}\"이(가) 반복됩니다. 마지막 값만 읽었습니다",
+  "Köşe sırası okunamadı: \"{v}\"": "꼭짓점 순서를 읽을 수 없습니다: \"{v}\"",
+  "Köşe sırasını yazın (ör. 101-102-103 ya da 101-118)": "꼭짓점 순서를 입력하세요 (예: 101-102-103 또는 101-118)",
+  "Listede olmayan nokta: {list}": "목록에 없는 점: {list}",
+  "Aynı numara iki ayrı yerde: {list}": "같은 번호가 서로 다른 두 위치에 있습니다: {list}",
+  "Sırada iki kez yazılan nokta: {list}": "순서에 두 번 입력된 점: {list}",
+  "Parsel için en az 3 köşe gerekir": "필지에는 꼭짓점이 3개 이상 필요합니다",
+  "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "목록이 첫 점에서 닫히고 경계가 스스로 교차하지 않습니다",
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "코드 \"{code}\" 점의 번호가 연속이고 경계가 스스로 교차하지 않습니다"
 }

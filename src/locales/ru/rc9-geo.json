@@ -183,5 +183,13 @@
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "Координаты слишком велики для этого шага сетки; проверьте размещение и единицу",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Отверстие не находится внутри внешней границы либо две границы одного вида вложены друг в друга: площадь застройки вычислить нельзя",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "Отверстие не находится внутри внешней границы либо две границы одного вида вложены друг в друга: площадь вычислить не удалось",
-  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "имя \"{key}\" повторяется в одном объекте; прочитано только последнее значение"
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "имя \"{key}\" повторяется в одном объекте; прочитано только последнее значение",
+  "Köşe sırası okunamadı: \"{v}\"": "Не удалось прочитать порядок углов: «{v}»",
+  "Köşe sırasını yazın (ör. 101-102-103 ya da 101-118)": "Введите порядок углов (напр. 101-102-103 или 101-118)",
+  "Listede olmayan nokta: {list}": "Точек нет в списке: {list}",
+  "Aynı numara iki ayrı yerde: {list}": "Один номер в двух разных местах: {list}",
+  "Sırada iki kez yazılan nokta: {list}": "Точки указаны в порядке дважды: {list}",
+  "Parsel için en az 3 köşe gerekir": "Участку нужно не менее 3 углов",
+  "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "список замыкается на первой точке, граница не пересекает сама себя",
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "точки с кодом «{code}» пронумерованы подряд, граница не пересекает сама себя"
 }
