@@ -1,4 +1,4 @@
-// VoltCad 2026 — masaüstü kabuğu (Electron): Windows, macOS ve Linux
+// VoltCad — masaüstü kabuğu (Electron): Windows, macOS ve Linux
 // İşletim sistemine bağlı kararlar (komut satırı / Finder ile dosya açma, menü, simge, app:// yol çözümü) electron/platform.cjs içinde.
 const electron = require('electron');
 const { app, BrowserWindow, dialog, ipcMain: rawIpcMain, protocol, net, shell, Menu, session } = electron;
@@ -6,7 +6,8 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const plat = require('./platform.cjs');
-plat.pinUserData(app); // ad değişti, kullanıcı klasörü aynı kalır (profil denetimi ve tek örnek kilidinden önce)
+plat.pinUserData(app); // ad yıldan yıla değişir, kullanıcı klasörü aynı kalır (profil denetimi ve tek örnek kilidinden önce)
+const restoreName = plat.holdSecretName(app); // macOS / Linux parola kasası kaydı; görünen ad 'ready'de geri konur
 // Ana süreç metinleri: src/locales/<dil>/*.json ile aynı katalog (çıkarıcı işareti: from 'i18n')
 const i18n = require('./i18n.cjs');
 const { t, tc } = i18n;
@@ -19,7 +20,7 @@ const PLATFORM = process.platform; // yüklemede bir kez okunur (testler platfor
 
 const DIST = path.join(__dirname, '..', 'dist');
 let win = null;
-let state = { dirty: false, ask: false, title: 'VoltCad 2026' };
+let state = { dirty: false, ask: false, title: plat.APP_NAME };
 const openQueue = []; // açılmayı bekleyen yollar (komut satırı, ikinci örnek, Finder)
 
 // app:// protokolü: WASM ve ES modüllerinin file:// kısıtlamalarına takılmadan yüklenmesi için
@@ -224,7 +225,7 @@ async function pumpOpen() {
     }
   } finally { pumping = false; }
   // showErrorBox ana süreci kilitlerdi (izleme, kilit kalp atışı, sıradaki dosyalar durur)
-  if (bad.length) Promise.resolve().then(() => dialog.showMessageBox(win, { type: 'error', buttons: [t('Tamam')], noLink: true, title: 'VoltCad 2026', message: t('Dosya açılamadı'), detail: bad.slice(0, 10).join('\n\n') })).catch((e) => console.warn('Dosya açılamadı:', bad, e && e.message));
+  if (bad.length) Promise.resolve().then(() => dialog.showMessageBox(win, { type: 'error', buttons: [t('Tamam')], noLink: true, title: plat.APP_NAME, message: t('Dosya açılamadı'), detail: bad.slice(0, 10).join('\n\n') })).catch((e) => console.warn('Dosya açılamadı:', bad, e && e.message));
 }
 /** Windows atlama listesi / macOS "Son Açılanlar". Geliştirme kipinde kullanıcının listesine yazılmaz. */
 function recentDoc(p) { if (app.isPackaged && savesafe.isDrawing(p)) { try { app.addRecentDocument(path.resolve(p)); } catch { /* desteklenmiyor */ } } }
@@ -255,7 +256,7 @@ function createWindow() {
     ...(Number.isFinite(place.x) ? { x: place.x, y: place.y } : {}), width: place.width, height: place.height, minWidth: winstate.MIN.width, minHeight: winstate.MIN.height,
     show: !place.maximized, ...(place.fullscreen ? { fullscreen: true } : {}), // açıkça false verilirse macOS tam ekran düğmesini kapatır
     backgroundColor: '#14171c',
-    title: 'VoltCad 2026',
+    title: plat.APP_NAME,
     // Yalnız Linux'ta pencere simgesi açıkça verilir; Windows exe'ye gömülü .ico'yu, macOS uygulama paketinin .icns'ini kullanır
     icon: plat.iconPath(path.join(__dirname, '..'), { exists: (p) => fs.existsSync(p), platform: PLATFORM }),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false, enableBlinkFeatures: 'LangAttributeAwareFormControlUI' /* sayı kutusu ayracı arayüz diliyle: src/ui/numinput.js */ }, // pencere arkada / küçültülmüşken açılan, kaydedilen çizim durmasın
@@ -277,7 +278,7 @@ function createWindow() {
   // yeniden yükleme / gezinme: yeni sayfa abone olana kadar dosyalar bekletilir ('renderer-ready' IPC'si aşağıda)
   win.webContents.on('did-start-loading', () => { rendererReady = false; });
   require('./crashguard.cjs').guardWindow({ win, quiet: true, // r6: pencere çöktü; soruları rendererGone ve hang.cjs sorar (ikisi birden sorunca ikinci yanıt yeniden açılan çizimi kapatıyordu)
-    onLost() { watcher.stop(); releaseAllLocks(); require('./ipc/savesafe.cjs').releaseOwn(); rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' }; } });
+    onLost() { watcher.stop(); releaseAllLocks(); require('./ipc/savesafe.cjs').releaseOwn(); rendererReady = false; asking = false; state = { dirty: false, ask: false, title: plat.APP_NAME }; } });
   win.webContents.on('did-finish-load', () => { if (!profileLoadRefreshed) { profileLoadRefreshed = true; writeProfileMarker(); } }); // profil işaretçisi (profile-lock); dosya açma 'renderer-ready' ile
   // Y-1: app://local/ dışına gezinme yok, window.open her zaman ret (http/https dış tarayıcıda açılır), <webview> yok
   sec.lockWebContents(win.webContents, { openExternal: (u) => shell.openExternal(u) });
@@ -315,7 +316,7 @@ function createWindow() {
   win.on('closed', () => {
     if (win !== self) return;
     watcher.stop(); releaseAllLocks(); endDiscard();
-    win = null; hang = null; restarting = false; rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' };
+    win = null; hang = null; restarting = false; rendererReady = false; asking = false; state = { dirty: false, ask: false, title: plat.APP_NAME };
   });
 }
 
@@ -328,7 +329,7 @@ async function rendererGone(d) {
   watcher.stop(); releaseAllLocks();
   if (restarting) { restarting = false; win.webContents.reload(); return; } // yanıt vermeyen pencerede kullanıcı istedi
   const r = await dialog.showMessageBox(win, {
-    type: 'error', buttons: [t('Yeniden başlat'), t('Kapat')], defaultId: 0, cancelId: 1, noLink: true, title: 'VoltCad 2026',
+    type: 'error', buttons: [t('Yeniden başlat'), t('Kapat')], defaultId: 0, cancelId: 1, noLink: true, title: plat.APP_NAME,
     message: t('Çizim penceresi beklenmedik biçimde durdu.'),
     detail: (d?.reason === 'oom' ? t('Bellek yetmedi.') + ' ' : '') + t('Yeniden başlatınca kaydedilmemiş çizimler için son kurtarma kaydı sunulur (yaklaşık bir dakika öncesine kadar).'),
   });
@@ -337,7 +338,7 @@ async function rendererGone(d) {
 }
 
 function buildMenu() {
-  const tpl = plat.menuTemplate(PLATFORM, { appName: (typeof app.getName === 'function' && app.getName()) || 'VoltCad 2026', isPackaged: app.isPackaged });
+  const tpl = plat.menuTemplate(PLATFORM, { appName: (typeof app.getName === 'function' && app.getName()) || plat.APP_NAME, isPackaged: app.isPackaged });
   Menu.setApplicationMenu(tpl && typeof Menu.buildFromTemplate === 'function' ? Menu.buildFromTemplate(tpl) : null);
 }
 
@@ -398,6 +399,7 @@ function run() {
   app.on('activate', () => { if (appReady && !hasWin()) createWindow(); }); // macOS Dock simgesi
 
   app.whenReady().then(() => {
+    restoreName();
     if (profileGate.action === 'ask') {
       // profil daha yeni bir sürümle kullanılmış: asıl profil açılmadı (userData kardeş klasörde); sessizce devam edilmez
       const r = dialog.showMessageBoxSync(profileGuard.newerProfileDialog(t, profileGate));

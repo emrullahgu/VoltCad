@@ -6,6 +6,7 @@ import { installDropGuard } from './dropguard.js';
 import { startStorage } from './storageready.js';
 import { DESKTOP_TEXT } from './masaustu-metin.js';
 import { applyTheme } from './ui/theme.js';
+import { APP_NAME } from './config.js';
 
 applyTheme(); // COLORTHEME: dil kataloğu beklenmeden
 
@@ -17,7 +18,7 @@ if (globalThis.desktop) {
   startStorage(undefined, { probe: globalThis.desktop.storageFree }).then((ok) => { if (!ok) console.warn('IndexedDB açılamadı; kurtarma ve kütüphane kayıtları bu oturumda kapalı'); });
   // Web sayfasının başlığı ("Online DWG / DXF…") masaüstünde görünmez
   document.querySelector('title')?.removeAttribute('data-i18n');
-  document.title = 'VoltCad 2026';
+  document.title = APP_NAME;
 }
 
 try {

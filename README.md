@@ -1,4 +1,4 @@
-# VoltCad 2026
+# VoltCad 2027
 
 Tarayıcıda, Windows'ta, macOS'ta ve Linux'ta çalışan, elektrik projelerine odaklı **DWG / DXF çizim, revizyon ve hesap aracı**.
 
@@ -290,11 +290,11 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 
 | Platform | Dosya | Not |
 |---|---|---|
-| Windows 10/11 (x64) | `VoltCad-2026-Setup-<sürüm>-x64.exe` veya `…-Portable-…` | İmzasız: SmartScreen'de *Ek bilgi → Yine de çalıştır* |
-| macOS 13+ Apple Silicon | `VoltCad-2026-<sürüm>-arm64-mac.dmg` | İmzasız: ilk açılışta sağ tık → *Aç* (macOS 15+: *Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç*) |
-| macOS 13+ Intel | `VoltCad-2026-<sürüm>-x64-mac.dmg` | Aynı Gatekeeper adımı; gerekirse `xattr -dr com.apple.quarantine "/Applications/VoltCad 2026.app"` |
-| Linux (x64) | `VoltCad-2026-<sürüm>-x86_64-linux.AppImage` | `chmod +x` ile çalıştırılabilir yapıp açın |
-| Debian / Ubuntu (x64) | `VoltCad-2026-<sürüm>-amd64-linux.deb` | `sudo apt install ./VoltCad-2026-*-amd64-linux.deb` |
+| Windows 10/11 (x64) | `VoltCad-2027-Setup-<sürüm>-x64.exe` veya `…-Portable-…` | İmzasız: SmartScreen'de *Ek bilgi → Yine de çalıştır* |
+| macOS 13+ Apple Silicon | `VoltCad-2027-<sürüm>-arm64-mac.dmg` | İmzasız: ilk açılışta sağ tık → *Aç* (macOS 15+: *Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç*) |
+| macOS 13+ Intel | `VoltCad-2027-<sürüm>-x64-mac.dmg` | Aynı Gatekeeper adımı; gerekirse `xattr -dr com.apple.quarantine "/Applications/VoltCad 2027.app"` |
+| Linux (x64) | `VoltCad-2027-<sürüm>-x86_64-linux.AppImage` | `chmod +x` ile çalıştırılabilir yapıp açın |
+| Debian / Ubuntu (x64) | `VoltCad-2027-<sürüm>-amd64-linux.deb` | `sudo apt install ./VoltCad-2027-*-amd64-linux.deb` |
 
 Tüm dosyalar GitHub *Releases* sayfasındadır. Ayrıntılı adımlar, dosya ilişkilendirmeleri ve bilinen platform farkları: [docs/features/platforms.md](docs/features/platforms.md).
 

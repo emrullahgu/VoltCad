@@ -1,6 +1,6 @@
 # Desteklenen platformlar, kurulum ve sürüm çıkarma
 
-VoltCad 2026 tek bir kod tabanından hem web uygulaması (GitHub Pages, PWA) hem de Electron masaüstü uygulaması olarak derlenir. Masaüstü paketleri `electron-builder` ile üretilir; yapılandırma `package.json` → `build` bölümündedir.
+VoltCad 2027 tek bir kod tabanından hem web uygulaması (GitHub Pages, PWA) hem de Electron masaüstü uygulaması olarak derlenir. Masaüstü paketleri `electron-builder` ile üretilir; yapılandırma `package.json` → `build` bölümündedir.
 
 ## Desteklenen işletim sistemleri
 
@@ -16,17 +16,17 @@ Masaüstü kabuğu **Electron 45** (Chromium 156, Node 24) üzerindedir. macOS i
 
 ### Dosya adları
 
-Tüm paketler `VoltCad-2026-<sürüm>-<mimari>-<platform>.<uzantı>` düzenini izler:
+Tüm paketler `VoltCad-2027-<sürüm>-<mimari>-<platform>.<uzantı>` düzenini izler:
 
 | Dosya | Platform |
 |---|---|
-| `VoltCad-2026-Setup-0.8.1-x64.exe` | Windows kurulum |
-| `VoltCad-2026-Portable-0.8.1-x64.exe` | Windows taşınabilir |
-| `VoltCad-2026-0.8.1-x64-win.zip` | Windows zip |
-| `VoltCad-2026-0.8.1-arm64-mac.dmg` / `…-arm64-mac.zip` | macOS Apple Silicon |
-| `VoltCad-2026-0.8.1-x64-mac.dmg` / `…-x64-mac.zip` | macOS Intel |
-| `VoltCad-2026-0.8.1-x86_64-linux.AppImage` | Linux AppImage |
-| `VoltCad-2026-0.8.1-amd64-linux.deb` | Debian / Ubuntu |
+| `VoltCad-2027-Setup-0.9.0-x64.exe` | Windows kurulum |
+| `VoltCad-2027-Portable-0.9.0-x64.exe` | Windows taşınabilir |
+| `VoltCad-2027-0.9.0-x64-win.zip` | Windows zip |
+| `VoltCad-2027-0.9.0-arm64-mac.dmg` / `…-arm64-mac.zip` | macOS Apple Silicon |
+| `VoltCad-2027-0.9.0-x64-mac.dmg` / `…-x64-mac.zip` | macOS Intel |
+| `VoltCad-2027-0.9.0-x86_64-linux.AppImage` | Linux AppImage |
+| `VoltCad-2027-0.9.0-amd64-linux.deb` | Debian / Ubuntu |
 
 Linux'ta `<mimari>` paket biçiminin kendi adlandırmasıyla yazılır (deb için `amd64`; AppImage için `electron-builder` sürümüne göre `x86_64`).
 
@@ -34,45 +34,48 @@ Linux'ta `<mimari>` paket biçiminin kendi adlandırmasıyla yazılır (deb içi
 
 ### Windows
 
-1. *Releases* sayfasından `VoltCad-2026-Setup-<sürüm>-x64.exe` dosyasını indirip çalıştırın. Kurulum kullanıcı bazlıdır (yönetici yetkisi gerekmez), klasör değiştirilebilir, masaüstü kısayolu oluşturulur.
-2. Kurulum istemiyorsanız `VoltCad-2026-Portable-<sürüm>-x64.exe` doğrudan çalışır; `.zip` sürümü de klasöre açılıp `VoltCAD Viewer.exe` ile başlatılır.
+1. *Releases* sayfasından `VoltCad-2027-Setup-<sürüm>-x64.exe` dosyasını indirip çalıştırın. Kurulum kullanıcı bazlıdır (yönetici yetkisi gerekmez), klasör değiştirilebilir, masaüstü kısayolu oluşturulur. İçinde başka dosyalar olan bir klasör seçerseniz kurulum onun içinde `VoltCad` klasörünü açar. Kurulum klasörüne proje koymayın: güncelleme ve kaldırma bu klasörün tamamını siler.
+2. Kurulum istemiyorsanız `VoltCad-2027-Portable-<sürüm>-x64.exe` doğrudan çalışır; `.zip` sürümü de klasöre açılıp `VoltCad.exe` ile başlatılır.
+
+**VoltCad 2026 kuruluysa** önce programı kapatın, sonra yeni kurulumu çalıştırın. Kurulum eskisini kaldırır, aynı klasöre yerleşir, masaüstü ve Başlat kısayollarını yeni adla oluşturur. Ayarlar, kurtarma kopyaları, eklentiler ve lisans korunur. Görev çubuğuna sabitlenmiş eski simge çalışmazsa kaldırıp yenisini sabitleyin. Taşınabilir ve `.zip` sürümde eski dosyayı kendiniz silin. Eski ve yeni program aynı kullanıcı klasörünü kullanır ve aynı anda açılmaz: biri açıkken öbürüyle açılan çizim, açık olan pencerede açılır.
 
 Dosyalar kod imzalı olmadığından SmartScreen ilk çalıştırmada uyarabilir: *Ek bilgi → Yine de çalıştır*.
 
 ### macOS
 
 1. İşlemcinize uygun `.dmg` dosyasını indirin: Apple Silicon (M1/M2/M3/M4) için `…-arm64-mac.dmg`, Intel Mac için `…-x64-mac.dmg`. İşlemciyi görmek için sol üstteki Apple menüsü → *Bu Mac Hakkında* → *Çip* ya da *İşlemci* satırına bakın.
-2. `.dmg` dosyasını açın ve **VoltCad 2026** simgesini *Uygulamalar* klasörüne sürükleyin.
+2. `.dmg` dosyasını açın ve **VoltCad 2027** simgesini *Uygulamalar* klasörüne sürükleyin.
 3. Uygulama Apple Developer ID ile imzalı ve noter onaylı (notarized) **değildir**; yalnızca ad-hoc imzalıdır. Bu nedenle ilk açılışta Gatekeeper engeller:
    - **macOS 14 ve öncesi:** *Uygulamalar*'da simgeye **sağ tıklayın (Control-tık) → Aç**, çıkan pencerede yine **Aç** deyin. Bu yalnızca bir kez gerekir.
    - **macOS 15 Sequoia ve sonrası:** sağ tık → Aç artık yeterli değildir. Uygulamayı bir kez açmayı deneyin, sonra *Sistem Ayarları → Gizlilik ve Güvenlik* sayfasının altındaki **“Yine de Aç”** düğmesine basın ve parolanızla onaylayın.
    - **“Hasarlı, Çöp Sepeti'ne taşıyın” iletisi** ya da yukarıdakiler işe yaramazsa karantina işaretini Terminal'den kaldırın:
      ```bash
-     xattr -dr com.apple.quarantine "/Applications/VoltCad 2026.app"
+     xattr -dr com.apple.quarantine "/Applications/VoltCad 2027.app"
      ```
-4. `.zip` sürümü aynı uygulamayı içerir (açıp `VoltCad 2026.app`'i *Uygulamalar*'a taşıyın); aynı Gatekeeper adımları geçerlidir.
+4. `.zip` sürümü aynı uygulamayı içerir (açıp `VoltCad 2027.app`'i *Uygulamalar*'a taşıyın); aynı Gatekeeper adımları geçerlidir.
+5. *Uygulamalar* klasöründe eski `VoltCad 2026.app` varsa Çöp Sepeti'ne taşıyın; ayarlarınız ayrı klasördedir, silinmez.
 
 Neden ayrı x64 ve arm64 paketleri? Evrensel (universal) paket her iki mimarinin Electron ikililerini taşıdığı için yaklaşık iki kat büyüktür; ayrı paketler daha küçüktür ve uygulamada yerel (native) modül olmadığından (DWG okuyucu ve kısıt çözücü WebAssembly) her iki paket de tek bir Apple Silicon koşucusunda derlenebilir.
 
 ### Linux — AppImage
 
 ```bash
-chmod +x VoltCad-2026-*-linux.AppImage
-./VoltCad-2026-*-linux.AppImage
+chmod +x VoltCad-2027-*-linux.AppImage
+./VoltCad-2027-*-linux.AppImage
 ```
 
-- AppImage kurulum gerektirmez. FUSE 2 kütüphanesi (`libfuse2`) gerekmez; sistemdeki `fusermount3` kullanılır (Ubuntu'da hazır gelir). FUSE hiç yoksa: `./VoltCad-2026-*-linux.AppImage --appimage-extract-and-run`.
+- AppImage kurulum gerektirmez. FUSE 2 kütüphanesi (`libfuse2`) gerekmez; sistemdeki `fusermount3` kullanılır (Ubuntu'da hazır gelir). FUSE hiç yoksa: `./VoltCad-2027-*-linux.AppImage --appimage-extract-and-run`.
 - Sistem, uygulamalara kullanıcı ad alanı açtırmıyorsa (Ubuntu 24.04 ve sonrası) AppImage, Chromium korumalı alanı kapalı açılır. Bu sistemlerde `.deb` kullanın: paket gereken AppArmor iznini kurar ve korumalı alan açık kalır.
 - Menüye ekleme ve dosya ilişkilendirmesi için [AppImageLauncher](https://github.com/TheAssassin/AppImageLauncher) ya da *Gear Lever* gibi bir araç kullanılabilir; AppImage kendi başına sisteme dosya türü kaydetmez.
 
 ### Linux — Debian / Ubuntu (.deb)
 
 ```bash
-sudo apt install ./VoltCad-2026-*-amd64-linux.deb
+sudo apt install ./VoltCad-2027-*-amd64-linux.deb
 ```
 
 - `apt install ./dosya.deb` biçimi bağımlılıkları (GTK 3, NSS, libgbm, ALSA vb.) otomatik kurar; `dpkg -i` kullanırsanız ardından `sudo apt -f install` çalıştırın.
-- Uygulama `/opt/VoltCad-2026/` altına kurulur, komut adı `voltcad-viewer`'dır; menüde *Grafik* / *Mühendislik* altında görünür.
+- Uygulama `/opt/VoltCad/` altına kurulur, komut adı `voltcad-viewer`'dır; menüde *Grafik* / *Mühendislik* altında görünür.
 - Kaldırma: `sudo apt remove voltcad-viewer`.
 - ALSA bağımlılığı `libasound2t64 | libasound2` olarak yazılmıştır: Ubuntu 24.04+ (t64 geçişi) ve Debian 12 / Ubuntu 22.04 her ikisi de karşılanır.
 
@@ -98,7 +101,7 @@ sudo apt install ./VoltCad-2026-*-amd64-linux.deb
 | Konu | Windows | macOS | Linux |
 |---|---|---|---|
 | Dosyayı çift tıklayarak açma | Komut satırı argümanı | `open-file` olayı (ilk açılışta da, uygulama açıkken de) | `.deb`: yerel yol (`%F`); AppImage: `file://` adresi de olabilir (`%U`), yola çevrilir |
-| Uygulama menüsü | Yok (gizli; uygulamanın kendi şeridi var) | Asgari menü: *VoltCad 2026* (Hakkında, Gizle ⌘H, Çık ⌘Q), *Düzen* (Geri al, Kes/Kopyala/Yapıştır, Tümünü seç), *Pencere*. macOS'ta ⌘C/⌘V/⌘X/⌘A/⌘Z ve ⌘Q bu menü rolleriyle çalışır | Yok (gizli) |
+| Uygulama menüsü | Yok (gizli; uygulamanın kendi şeridi var) | Asgari menü: *VoltCad 2027* (Hakkında, Gizle ⌘H, Çık ⌘Q), *Düzen* (Geri al, Kes/Kopyala/Yapıştır, Tümünü seç), *Pencere*. macOS'ta ⌘C/⌘V/⌘X/⌘A/⌘Z ve ⌘Q bu menü rolleriyle çalışır | Yok (gizli) |
 | Son pencere kapanınca | Uygulama kapanır | Uygulama kapanır (macOS geleneğinden farklı olarak Dock'ta kalmaz) | Uygulama kapanır |
 | Dosya yolu büyük/küçük harf | Duyarsız | Genellikle duyarsız (APFS varsayılanı) | Duyarlı. Çizimin başvurduğu resim, PDF ve dış referansta tam ad yoksa yalnız harf büyüklüğü farklı tek dosya kullanılır; birden çok varsa "Bulunamadı" denir |
 | Kod imzası | Yok (SmartScreen uyarısı) | Ad-hoc (Gatekeeper uyarısı) | Gerekmez |
@@ -120,7 +123,7 @@ Electron 39 → 45 yükseltmesinde (bkz. `tests/electron-45.test.js`) korunan da
 - **Korumalı preload (Electron 45).** Sandbox'lı preload'da `Buffer`, `setImmediate`, `clearImmediate` ve `events` / `timers` / `url` taklitleri yok; `require` yalnız `electron` modülünü yükler, `ipcRenderer` yerel EventEmitter'dır (`events.once(ipcRenderer, …)` çalışmaz). `electron/preload.cjs` bunların hiçbirini kullanmaz; değiştirirken de kullanılmamalıdır (`Uint8Array` / `TextEncoder` tercih edin).
 - **`window.open` (Electron 45).** Açanla aynı sandbox durumunda olmayan çocuk pencere ayrı süreçte açılır ve `window.open` `null` döner. Ana pencere `sandbox: true` olduğu ve `setWindowOpenHandler` `overrideBrowserWindowOptions` vermediği için yazdırma yedeği (`printCanvas`) etkilenmez; ana pencerede `sandbox: false` yapılmamalıdır.
 - **İkili indirme (Electron 42+).** `electron` paketi ikilisini artık `postinstall`'da değil, `electron` ilk çalıştırıldığında indirir (`npm run electron`'un ilk çalışması ≈ 100 MB indirir). `ELECTRON_SKIP_BINARY_DOWNLOAD` desteklenmiyor ve iş akışlarından kaldırıldı. `electron-builder` kendi Electron zip'ini indirdiği için `dist:*` betikleri etkilenmez; araç zinciri Node ≥ 22.12 ister (`package.json` → `engines`).
-- **`electron-builder` ≥ 26.18.1.** Electron 45 `electron_wer.dll` getirir; 26.18.1 bunu `VoltCad 2026_wer.dll` olarak yeniden adlandırır (Windows hata raporlama dökümleri için).
+- **`electron-builder` ≥ 26.18.1.** Electron 45 `electron_wer.dll` getirir; 26.18.1 bunu `VoltCad_wer.dll` olarak yeniden adlandırır (Windows hata raporlama dökümleri için).
 - **Profil geri dönüşü.** Electron 45 ile açılmış bir kullanıcı profili (`%APPDATA%\VoltCAD Viewer`) daha eski bir VoltCAD (Electron 39) ile açılırsa Chromium IndexedDB'yi "bilinmeyen şema" diye siler: otomatik kurtarma kaydı ve tarayıcı tarafı eklenti / geçmiş verileri kaybolur. Sürüm düşürmeden önce bu bilinmelidir. Bu sürümden itibaren *Profil sürüm kilidi* (aşağıda) bunu engeller; ancak kilitten ÖNCEKİ derlemeler (ör. Electron 39 ile çıkmış 0.8.x) işaret dosyasını okumaz, onlarla yeni profili açmayın.
 
 <!-- /geliştirici -->
@@ -233,7 +236,12 @@ npm run dist:all     # üçü birden — pratikte yalnız macOS'ta (Windows hede
 
 `build/icon.png` 1024×1024 pikseldir; `electron-builder` bundan macOS `.icns` üretir. Linux simgeleri `build/icons` klasöründedir (16–512 piksel; simge teması daha büyüğünü tanımaz). Windows `build/icon.ico` kullanır: 48 px ve altı yazısız, üstü yazılı simge. Hepsi `npx electron tools/marka-ikonlar.cjs` ile yeniden üretilir.
 
-**Kullanıcı klasörünün adı.** Uygulamanın adı *VoltCad 2026* oldu, kullanıcı klasörü `VoltCAD Viewer` adıyla kaldı (`electron/platform.cjs pinUserData`): önceki sürümün ayarları, kurtarma kopyaları ve eklentileri aynen kullanılır.
+**Ürün adı ve değişmeyen adlar.** Görünen ad yıldan yıla değişir (*VoltCad 2026* → *VoltCad 2027*): `package.json` (`productName`, `artifactName`, `dmg.title`, `linux`), `src/config.js` ve `electron/platform.cjs` (`APP_NAME`), `index.html` (logonun yanındaki yıl da), `public/manifest.webmanifest`, iş akışları. `tests/ad2027.test.js` bunların aynı olduğunu denetler. Şunlar yılsızdır ve değiştirilmez:
+
+- Kullanıcı klasörü `VoltCAD Viewer` (`pinUserData`): 2026 sürümü de, yeni kurulum da koşulsuz bunu kullanır; `VoltCad 2026` adlı klasöre bakılmaz. `--user-data-dir` ile verilen klasöre dokunulmaz.
+- `appId`, kurulum kimliği (`appId`'den türer), dosya türü adları, `app://local`, güncelleme ürün adı `voltcad-viewer`.
+- Windows program dosyası `VoltCad.exe` (`win.executableName`) ve Linux klasörü `/opt/VoltCad` (`-c.productName=VoltCad`).
+- macOS Anahtar Zinciri ve Linux parola kasasındaki kayıt `VoltCad 2026` adıyla kalır (`holdSecretName`).
 
 <!-- /geliştirici -->
 

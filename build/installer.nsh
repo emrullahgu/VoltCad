@@ -50,8 +50,40 @@
 !macro customInit
   !insertmacro vcEachExt vcRemember
 !macroend
+; Program dosyasının adı 2026 sürümüne kadar yılla değişirdi, artık "VoltCad.exe" (package.json win.executableName). Gezgin'de
+; "Birlikte aç" ile elle seçilmiş eski program dosyası bu klasördeyse kaydı yeni dosyaya çevrilir; yoksa varsayılan ölü kalırdı.
+; Başka klasördeki (taşınabilir) kopyanın kaydına dokunulmaz.
+!macro vcMoveOpenWith OLDEXE
+  ReadRegStr $R9 HKCU "Software\Classes\Applications\${OLDEXE}\shell\open\command" ""
+  ${if} $R9 == `"$INSTDIR\${OLDEXE}" "%1"`
+    WriteRegStr HKCU "Software\Classes\Applications\${OLDEXE}\shell\open\command" "" `"$appExe" "%1"`
+  ${endIf}
+!macroend
+
+; Güncelleme ve kaldırma kurulum klasörünün TAMAMINI siler (electron-builder uninstaller.nsh: RMDir /r $INSTDIR). electron-builder
+; yolda "VoltCad" geçiyorsa alt klasör açmaz: projelerin durduğu "D:\VoltCad" seçilirse program oraya kurulur, projeler de
+; silinirdi. Önceki kurulumun klasörü aynen kalır; yoksa yalnız adı "VoltCad" olan boş ya da yeni klasöre doğrudan kurulur.
+!macro customPageAfterChangeDir
+  Function vcInstFilesPre
+    ReadRegStr $R9 SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" InstallLocation
+    ${if} $R9 != $INSTDIR
+      ${DirState} "$INSTDIR" $R8
+      ${GetFileName} "$INSTDIR" $R7
+      ${if} $R8 == 1
+      ${orIf} $R7 != "${APP_FILENAME}"
+        StrCpy $INSTDIR "$INSTDIR\${APP_FILENAME}"
+      ${endIf}
+    ${endIf}
+    Call instFilesPre
+  FunctionEnd
+  !undef MUI_PAGE_CUSTOMFUNCTION_PRE
+  !define MUI_PAGE_CUSTOMFUNCTION_PRE vcInstFilesPre
+!macroend
+
 !macro customInstall
   !insertmacro vcEachExt vcRestore
+  !insertmacro vcMoveOpenWith "VoltCad 2026.exe"
+  !insertmacro vcMoveOpenWith "VoltCAD Viewer.exe"
   !insertmacro UPDATEFILEASSOC
 !macroend
 !macro customUnInstall
