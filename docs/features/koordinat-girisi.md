@@ -24,6 +24,12 @@ Yer sorulurken genişlik ya da boy da yazılabilen istemlerde (KORUMA, TCC, GESS
 
 Bozuk yazım (`1.5.2,3` gibi) nokta üretmez; uyarı verilir ve istem sürer.
 
+## Koordinat sistemi komutu
+
+| Komut | İş |
+|---|---|
+| `UCS` | Kullanıcı koordinat sistemi: orijini, sonra X ekseni yönünde bir nokta gösterin. `D` dünya, `Ö` önceki, `N` nesneye hizala, `Z` ve açı Z ekseni çevresinde döndürür |
+
 ## Son nokta
 
 `@`, komutlar arasında da geçerlidir: ÇİZGİ bittikten sonra DAİRE isteminde `@` yazmak çizginin son noktasını verir. Değer her belge için ayrı tutulur; `LASTPOINT` sistem değişkeniyle okunur ve yazılır.

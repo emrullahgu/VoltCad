@@ -4,6 +4,12 @@
 
 Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §3.5 ve §8.1 Ü4.6.
 
+## Komutlar
+
+| Komut | İş |
+|---|---|
+| `PUBLISH`, `YAYINLA` | Seçilen paftaları PDF olarak yazar |
+
 ## Kullanım
 `PUBLISH` ya da `YAYINLA` yazın (**Dosya** menüsünde de "Yayınla: tüm paftalar tek PDF…"). Diyalog:
 

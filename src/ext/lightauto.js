@@ -24,7 +24,7 @@ import * as EMX from './emergency.js';
 import { reportContext, state as reportsState } from './reports.js';
 import { typesFromLibrary } from '../light/phfile.js';
 import { buildRoom, cleanRingInfo, walls, ringCentroid, signedArea } from '../light/room.js';
-import { getAttr, symbolInfo } from '../electrical.js';
+import { getAttr, symbolInfo, writePower } from '../electrical.js';
 import { textSpot, textBox } from '../light/textspot.js';
 import { autoLayout, sampleGeneralType, layoutSummary, AUTO_DEFAULTS, SAMPLE_LABEL } from '../light/autolayout.js';
 import { placeEmergency, placementSummary, project, routeFrame, REASONS } from '../light/emerg-auto.js';
@@ -362,6 +362,7 @@ export function cmdLayout(ed, ids, o = {}) {
       for (const [x, y] of r.world) {
         const ins = { type: 'INSERT', layer: GEN_LAYER, colorIndex: 256, name: P.sym, insertionPoint: { x: x / toM, y: y / toM, z: 0 }, xScale: sz, yScale: sz, zScale: sz, rotation: r.a, columnCount: 1, rowCount: 1, [FLAG]: 'g', _illum: { z: +r.res.z.toFixed(3) } };
         if (!type.sample) ins._illum.t = type.id;
+        writePower(doc, [ins], P.P || (type.sample ? 0 : type.P || typePower(type))); // örnek tipin gücü kullanıcının girdisi değildir, yazılmaz
         changes.push({ id: allocId(doc), before: null, after: ins });
         placed++;
       }

@@ -26,7 +26,7 @@ export const MENUS = Object.freeze([
   ] },
   { id: 'edit', label: N_('Düzen'), items: [
     ['U', N_('Geri al')], ['REDO', N_('Yinele')], 'UNDOMEM', '-',
-    ['CUTCLIP', N_('Kes')], ['COPYCLIP', N_('Kopyala')], ['COPYBASE', N_('Baz noktasıyla kopyala')], ['PASTECLIP', N_('Yapıştır')], ['PASTEBLOCK', N_('Blok olarak yapıştır')], 'PASTEORIG', '-',
+    ['CUTCLIP', N_('Kes')], ['COPYCLIP', N_('Panoya kopyala')], ['COPYBASE', N_('Baz noktasıyla kopyala')], ['PASTECLIP', N_('Yapıştır')], ['PASTEBLOCK', N_('Blok olarak yapıştır')], 'PASTEORIG', '-',
     ['ERASE', N_('Sil')], 'OOPS', ['AI_SELALL', N_('Tümünü seç')], ['QSELECT', N_('Hızlı seçim…')], ['FILTER', N_('Seçim süzgeci (FILTER)…')], ['SELECTSIMILAR', N_('Benzerini seç')], 'FASTSEL', 'KIMLIKBUL', '-', 'FIND',
   ] },
   { id: 'view', label: N_('Görünüm'), items: [
@@ -39,7 +39,7 @@ export const MENUS = Object.freeze([
     ['UCS', N_('Kullanıcı koordinat sistemi (UCS)')], '-', ['INCELE', N_('Salt okunur inceleme modu')],
   ] },
   { id: 'insert', label: N_('Ekle'), items: [
-    'INSERTDLG', 'INSERTFILE', ['ADCENTER', N_('Semboller ve bloklar')], ['PALETLER', N_('Araç paletleri')], '-',
+    'INSERTDLG', 'INSERTFILE', ['SEMBOLLER', N_('Elektrik sembolleri')], ['ADCENTER', N_('Tasarım Merkezi')], ['PALETLER', N_('Araç paletleri')], '-',
     'XREF', ['XATTACH', N_('Dış referans bağla…')], 'XCLIP', 'XBIND', 'XOPEN', ['IMAGEATTACH', N_('Resim / PDF altlığı ekle…')], 'PDFATTACH', ['IMAGECLIP', N_('Resmi kırp — IMAGECLIP')], ['IMAGEADJUST', N_('Resim ayarı — parlaklık, karşıtlık, soldurma')], 'PDFLAYERS', 'PDFADJUST', 'ALTLIKOLCEK', 'PDFALTLIKAL', 'RESIMCIZGI', ['PDFICEAKTAR', N_('PDF (vektörel → çizgi)…')], '-',
     'FIELD', 'UPDATEFIELD', 'FIELDEVAL', 'VERITABLO', '-', L(N_('IFC modeli'), ['IFCAL', 'IFCKAT', 'IFCMODELLER']), ['ANTET', N_('Çerçeve ve antet')],
   ] },
@@ -91,7 +91,7 @@ export const MENUS = Object.freeze([
   ] },
   { id: 'elec', label: N_('Elektrik'), items: [
     L(N_('Tek hat ve pano'), [['PANO', N_('Pano cetveli / tek hat')], 'BOYUTLANDIR', 'TALEP', 'AGTASARIM', '-', 'ISLETMEMODU', 'AGGORUNUM', 'AGMODELI', 'AGCOZUCU', 'SALTERIAC', 'ETKI', 'ETKILISTE', 'NETDENETIM', '-', 'SEMAGUNCELLE']),
-    L(N_('Tesisat ve linye'), [['DEVRE', N_('Linye / devre çiz ve ata')], 'AUTODEVRE', 'TESISATDENETIM', ['ADCENTER', N_('Elektrik sembolleri')], '-', 'TAVATANIM', 'TAVA3B', 'TAVADOLULUK', '-', 'DEVREBALON']),
+    L(N_('Tesisat ve linye'), [['DEVRE', N_('Linye / devre çiz ve ata')], 'AUTODEVRE', 'TESISATDENETIM', 'SEMBOLLER', '-', 'TAVATANIM', 'TAVA3B', 'TAVADOLULUK', '-', 'DEVREBALON']),
     L(N_('Şema ve cihaz'), ['SEMAURET', 'SEMAKILIT', 'POTANSIYEL', 'KLEMENS', 'KABLO', 'TELNUM', 'TELOZELLIK', '-', 'CIHAZLAR', 'CIHAZSEC', 'CAPRAZREF', 'CREFGIT', 'KONTAKATA', 'UCNUM', '-', 'YAPI', 'SAYFA', 'DTNUM', 'DTATA', 'DTDENETIM', '-', 'SEMAMAKROKAYDET', 'MAKROYERLES', 'MAKROKUTUPHANE']),
     L('PLC', ['PLCKART', 'PLCLISTE', 'PLCATA', 'PLCCIZ', 'PLCSAYFA', 'PLCGERIOKU', 'PLCALARM', 'PLCMIMIK', 'IOSAYIM', 'PLCDISA']),
     L(N_('Pano imalatı'), ['PANOYERLESIM', 'PANOGORUNUSLER', 'PANO3B', 'PANODENETIM', 'PANOISI', '-', 'SANALKABLO', 'TELLISTESI', 'DELIKDXF']), '-',
@@ -145,7 +145,7 @@ export const RIBBON = Object.freeze([
     P('clip', N_('Kopyala ve yapıştır'), ['!PASTECLIP', 'COPYCLIP', 'CUTCLIP', 'COPYBASE']),
   ] },
   { id: 'insert', label: N_('Ekle'), panels: [
-    P('block', N_('Blok'), ['!INSERTDLG', '!ADCENTER', 'BLOCKDLG', 'BEDIT', 'WBLOCK']), P('attr', N_('Öznitelik'), ['ATTDEF', 'EATTEDIT', 'BATTMAN']),
+    P('block', N_('Blok'), ['!INSERTDLG', '!SEMBOLLER', 'ADCENTER', 'BLOCKDLG', 'BEDIT', 'WBLOCK']), P('attr', N_('Öznitelik'), ['ATTDEF', 'EATTEDIT', 'BATTMAN']),
     P('ref', N_('Referans'), ['!XREF', 'XATTACH', 'XCLIP', 'IMAGEATTACH', 'PDFATTACH']), P('import', N_('İçe aktar'), ['!PDFICEAKTAR', 'IFCAL', 'COORDIN', 'XLSXAL', 'VCADIN']), P('data', N_('Veri'), ['FIELD', 'UPDATEFIELD', 'VERITABLO', 'DWGPROPS']),
   ] },
   { id: 'annotate', label: N_('Açıklama'), panels: [
@@ -168,7 +168,7 @@ export const RIBBON = Object.freeze([
     P('plot', N_('Çizdir'), ['!PLOT', '!PUBLISH', 'PREVIEW', 'PAGESETUP', 'STYLESMANAGER']), P('export', N_('Dışa aktar'), ['SAVEAS', 'VCADOUT', 'DWGOUT', 'PNGOUT', 'SVGOUT', '3DEXPORT', 'IFCVER', 'PROJEPAKET']),
   ] },
   { id: 'elec', label: N_('Elektrik'), panels: [
-    P('sld', N_('Tek hat ve pano'), ['!PANO', '!BOYUTLANDIR', 'TALEP', 'AGTASARIM', 'AGMODELI', 'ISLETMEMODU', 'ETKI', 'NETDENETIM']), P('inst', N_('Tesisat'), ['!DEVRE', 'ADCENTER', 'AUTODEVRE', 'TESISATDENETIM', 'TAVA3B', 'TAVADOLULUK']),
+    P('sld', N_('Tek hat ve pano'), ['!PANO', '!BOYUTLANDIR', 'TALEP', 'AGTASARIM', 'AGMODELI', 'ISLETMEMODU', 'ETKI', 'NETDENETIM']), P('inst', N_('Tesisat'), ['!DEVRE', 'SEMBOLLER', 'AUTODEVRE', 'TESISATDENETIM', 'TAVA3B', 'TAVADOLULUK']),
     P('schem', N_('Şema ve cihaz'), ['!SEMAURET', 'KLEMENS', 'KABLO', 'TELNUM', 'CIHAZLAR', 'CAPRAZREF', 'DTNUM', 'YAPI', 'SEMADENETIM', 'MAKROKUTUPHANE']), P('plc', 'PLC', ['!PLCKART', 'PLCATA', 'PLCLISTE', 'PLCSAYFA']),
     P('cab', N_('Pano imalatı'), ['!PANOYERLESIM', 'PANOGORUNUSLER', 'PANO3B', 'PANODENETIM', 'PANOISI', 'SANALKABLO', 'TELLISTESI', 'DELIKDXF']), P('cat', N_('Ürün kataloğu'), ['!KATALOG', 'KATALOGESITLE', 'KURALDENETIM']),
   ] },
@@ -210,7 +210,7 @@ export const CONTEXT = Object.freeze([
 /** Şerit düğmelerinin kısa adları (menü etiketi uzun olanlar). Uzun etiket ipucunda gösterilir. */
 export const SHORT_LABELS = Object.freeze({
   BOYUTLANDIR: N_('Boyutlandır'), TALEP: N_('Talep gücü'), AGTASARIM: N_('Ağ sihirbazı'), AGMODELI: N_('Ağ modeli'), ISLETMEMODU: N_('İşletme modları'), ETKI: N_('Etki analizi'), NETDENETIM: N_('Bağlantı denetimi'), PANO: N_('Pano / tek hat'),
-  DEVRE: N_('Linye'), ADCENTER: N_('Semboller'), AUTODEVRE: N_('Otomatik devre'), TESISATDENETIM: N_('Tesisat denetimi'), TAVA3B: N_('Tava güzergâhı'), TAVADOLULUK: N_('Tava doluluğu'), SEMAURET: N_('Şema üret'), KLEMENS: N_('Klemens'), KABLO: N_('Kablo'), TELNUM: N_('Tel numarala'),
+  DEVRE: N_('Linye'), SEMBOLLER: N_('Semboller'), AUTODEVRE: N_('Otomatik devre'), TESISATDENETIM: N_('Tesisat denetimi'), TAVA3B: N_('Tava güzergâhı'), TAVADOLULUK: N_('Tava doluluğu'), SEMAURET: N_('Şema üret'), KLEMENS: N_('Klemens'), KABLO: N_('Kablo'), TELNUM: N_('Tel numarala'),
   CIHAZLAR: N_('Cihazlar'), CAPRAZREF: N_('Çapraz referans'), DTNUM: N_('Etiketle'), DTATA: N_('Etiket ata'), YAPI: N_('Proje yapısı'), SEMADENETIM: N_('Şema denetimi'), MAKROKUTUPHANE: N_('Şema makroları'), PLCKART: N_('PLC kartları'), PLCATA: N_('Kanala ata'), PLCLISTE: N_('Atama listesi'), PLCSAYFA: N_('Kart sayfaları'),
   PANOYERLESIM: N_('Pano yerleşimi'), PANOGORUNUSLER: N_('Pano görünüşleri'), PANO3B: N_('Pano 3B'), PANODENETIM: N_('Pano denetimi'), PANOISI: N_('Isıl hesap'), SANALKABLO: N_('Sanal kablolama'), TELLISTESI: N_('Tel listesi'), DELIKDXF: N_('NC delik'), KATALOG: N_('Katalog'), KATALOGESITLE: N_('Projeye uygula'), KURALDENETIM: N_('Kural denetimi'),
   GERILIMDUSUMU: N_('Gerilim düşümü'), KISADEVRE: N_('Kısa devre'), YUKAKISI: N_('Yük akışı'), DENGESIZAKIS: N_('Dengesiz akış'), HARMONIK: N_('Harmonik'), HARMONIKAG: N_('Harmonik ağ'), KAYIPRAPOR: N_('Kayıplar'), REAKTIFCEZA: N_('Reaktif ceza'), MOTORKALKIS: N_('Motor kalkışı'), DINAMIKKALKIS: N_('Dinamik kalkış'), FLICKER: N_('Kırpışma'), SURUCUYUK: N_('VFD yükleri'),

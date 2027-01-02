@@ -2,6 +2,15 @@
 
 Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `src/lispext.js`, `src/lispmore.js`, `src/lispdict.js` + `src/lispdictdxf.js` (sözlükler), `src/diesel.js`, `src/cmdengine.js` + `src/cmdscript.js` + `src/cmdscript2.js` + `src/cmdscript3.js` (komut ve betik motoru). ActiveX: [vlisp](vlisp.md). Testler: `tests/lisp.test.js`, `tests/r5-lisp-*.test.js`; 40 örnek rutin `tests/fixtures/r5-lisp/`.
 
+## Komutlar
+
+| Komut | İş |
+|---|---|
+| `APPLOAD` | LISP / DCL dosyası yükler |
+| `SCRIPT` | Betik dosyasını çalıştırır |
+| `RSCRIPT` | Betiğin içinde: betiği baştan başlatır |
+| `RESUME` | Duran betiği sürdürür |
+
 ## Dosya yükleme ve çalıştırma
 
 1. `.lsp` dosyası için `APPLOAD` yazın (ya da **LISP / DCL yükle…** menü öğesini seçin) ve dosyayı seçin.

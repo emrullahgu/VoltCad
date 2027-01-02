@@ -9,6 +9,7 @@
 | Komut satırı | Ctrl+9 | `COMMANDLINE` |
 | Temiz ekran | Ctrl+0 | `CLEANSCREENON` |
 | Katmanlar | – | `LAYER` |
+| Elektrik sembolleri | – | `SEMBOLLER` (`SYMBOLS`) |
 | Bloklar | – | `BLOCKSPALETTE` (`BLOKPALETI`), `BLOCKSPALETTECLOSE` |
 | Dış referanslar | – | `XREF` |
 

@@ -20,7 +20,7 @@ registerAction('acadguide', () => { openHelp('acad'); });
 const known = (c) => !!(COMMANDS[c] || registry.commands[c]);
 
 const basics = () => [
-  [t('Fare tekeri'), t('Yakınlaştır / uzaklaştır (imleç noktasına)')], [t('Orta tuş sürükle / Boşluk+sürükle'), t('Kaydır')], [t('Orta tuş çift tık, Z'), t('Tümünü göster')],
+  [t('Fare tekeri'), t('Yakınlaştır / uzaklaştır (imleç noktasına)')], [t('Orta tuş sürükle / Boşluk+sürükle'), t('Kaydır')], [t('Orta tuş çift tık, ZE'), t('Tümünü göster')],
   [t('Sol→sağ pencere'), t('Tamamen içeride kalanları seç')], [t('Sağ→sol pencere'), t('Kesişenleri seç')], [t('Shift+tık'), t('Seçime ekle / çıkar')],
   [t('Çift tık'), t('Yazı, öznitelik veya özellik düzenle')], [t('Seçili nesneyi sürükle'), t('Taşı (Ctrl: kopyala; sağ tuş: menü)')],
   [t('@dx,dy · @L<açı · x,y · sayı'), t('Koordinat girişi (sayı: imleç yönünde mesafe)')], [t('Enter / Boşluk / sağ tık'), t('Komutu bitir veya son komutu tekrarla')],

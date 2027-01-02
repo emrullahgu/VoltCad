@@ -2,6 +2,14 @@
 
 Pafta (layout) kâğıttır; görünüm penceresi modelin bir bölümünü ölçekli gösterir. Pencereler seçilebilir nesnedir: taşınır, kopyalanır, esnetilir, silinir ve her değişiklik geri alınır.
 
+## Pafta komutları
+
+| Komut | İş |
+|---|---|
+| `LAYOUTNEW`, `YENIPAFTA` | Yeni pafta |
+| `LAYOUT`, `LO` | Paftaları kopyalar, adlandırır, sıralar, siler |
+| `ANTET` | Çerçeve ve antet ekler |
+
 ## Paftalar
 
 | İşlem | Nasıl |

@@ -282,7 +282,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const ox = numIn(s.offset[0]), oy = numIn(s.offset[1]);
     // --- ölçek
     const fitC = chk(s.scale === 'fit', t('Kâğıda sığdır'));
-    const picker = scalePicker(H, { N: s.scale === 'fit' ? 1 : s.scale, fit: false, onChange: () => upd() });
+    const picker = scalePicker(H, { N: s.scale === 'fit' ? 1 : s.scale, fit: false, onChange: () => { if (picker.read()) fitC.i.checked = false; upd(); } }); // ölçek seçmek sığdırmayı kapatır: seçilen ölçek sessizce yok sayılmasın
     const lwScale = chk(s.lwScale, t('Çizgi kalınlıklarını ölçekle'));
     const fitPad = numIn(Math.round(s.fitPad * 1000) / 10, 60); fitPad.min = '0'; fitPad.max = '25';
     // --- stil

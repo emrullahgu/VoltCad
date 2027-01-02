@@ -5,7 +5,7 @@ import { labelText, labelTitle, labelUpdates, labelReport } from '../routelabel.
 import { insXY } from '../ocs.js';
 import { registerCommand, registerAction, registerMenuItem, registerXdataField, getHost } from '../ext-api.js';
 import { newId } from '../editor.js';
-import { isLoadSymbol, typeKey, getAttr, panelLocation, symbolInfo, syncPanel, syncAsking, handLines, lengthUnknown, lengthUnknownText, DEFAULT_POWER } from '../electrical.js';
+import { isLoadSymbol, typeKey, getAttr, panelLocation, panelAt, syncPanel, syncAsking, handLines, lengthUnknown, lengthUnknownText, DEFAULT_POWER } from '../electrical.js';
 import { balancePhases } from '../panel.js';
 import { unitToMeter } from '../calc.js';
 import {
@@ -83,7 +83,7 @@ async function autoCircuit() {
     try { p = await editor.ask('point', t('AUTODEVRE — {pano} panosunun yerini gösterin (pano sembolüne tıklarsanız sembol {pano} olarak etiketlenir)', { pano: res.pano })); } catch { return; }
     if (!p) return;
     start = [p[0], p[1]];
-    const pid = editor.hitTest(p[0], p[1], editor.tol(10), (it) => it.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano');
+    const pid = panelAt(editor, p);
     if (pid != null) {
       const pe = doc.items.get(pid).e, cur = getAttr(pe, 'PANO');
       start = insXY(pe);
