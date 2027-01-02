@@ -183,5 +183,13 @@
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "Die Koordinaten sind für diesen Gitterabstand zu groß; Platzierung und Einheit prüfen",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Ein Loch liegt nicht innerhalb der Außengrenze oder zwei gleichartige Grenzen liegen ineinander: Die bebaubare Fläche kann nicht berechnet werden",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "Ein Loch liegt nicht innerhalb der Außengrenze oder zwei gleichartige Grenzen liegen ineinander: Die Fläche konnte nicht berechnet werden",
-  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "Der Name \"{key}\" kommt im selben Objekt mehrfach vor; nur der letzte Wert wurde gelesen"
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "Der Name \"{key}\" kommt im selben Objekt mehrfach vor; nur der letzte Wert wurde gelesen",
+  "Köşe sırası okunamadı: \"{v}\"": "Eckpunktreihenfolge nicht lesbar: \"{v}\"",
+  "Köşe sırasını yazın (ör. 101-102-103 ya da 101-118)": "Eckpunktreihenfolge eingeben (z. B. 101-102-103 oder 101-118)",
+  "Listede olmayan nokta: {list}": "Punkte nicht in der Liste: {list}",
+  "Aynı numara iki ayrı yerde: {list}": "Gleiche Nummer an zwei verschiedenen Stellen: {list}",
+  "Sırada iki kez yazılan nokta: {list}": "Punkte doppelt in der Reihenfolge: {list}",
+  "Parsel için en az 3 köşe gerekir": "Ein Flurstück braucht mindestens 3 Eckpunkte",
+  "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "die Liste schließt am ersten Punkt und die Grenze schneidet sich nicht selbst",
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "die Punkte mit Code \"{code}\" sind fortlaufend nummeriert und die Grenze schneidet sich nicht selbst"
 }

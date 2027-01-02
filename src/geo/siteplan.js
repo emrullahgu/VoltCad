@@ -16,6 +16,8 @@ import { t, localeNum, numLocale } from '../i18n.js';
 import { crsOf, projectionOf, toGeodetic } from './crs.js';
 import { boxOf, findCrossings, pointInRing, ringInfo, ringInside, ringsNested, signedArea } from './common.js';
 import { measureParcel, numberVertices } from './parcel.js';
+import { curvedArea, curvedSetback, curvedSides, isCurved, ringSegs, segDistance, TOL, toLoop } from './arcs.js';
+import { regionWinding } from '../region.js';
 
 const D = Math.PI / 180;
 const fail = (code, problem) => ({ ok: false, code, problem });
@@ -274,6 +276,14 @@ const leftInside = (r) => (signedArea(r.points) > 0) !== !!r.hole;
  */
 export function sideLabels(rings, { placement: pl, scale, kind = 'plane', gapMm = 2, inside = false, digits = 2 }) {
   const gap = gapMm * scale / 1000 * DRAWING_UNITS[pl.unit], left = rings.map(leftInside), out = [];
+  if (isCurved(rings)) { // yay boyu ve yarıçapı; yazı yayın ortasında
+    rings.forEach((r, k) => curvedSides(r).forEach((s, i) => {
+      if (!(s.length > 0)) return;
+      const c = turn(pl.rotation), w = inside ? -1 : 1, n = [w * (s.out[0] * c[0] - s.out[1] * c[1]), w * (s.out[0] * c[1] + s.out[1] * c[0])], m = toDrawing(pl, s.mid);
+      out.push({ ring: k + 1, from: i + 1, to: (i + 1) % r.points.length + 1, length: s.length, text: num(s.length, digits) + (s.radius ? ` R=${num(s.radius, digits)}` : ''), at: plus(m, n, gap), angle: readable(Math.atan2(n[0], -n[1]) / D), out: n });
+    }));
+    return out;
+  }
   for (const s of measureParcel({ rings }, { crs: pl.crs }).sides) {
     const p = rings[s.ring - 1].points, a = toDrawing(pl, p[s.from - 1]), b = toDrawing(pl, p[s.to - 1]), d = minus(b, a), L = len(d);
     if (!(L > 0)) continue; // yinelenen köşe
@@ -290,10 +300,10 @@ export function vertexTable(rings, { digits = 2, from = 1, ...o } = {}) {
   const rows = [];
   let first = from;
   rings.forEach((r, k) => {
-    const v = numberVertices(r.points, { ...o, from: first });
+    const v = numberVertices(r.points, { ...o, from: first }), arcs = r.bulges && curvedSides(r);
     first += v.length;
     v.forEach((q, i) => {
-      const e = v[(i + 1) % v.length], side = Math.hypot(e.x - q.x, e.y - q.y);
+      const e = v[(i + 1) % v.length], side = arcs ? arcs[e.index === (q.index + 1) % v.length ? q.index : e.index].length : Math.hypot(e.x - q.x, e.y - q.y);
       rows.push({ no: q.no, ring: k + 1, index: q.index, x: q.x, y: q.y, side, cells: [q.no, num(q.x, digits), num(q.y, digits), `${q.no}-${e.no}`, num(side, digits)] });
     });
   });
@@ -321,7 +331,8 @@ const SNAP = 1e-5, PROBE = 1e-6; // m: tek düğüm sayılan aralık (0,01 mm) v
  * kadar uzaktır. Aradan komşu arazi geçiyorsa (dar girintinin arkası) o kenarın mesafesi aranmaz; girintinin kendi kenarlarınınki
  * geçerlidir. Şerit ise düz ölçülür: araya giren girintinin ötesine de uzanır. Daire, dışına çizilen çokgenle
  * değiştirilir (en çok 1° adım): yaklaşıklık güvenli yandadır. Sayısal yuvarlama 0,01 mm düzeyindedir.
- * @param {{points, hole}[]} rings grid metresi
+ * Yaylı parselde (rings[i].bulges) yasak bölge kenara d'den yakın yerin tamamıdır ve köşeler hep yuvarlaktır (arcs.js).
+ * @param {{points, hole, bulges?}[]} rings grid metresi
  * @param {(number|null)[][]} distances distances[halka][kenar] (m);  0 geçerlidir (bitişik), boş (null) değer sonucu "kontrol edilemedi" yapar
  * @param {{corners?: 'sharp'|'round', miter?: number}} o
  * @returns {{status: 'ok'|'none'|'unchecked'|'error', pieces: {rings: {points, hole, part}[], area}[], area: number|null, message: string, missing: {ring, side}[]}}
@@ -329,6 +340,11 @@ const SNAP = 1e-5, PROBE = 1e-6; // m: tek düğüm sayılan aralık (0,01 mm) v
  */
 export function setbackArea(rings, distances, { corners = 'sharp', miter = 4 } = {}) {
   const res = (status, message, extra = {}) => ({ status, pieces: [], area: status === 'none' ? 0 : null, message, missing: [], ...extra });
+  const found = (pieces) => {
+    if (!pieces.length) return res('none', t('Bu yaklaşma mesafeleriyle yapı alanı kalmıyor'));
+    const area = pieces.reduce((s, p) => s + p.area, 0), v = num(area, 2, true);
+    return res('ok', pieces.length > 1 ? t('Yapı yaklaşma alanı {n} parça, toplam {v} m²', { n: pieces.length, v }) : t('Yapı yaklaşma alanı {v} m²', { v }), { pieces, area });
+  };
   const pts = rings.map((r) => r.points);
   if (!pts.length || pts.some((p) => p.length < 3 || !p.every(isPt) || !signedArea(p))) return res('error', t('Parsel sınırı alan oluşturmuyor'));
   const sides = setbackSides(rings), missing = [];
@@ -339,6 +355,10 @@ export function setbackArea(rings, distances, { corners = 'sharp', miter = 4 } =
   }
   if (missing.length) return res('unchecked', t('{n} kenarın yapı yaklaşma mesafesi girilmedi: {v}', { n: missing.length, v: unchecked() }), { missing });
   if (sides.length > SETBACK_MAX_SIDES) return res('error', t('Parselde çok fazla kenar var ({n}); sınır {max}', { n: sides.length, max: SETBACK_MAX_SIDES }));
+  if (isCurved(rings)) {
+    const pieces = curvedSetback(rings, distances)?.map((p) => ({ area: curvedArea(p), rings: p.map((r) => ({ ...r, part: 0 })) }));
+    return pieces ? found(pieces) : res('unchecked', t('Yapı alanı hesaplanamadı: çizgiler çok sık ya da üst üste'));
+  }
   const x = findCrossings(pts);
   if (!x.finished || x.hits.some((h) => h.kind !== 'touch')) return res('error', t('Parsel sınırı kendini kesiyor ya da üst üste biniyor: yapı alanı hesaplanamaz'));
   // Tek-çift kuralı dışarıdaki deliği arsa, delikteki deliği ada sayardı
@@ -367,9 +387,7 @@ export function setbackArea(rings, distances, { corners = 'sharp', miter = 4 } =
   }
   const back = (p) => p.map(([a, b]) => [a + ox, b + oy]);
   const pieces = outer.map((o) => ({ area: o.info.area - o.holes.reduce((s, h) => s + h.area, 0), rings: [o.info, ...o.holes].map((q, i) => ({ points: back(q.points), hole: i > 0, part: 0 })) })).sort((a, b) => b.area - a.area);
-  if (!pieces.length) return res('none', t('Bu yaklaşma mesafeleriyle yapı alanı kalmıyor'));
-  const area = pieces.reduce((s, p) => s + p.area, 0), v = num(area, 2, true);
-  return res('ok', pieces.length > 1 ? t('Yapı yaklaşma alanı {n} parça, toplam {v} m²', { n: pieces.length, v }) : t('Yapı yaklaşma alanı {v} m²', { v }), { pieces, area });
+  return found(pieces);
 }
 
 /** e halkasının i. kenarının ucundaki (w 1: sonu, −1: başı) köşe dolgusu ya da daire dilimi */
@@ -577,23 +595,24 @@ function nearestOn(p, a, b) {
  *   status yalnız uzaklığı istenenle karşılaştırır (boşsa 'unchecked'); öğenin parselin dışında olduğunu where söyler.
  */
 export function borderDistances(rings, objects) {
-  const sides = setbackSides(rings);
+  const sides = setbackSides(rings), curved = isCurved(rings), segs = curved ? rings.map(ringSegs) : null;
   return objects.map((o) => {
     const pts = o.points, name = o.name ?? null;
     if (!Array.isArray(pts) || !pts.length || !pts.every(isPt) || !sides.length) return { name, distance: null, from: null, at: null, ring: null, side: null, where: null, required: null, status: 'unchecked', text: unchecked() };
-    const segs = pts.length === 1 ? [[pts[0], pts[0]]] : pts.slice(1).map((p, i) => [pts[i], p]);
-    if (o.closed && pts.length > 2) segs.push([pts[pts.length - 1], pts[0]]);
+    const own = pts.length === 1 ? [[pts[0], pts[0]]] : pts.slice(1).map((p, i) => [pts[i], p]);
+    if (o.closed && pts.length > 2) own.push([pts[pts.length - 1], pts[0]]);
     let best = { d: Infinity };
     const offer = (from, at, s) => { const d = len(minus(from, at)); if (d < best.d) best = { d, from, at, ring: s.ring, side: s.side }; };
-    for (const s of sides) for (const [a, b] of segs) {
+    for (const s of sides) for (const [a, b] of own) {
+      if (curved) { const q = segDistance({ a, b, arc: null }, segs[s.ring][s.side]); offer(q.from, q.at, s); continue; }
       const r = minus(b, a), q = minus(s.to, s.from), w = minus(s.from, a), den = cross(r, q);
       if (den) { const u = cross(w, q) / den, v = cross(w, r) / den; if (u >= 0 && u <= 1 && v >= 0 && v <= 1) { const p = plus(a, r, u); offer(p, p, s); } }
       for (const p of [a, b]) offer(p, nearestOn(p, s.from, s.to), s);
       for (const p of [s.from, s.to]) offer(nearestOn(p, a, b), p, s);
     }
     let inside = false;
-    for (const r of rings) if (pointInRing(pts[0], r.points) > 0) inside = !inside;
-    const where = best.d <= 1e-9 ? 'crosses' : inside ? 'inside' : 'outside', required = isNum(o.required) && o.required >= 0 ? o.required : null;
+    for (const r of rings) if (curved ? regionWinding([toLoop(r, pts[0])], 0, 0) : pointInRing(pts[0], r.points) > 0) inside = !inside;
+    const where = best.d <= (curved ? TOL : 1e-9) ? 'crosses' : inside ? 'inside' : 'outside', required = isNum(o.required) && o.required >= 0 ? o.required : null;
     const status = required === null ? 'unchecked' : best.d + 1e-9 >= required ? 'ok' : 'short', v = num(best.d, 2);
     const place = where === 'crosses' ? t('parsel sınırına değiyor ya da sınırı kesiyor') : where === 'inside' ? t('parselin içinde, sınıra {v} m', { v }) : t('parselin dışında, sınıra {v} m', { v });
     const check = status === 'unchecked' ? t('istenen uzaklık girilmedi: {v}', { v: unchecked() }) : status === 'ok' ? t('istenen {v} m sağlanıyor', { v: num(required) }) : t('istenen {v} m sağlanmıyor', { v: num(required) });

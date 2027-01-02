@@ -183,5 +183,13 @@
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "Współrzędne są zbyt duże dla tego odstępu siatki; sprawdź położenie i jednostkę",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Otwór nie leży wewnątrz granicy zewnętrznej albo dwie granice tego samego rodzaju są zagnieżdżone: nie można obliczyć obszaru zabudowy",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "Otwór nie leży wewnątrz granicy zewnętrznej albo dwie granice tego samego rodzaju są zagnieżdżone: nie udało się obliczyć pola powierzchni",
-  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "nazwa \"{key}\" powtarza się w tym samym obiekcie; odczytano tylko ostatnią wartość"
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "nazwa \"{key}\" powtarza się w tym samym obiekcie; odczytano tylko ostatnią wartość",
+  "Köşe sırası okunamadı: \"{v}\"": "Nie można odczytać kolejności narożników: „{v}”",
+  "Köşe sırasını yazın (ör. 101-102-103 ya da 101-118)": "Wpisz kolejność narożników (np. 101-102-103 lub 101-118)",
+  "Listede olmayan nokta: {list}": "Punkty spoza listy: {list}",
+  "Aynı numara iki ayrı yerde: {list}": "Ten sam numer w dwóch różnych miejscach: {list}",
+  "Sırada iki kez yazılan nokta: {list}": "Punkty wpisane dwukrotnie w kolejności: {list}",
+  "Parsel için en az 3 köşe gerekir": "Działka wymaga co najmniej 3 narożników",
+  "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "lista zamyka się w pierwszym punkcie, a granica sama się nie przecina",
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "punkty z kodem „{code}” mają kolejne numery, a granica sama się nie przecina"
 }
