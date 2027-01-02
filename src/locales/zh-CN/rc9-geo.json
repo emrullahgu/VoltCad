@@ -183,5 +183,13 @@
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "坐标对于此网格间距过大；请检查定位和单位",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "有孔洞不在外边界内，或两个同类边界相互嵌套：无法计算可建区域",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "有孔洞不在外边界内，或两个同类边界相互嵌套：无法计算面积",
-  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "同一对象中名称 \"{key}\" 重复；仅读取了最后一个值"
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "同一对象中名称 \"{key}\" 重复；仅读取了最后一个值",
+  "Köşe sırası okunamadı: \"{v}\"": "无法读取角点顺序：“{v}”",
+  "Köşe sırasını yazın (ör. 101-102-103 ya da 101-118)": "请输入角点顺序（如 101-102-103 或 101-118）",
+  "Listede olmayan nokta: {list}": "列表中没有的点：{list}",
+  "Aynı numara iki ayrı yerde: {list}": "同一编号位于两个不同位置：{list}",
+  "Sırada iki kez yazılan nokta: {list}": "顺序中重复输入的点：{list}",
+  "Parsel için en az 3 köşe gerekir": "地块至少需要 3 个角点",
+  "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "列表在第一点闭合，且边界不自相交",
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "代码为“{code}”的点编号连续，且边界不自相交"
 }

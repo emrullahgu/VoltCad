@@ -183,5 +183,13 @@
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "The coordinates are too large for this grid spacing; check the placement and the unit",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "A hole is not inside the outer boundary, or two boundaries of the same kind are nested: the buildable area cannot be calculated",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "A hole is not inside the outer boundary, or two boundaries of the same kind are nested: the area could not be calculated",
-  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "the name \"{key}\" is repeated in the same object; only the last value was read"
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "the name \"{key}\" is repeated in the same object; only the last value was read",
+  "Köşe sırası okunamadı: \"{v}\"": "Could not read the corner order: \"{v}\"",
+  "Köşe sırasını yazın (ör. 101-102-103 ya da 101-118)": "Enter the corner order (e.g. 101-102-103 or 101-118)",
+  "Listede olmayan nokta: {list}": "Points not in the list: {list}",
+  "Aynı numara iki ayrı yerde: {list}": "Same number at two different places: {list}",
+  "Sırada iki kez yazılan nokta: {list}": "Points entered twice in the order: {list}",
+  "Parsel için en az 3 köşe gerekir": "A parcel needs at least 3 corners",
+  "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "the list closes at the first point and the boundary does not cross itself",
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "points with code \"{code}\" are numbered consecutively and the boundary does not cross itself"
 }

@@ -183,5 +183,13 @@
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "Las coordenadas son demasiado grandes para este intervalo de cuadrícula; compruebe la ubicación y la unidad",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Un hueco no está dentro del límite exterior o hay dos límites del mismo tipo anidados: no se puede calcular el área edificable",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "Un hueco no está dentro del límite exterior o hay dos límites del mismo tipo anidados: no se pudo calcular el área",
-  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "el nombre \"{key}\" se repite en el mismo objeto; solo se leyó el último valor"
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "el nombre \"{key}\" se repite en el mismo objeto; solo se leyó el último valor",
+  "Köşe sırası okunamadı: \"{v}\"": "No se pudo leer el orden de los vértices: \"{v}\"",
+  "Köşe sırasını yazın (ör. 101-102-103 ya da 101-118)": "Escriba el orden de los vértices (p. ej. 101-102-103 o 101-118)",
+  "Listede olmayan nokta: {list}": "Puntos que no están en la lista: {list}",
+  "Aynı numara iki ayrı yerde: {list}": "Mismo número en dos lugares distintos: {list}",
+  "Sırada iki kez yazılan nokta: {list}": "Puntos escritos dos veces en el orden: {list}",
+  "Parsel için en az 3 köşe gerekir": "Una parcela necesita al menos 3 vértices",
+  "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "la lista se cierra en el primer punto y el límite no se cruza a sí mismo",
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "los puntos con código \"{code}\" tienen números consecutivos y el límite no se cruza a sí mismo"
 }

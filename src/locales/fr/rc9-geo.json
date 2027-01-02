@@ -183,5 +183,13 @@
   "Koordinatlar bu ağ aralığı için çok büyük; yerleşimi ve birimi denetleyin": "Les coordonnées sont trop grandes pour ce pas de quadrillage ; vérifiez le placement et l’unité",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz": "Un trou n’est pas à l’intérieur de la limite extérieure ou deux limites de même type sont imbriquées : la zone constructible ne peut pas être calculée",
   "Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: alan hesaplanamadı": "Un trou n’est pas à l’intérieur de la limite extérieure ou deux limites de même type sont imbriquées : la surface n’a pas pu être calculée",
-  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "le nom \"{key}\" est répété dans le même objet ; seule la dernière valeur a été lue"
+  "\"{key}\" adı aynı nesnede yineleniyor; yalnız son değer okundu": "le nom \"{key}\" est répété dans le même objet ; seule la dernière valeur a été lue",
+  "Köşe sırası okunamadı: \"{v}\"": "Ordre des sommets illisible : « {v} »",
+  "Köşe sırasını yazın (ör. 101-102-103 ya da 101-118)": "Saisissez l’ordre des sommets (p. ex. 101-102-103 ou 101-118)",
+  "Listede olmayan nokta: {list}": "Points absents de la liste : {list}",
+  "Aynı numara iki ayrı yerde: {list}": "Même numéro à deux endroits différents : {list}",
+  "Sırada iki kez yazılan nokta: {list}": "Points saisis deux fois dans l’ordre : {list}",
+  "Parsel için en az 3 köşe gerekir": "Une parcelle exige au moins 3 sommets",
+  "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "la liste se ferme sur le premier point et la limite ne se recoupe pas",
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "les points de code « {code} » sont numérotés à la suite et la limite ne se recoupe pas"
 }
