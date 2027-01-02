@@ -115,6 +115,18 @@ test('"Çizimden güncelle": cetvel ve linye etiketi tek adımda döner', async 
   W.doc.undo(); assert.equal(etiket(), once); assert.equal(doc.undoStack.length, n);
 });
 
+test('"Çizimden güncelle" elle yazılanı sorduğunda da tek adımdır: sonraki alan düzenlemesi aynı değişikliği ikinci kez yazmaz', async () => {
+  const doc = new CadDocument(); ensureSymbolBlock(doc, 'VC_PRIZ_CIFT'); ensureAttdefs(doc, 'VC_PRIZ_CIFT');
+  const e = { type: 'INSERT', layer: 'E-PRIZ', name: 'VC_PRIZ_CIFT', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 };
+  for (const [k, v] of [['PANO', 'AP'], ['DEVRE', '1'], ['GUC', '3500 W']]) setAttr(doc, e, k, v);
+  doc.addEntities('sembol', [e]);
+  const W = await pencere(proje(), doc), P = () => W.P.list[0].circuits[0].P; await tusla(W.td(0, 4), '3'); assert.equal(P(), 3);
+  const n = doc.undoStack.length; W.H.onay = 'alt'; // Çizimdekini al
+  dugme(W.H.form, /^Çizimden güncelle$/).click(); await bekle(); await dur(); assert.equal(W.H.sorular.length, 1); assert.equal(P(), 3.5); assert.equal(doc.undoStack.length, n + 1);
+  const L = () => W.P.list[0].circuits[1].L, eski = L(); await tusla(W.td(1, 7), '33'); assert.equal(L(), 33); assert.equal(doc.undoStack.length, n + 2);
+  doc.undo(); await dur(); assert.equal(L(), eski); assert.equal(P(), 3.5, 'yalnız son alan döner'); doc.undo(); await dur(); assert.equal(P(), 3); doc.undo(); await dur(); assert.equal(P(), 2);
+});
+
 test('"+ Tali pano" sonra pano yerleşimi açılsa ya da başka panoya bakılsa da tek Ctrl+Z ile gider', async () => {
   const { cabinetOf } = await import('../src/ext/cabinet.js');
   const P = proje(); for (const k of ['limitLight', 'limitSocket', 'limitMotor', 'limit', 'mainRcdType']) delete P.list[1][k];

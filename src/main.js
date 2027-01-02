@@ -23,7 +23,7 @@ import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
-import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, markHand, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, symbolPts, routePoints, polyLength, syncPanel, drawingSnap, lengthUnknown, panelLocation, symbolInfo, handLines, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, isRoutePoly, panelNames, routeLabels, labelKey } from './electrical.js';
+import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, markHand, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, symbolPts, routePoints, polyLength, syncPanel, drawingSnap, lineShare, lengthUnknown, panelLocation, symbolInfo, handLines, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, isRoutePoly, panelNames, routeLabels, labelKey } from './electrical.js';
 import { commitWithPanels, leftCircuitChanges, suggestStartNo, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
 import { driftKeys, PLACED } from './panelmark.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
@@ -1609,8 +1609,8 @@ async function pickRoute(i) {
   if (ids && ids.length) {
     const r = await routeLength(ids, c.L, (m) => confirmDialog(t('Eksik ölçüm'), m, t('Yine de yaz')));
     if (r) {
-      const extra = +panelData.routeExtra || 0;
-      c.L = +(r.m * (1 + extra / 100)).toFixed(1);
+      const extra = +panelData.routeExtra || 0, vert = +panelData.vertical || 0;
+      c.L = lineShare(r.m, extra, vert); // "Çizimden güncelle" ve uyum denetimiyle aynı boy
       if (!ids.some((id) => doc.items.get(id)?.e._circuit)) markHand(c, 'L'); // devre güzergâhı değil: silinen güzergâhın boyu sayılmaz
       savePanel();
       // en uzun parçaya etiket
@@ -1630,7 +1630,7 @@ async function pickRoute(i) {
         doc.addEntities(t('Güzergâh etiketi'), [{ type: 'TEXT', layer: 'E-KABLO-ETIKET', colorIndex: 256, text: txt, startPoint: { x: mx, y: my }, endPoint: { x: mx, y: my }, textHeight: th, rotation: ang, xScale: 1, halign: 1, valign: 1 }]);
         renderLayers();
       }
-      toast(t('Devre {no}: L = {L} m ({n} nesne{extra})', { no: c.no, L: fmt(c.L, 1), n: r.n, extra: extra ? t(', +%{pct} pay', { pct: extra }) : '' }) + (r.skipped ? ' — ' + tn('{n} nesne ölçülemedi', r.skipped) : ''), !!r.skipped);
+      toast(t('Devre {no}: L = {L} m ({n} nesne{extra})', { no: c.no, L: fmt(c.L, 1), n: r.n, extra: (extra ? t(', +%{pct} pay', { pct: fmt(extra, 1) }) : '') + (vert ? t(', +{m} m düşey pay', { m: fmt(vert, 2) }) : '') }) + (r.skipped ? ' — ' + tn('{n} nesne ölçülemedi', r.skipped) : ''), !!r.skipped);
     }
   }
   editor.sel.clear(); editor.selectionChanged();

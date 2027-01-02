@@ -12,7 +12,7 @@ import { panelStep } from './panelkeys.js';
 import { ocsMatrix, ocsApply } from './ocs.js';
 import {
   isLoadSymbol, typeKey, getAttr, setAttr, tagPanel, ensureAttdefs, collectCircuits, nestedCircuits, routePoints, polyLength, circuitKey,
-  circuitOfRoute, routeLabels, labelKey, panelNames, newCircuitDefaults, lengthUnknown, symbolInfo, THREE_PHASE_KEYS, routeLengths, nestedRoutes, parsePowerW, powerText, powerGapTrace, offRoute, isRoutePoly, LINYE_LAYER, LOAD_CATS, drawingSnap, typeSummary, symbolPts,
+  circuitOfRoute, routeLabels, labelKey, panelNames, newCircuitDefaults, lengthUnknown, symbolInfo, THREE_PHASE_KEYS, routeLengths, nestedRoutes, parsePowerW, powerText, powerGapTrace, offRoute, isRoutePoly, LINYE_LAYER, LOAD_CATS, drawingSnap, typeSummary, symbolPts, lineShare,
 } from './electrical.js';
 import { computeProject, cableName, rowIssues, rowStatus, isBadIssue, panelStatus } from './panel.js';
 import { loopMissText } from './rules/panel-level.js';
@@ -585,7 +585,7 @@ export { rowIssues };
 export function unsyncedCircuits(doc, list, { unitM = null, circuits = collectCircuits(doc).circuits, idx = routeIndex(doc, list.map((p) => p.name)), nested = nestedCircuits(doc), routes = unitM > 0 ? routeLengths(doc, list.map((p) => p.name)) : null } = {}) {
   const out = [], noUnit = lengthUnknown(doc); // birimsiz çizimde boy karşılaştırılamaz
   const diffL = (pn, row, key) => {
-    const r = noUnit ? 0 : routes?.get(key), L = r ? +((r * unitM) * (1 + (+pn.routeExtra || 0) / 100) + (+pn.vertical || 0)).toFixed(1) : null;
+    const r = noUnit ? 0 : routes?.get(key), L = r ? lineShare(r * unitM, pn.routeExtra, pn.vertical) : null;
     return L != null && +row.L !== L ? [{ field: 'L', drawing: L, panel: +row.L || 0 }] : [];
   };
   for (const [key, c] of circuits) {

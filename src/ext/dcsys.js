@@ -254,6 +254,7 @@ export function openScDialog() {
 
 export async function exportScCsv() {
   const H = getHost();
+  if (scIsExample(dcRead())) { H.toast(t('Eğri dışa aktarılmadı: bu projede DC verisi girilmedi. Önce DCKISADEVRE penceresinde kendi değerlerinizi girin.'), true); return null; }
   const R = computeSc();
   const T = R.sc.total;
   if (!T?.ok) { H.toast(t('DC kısa devre hesaplanamadı'), true); return null; }
@@ -388,9 +389,10 @@ registerExportItem({ label: t('DC kısa devre eğrisi (CSV)…'), kbd: 'DCKISADE
 // LISP: (vc:dcsc-ip) (vc:dcsc-ik) → A · (vc:dcark-e) → J/cm² · (vc:aku-ah) → Ah · (vc:aku-hava) → m³/h
 registerLispInstaller((lisp) => {
   if (typeof lisp?.def !== 'function') return;
+  // veri girilmemiş projede örnek değerlerin sonucu da verilmez (nil)
   // sınır değer ("en az") sayı olarak verilmez: çağıran onu kesin sonuç sanırdı
-  const sc = () => { try { const R = computeSc(); return R.sc.total?.incomplete ? { arc: R.arc?.incomplete ? null : R.arc } : R; } catch { return null; } };
-  const bt = () => { try { return computeBattery(); } catch { return null; } };
+  const sc = () => { try { if (scIsExample(dcRead())) return null; const R = computeSc(); return R.sc.total?.incomplete ? { arc: R.arc?.incomplete ? null : R.arc } : R; } catch { return null; } };
+  const bt = () => { try { if (battIsExample(dcRead())) return null; return computeBattery(); } catch { return null; } };
   lisp.def('VC:DCSC-IP', () => sc()?.sc?.total?.ip ?? null);
   lisp.def('VC:DCSC-IK', () => sc()?.sc?.total?.Ik ?? null);
   lisp.def('VC:DCARK-E', () => sc()?.arc?.main?.E_J ?? null);

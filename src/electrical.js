@@ -454,6 +454,8 @@ export const lengthUnknownText = () => t('çizimin birimi belirtilmemiş, güzer
  * korunur (DEVRE / AUTODEVRE: başka devreye dokunan komut elle yazılanı silmez). Korunan değer changes'ta söylenir.
  * @returns {{changes: string[], added: string[], stale: string[], hand: {no, field: 'P'|'L', from: number, to: number}[]}} hand: çizimden gelmediği hâlde çizimdekinden farklı olan değerler
  */
+/** Çizimde ölçülen güzergâh (m) → cetvelin L değeri: güzergâh payı % ve düşey pay m */
+export const lineShare = (m, extraPct, vertical) => +(m * (1 + (+extraPct || 0) / 100) + (+vertical || 0)).toFixed(1);
 export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false, panels = [], snap = drawingSnap(doc, [pn.name, ...panels]), hand: mode = 'take' } = {}) {
   const { circuits, routes, nested } = snap;
   const hand = [], changes = [], added = [], noUnit = lengthUnknown(doc);
@@ -472,7 +474,7 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
     const r = routes.get(key);
     if (!r) return;
     if (noUnit) { skippedL = true; return; }
-    const L = +((r * unitM) * (1 + extraPct / 100) + vertical).toFixed(1);
+    const L = lineShare(r * unitM, extraPct, vertical);
     set(row, 'L', L, { L, r: +(r * unitM).toFixed(2) });
   };
   for (const c of circuits.values()) {

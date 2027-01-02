@@ -52,7 +52,7 @@ export async function saveVersion(store, native, meta = {}) {
   const rec = await encodeText(json, { compress: meta.compress !== false });
   const m = {
     id, docKey: meta.docKey || native.uid || '', name, desc: String(meta.desc ?? '').slice(0, 2000), user: meta.user || '', t: now,
-    fileName: meta.fileName || '', count: (native.entities || []).length, layers: (native.layers || []).length,
+    fileName: meta.fileName || '', ...(meta.filePath ? { filePath: String(meta.filePath) } : {}), count: (native.entities || []).length, layers: (native.layers || []).length,
     blocks: (native.blocks || []).length, layouts: (native.layouts || []).length,
     enc: rec.enc, bytes: storedBytes(rec), raw: json.length, journalSeq: meta.journalSeq ?? null,
     ...(meta.approved ? { approved: { by: String(meta.approved).slice(0, 120), t: now } } : {}),

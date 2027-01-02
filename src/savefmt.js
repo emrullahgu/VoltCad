@@ -8,9 +8,10 @@ import { allEntities, drawCount, loudObjs } from './lossreport.js';
 import { isOle } from './ole.js';
 import { DXF_VERSIONS } from './dxf/upgrade.js';
 import { canWriteR12Mesh } from './dxf/r12poly.js';
-import { r12DocLoss } from './dxf/r12tables.js';
+import { r12DocLoss, isHidden, R12_HIDDEN_LAYER } from './dxf/r12tables.js';
 import { UNIT_NAMES } from './units.js';
 import { hasFields } from './fields.js';
+import { circuitOfRoute, isRoutePoly, routeLabels } from './electrical.js';
 
 /** kw: komut satırı seçeneği · code: AutoCAD AcSaveAsType numarası (SAVEFORMAT bunu da kabul eder) · def: varsayılan biçim olabilir mi */
 export const FORMATS = Object.freeze([
@@ -94,6 +95,17 @@ export function dwgPrefix(app) {
 /** src/dxfwriter.js'in aynı türle yazdığı türler; XLINE / RAY / katı / OLE yazılmaz, kalanı patlatılır */
 const R12_SAME = new Set(['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'POINT', 'SOLID', 'TRACE', '3DFACE', 'TEXT', 'ATTDEF', 'ATTRIB', 'INSERT']);
 const R12_LOST = new Set(['XLINE', 'RAY', '3DSOLID', 'REGION', 'BODY']);
+/** R12 _circuit alanını taşımaz: yeniden açılınca etiketten (ya da etiketli kolundan) bulunamayan güzergâhların devreleri */
+function r12Routes(doc) {
+  const items = new Map(), own = [];
+  for (const id of doc?.order || []) {
+    const it = doc.items.get(id);
+    if (it?.e?._circuit && isRoutePoly(it.e)) { const e = { ...it.e }; delete e._circuit; own.push([it.e._circuit, e]); items.set(id, { ...it, e }); } else if (it) items.set(id, it);
+  }
+  if (!own.length) return [];
+  const bare = { order: doc.order, items }, labels = routeLabels(bare);
+  return [...new Set(own.filter(([k, e]) => circuitOfRoute(bare, e, labels) !== k).map(([k]) => k))];
+}
 /** R12 kayıp raporu: {lost, converted, layouts, images, xdata, xdict, r12: {units, noplot, lwLayers, lwEnts, rgbLayers, rgbEnts, alpha, groups}} */
 export function r12Report(doc) {
   const r = { lost: {}, converted: {}, layouts: 0, images: 0, xdata: 0, xdict: 0 };
@@ -109,7 +121,8 @@ export function r12Report(doc) {
   }
   r.layouts = (doc?.layouts || []).filter((L) => (L?._doc?.items?.size ?? L?.entities?.length ?? 0) > 0 || L?.viewports?.length > 0).length; // açılmamış paftada pencereler nesne listesinde yoktur
   const all = [...allEntities(doc)];
-  r.r12 = { ...r12DocLoss(doc, all), tables: all.filter((e) => e._tbl).length, anno: all.filter((e) => e._anno).length, fields: all.filter(hasFields).length };
+  r.r12 = { ...r12DocLoss(doc, all), tables: all.filter((e) => e._tbl).length, anno: all.filter((e) => e._anno).length, fields: all.filter(hasFields).length,
+    routes: r12Routes(doc), hidden: [...[...(doc?.items?.values() || [])].map((it) => it.e), ...[...(doc?.blocks || [])].flatMap(([n, b]) => (/^\*(model|paper)_space/i.test(n) || b?._xref ? [] : b?.entities || []))].filter(isHidden).length };
   return r;
 }
 export const countImages = (doc) => { let n = 0; for (const e of allEntities(doc)) if (e._src) n++; return n; };
@@ -129,6 +142,8 @@ export function lossLines(rep = {}) {
   if (Object.keys(rep.src || {}).length) lost.push(t('Sürüm değiştiği için yazılmayan kaynak kayıtları: {list}', { list: list(rep.src) }));
   if (rep.images) lost.push(t('Altlık resimler yalnız .vcad dosyasında saklanır: {n}', { n: rep.images }));
   const R = rep.r12, names = (a) => a.slice(0, 6).join(', ') + (a.length > 6 ? '…' : '');
+  if (R?.routes.length) lost.push(t('Güzergâhın devre bilgisi yazılmaz; dosya yeniden açılınca etiketi olmayan şu devrelerin boyu sayılmaz: {list}. Devre etiketlerini ekleyin ya da DXF 2004 ve sonrası bir biçim seçin.', { list: names(R.routes) }));
+  if (R?.hidden) changed.push(t('R12\'de gizli nesne yoktur; gizli nesneler dondurulmuş "{layer}" katmanına yazılır: {n}', { layer: R12_HIDDEN_LAYER, n: R.hidden }));
   if (R?.units) lost.push(t('R12\'de çizim birimi yoktur ({u}); AutoCAD dosyayı birimsiz açar', { u: UNIT_NAMES[R.units] || R.units }));
   if (R?.noplot.length) lost.push(t('Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}', { list: names(R.noplot) }));
   if (R?.lwLayers || R?.lwEnts) lost.push(t('Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne', { n: R.lwLayers, m: R.lwEnts }));

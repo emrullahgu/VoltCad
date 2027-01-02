@@ -694,7 +694,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
   const gapPt = 10 / PT_MM; // sayfalar arası 10 mm (kâğıtta)
 
   for (const pageNo of list) {
-    if (ents.length >= maxEnts) { stats.truncated = true; break; }
+    if (ents.length >= maxEnts) { stats.truncated = true; stats.missed = list.slice(list.indexOf(pageNo)); break; }
     const page = await pdf.getPage(pageNo);
     const vp = page.getViewport({ scale: 1 });
     // kullanıcı uzayı → sayfa uzayı (punto, alt-sol orijin, y yukarı; /Rotate ve kırpma kutusu dahil)
@@ -884,7 +884,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
         }
         default: break;
       }
-      if (ents.length + strokes.length > maxEnts) { stats.truncated = true; break; }
+      if (ents.length + strokes.length > maxEnts) { stats.truncated = true; (stats.partial ||= []).push(pageNo); break; }
     }
 
     // birleştirme → nesneler
@@ -961,11 +961,19 @@ export async function importPdf2(data, o, pdfjs) {
 
 /**
  * Sonucun katman ve çizgi tipi tanımlarını belgeye ekler (nesneler eklenmeden önce çağrılır). Var olan katmanlara
- * dokunulmaz (yalnız gizli OCG katmanı yeni oluşturuluyorsa kapalı açılır). Ad çakışan farklı desenli çizgi tipleri
+ * dokunulmaz; gizli OCG katmanı kapalı gelir, aynı adlı katman açıksa "_2" ekli ayrı katmana gider. Ad çakışan farklı desenli çizgi tipleri
  * yeniden adlandırılır ve nesnelerdeki başvurular güncellenir.
  */
 export function applyPdfImport(doc, r) {
-  for (const L of r.layers || []) if (!doc.layers.has(L.name)) doc.addLayer(L.name, L.color || '#ffffff', { off: !!L.off });
+  const shown = (n) => { const L = doc.layers.get(n); return L && !L.off && !L.frozen; };
+  for (const L of r.layers || []) {
+    let name = L.name;
+    if (L.off && shown(name)) { // gizli PDF katmanı açık katmana karışıp görünür olmasın
+      for (let n = 2; shown(name) || r.layers.some((q) => q !== L && q.name === name); n++) name = `${L.name}_${n}`;
+      for (const e of r.entities) if (e.layer === L.name) e.layer = name;
+    }
+    if (!doc.layers.has(name)) doc.addLayer(name, L.color || '#ffffff', { off: !!L.off });
+  }
   const rename = new Map();
   for (const lt of r.linetypes || []) {
     let name = lt.name.toUpperCase(), n = 1;

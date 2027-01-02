@@ -12,7 +12,7 @@
   - Alt düğmeler: Kurgusal örnek (iki tıklamayla onay; gerçek ürün verisi değildir), SVG kaydet, PDF kaydet (A4 yatay: grafik + çift tablosu + kontroller + kabuller), Cihazlar JSON, Çizime yerleştir (sol alt köşe; sayı yazılırsa genişlik; **E-TCC** katmanına LWPOLYLINE/LINE/TEXT, tek geri alma adımı), "Elektrik hesap raporuna ekle".
 - **Hesap sekmesi** → "Zaman–akım eğrileri ve seçicilik (TCC)": özet grafik, çift sonuçları, düğmeler.
 - **Elektrik hesap raporu**: işaretliyse "Ek hesaplar" bölümünde cihaz tablosu (model/ayar/veri kaynağı), vektörel grafik, çift tablosu ve kontroller; "seçici değil" çiftleri ve UYGUN DEĞİL kontrolleri "Sonuç" listesine yazılır.
-- **Kalıcılık:** çalışma projede (.vcad) saklanır; cihazlar açık JSON biçimindedir. Çizime yerleştirilen grafik sıradan DXF nesneleridir.
+- **Kalıcılık:** çalışma projede (.vcad) saklanır; cihazlar açık JSON biçimindedir. Çizime yerleştirilen grafik sıradan DXF nesneleridir ve kendiliğinden yenilenmez: cihaz, ayar ya da kısa devre akımı sonradan değişirse MESAJLAR bunu yazar (`TCC.CIZIMESKI`), `SEMAGUNCELLE` grafiği yerinde yeniden çizer. Eski sürümde yerleştirilmiş grafik için "güncelliği kontrol edilemedi" yazılır.
 
 ## Veriler
 
