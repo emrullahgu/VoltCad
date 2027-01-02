@@ -1,7 +1,7 @@
 // Çapraz kontrol — sözlük: cetvel sütun başlıkları (Türkçe, İngilizce, çizimin çıktı dili), başlık yazılarından pano adı, özet satırları.
 // Saf mantık, DOM yok. Belge: docs/arastirma/2026-12-28-capraz-kontrol.md
 import { tOut, getOutLang } from '../i18n.js';
-import { fold, NUM, parseNum, parsePower, parseCable, parseLength, parseBreaker, parseRcd, looksLikeBoard, boardCode, pureCode, CERTAIN, PROBABLE } from './values.js';
+import { fold, NUM, parseNum, parsePower, parseCable, parseLength, parseBreaker, parseRcd, looksLikeBoard, boardCode, pureCode, ROLE, CERTAIN, PROBABLE } from './values.js';
 
 // ------------------------------------------------------------------ sütun başlıkları
 
@@ -104,7 +104,7 @@ export function headerType(text) {
 
 // ------------------------------------------------------------------ başlıktan pano adı
 
-const DIAG_SRC = '(?:EINPOLIGER?S?\\s*)?UBERSICHTSSCHALTPLAN|EINPOLIGE[RS]?\\s*(?:SCHALTPLAN|SCHEMA|DARSTELLUNG)|VERTEILERPLAN|STROMLAUFPLAN|SCHEMA\\s*UNIFILA(?:IRE|RE)|(?:ESQUEMA|DIAGRAMA)\\s*UNIFILAR|SCHEMAT\\s*(?:IDEOWY|JEDNOKRESKOWY)|ОДНОЛИНЕИНАЯ\\s*СХЕМА|TEK\\s*HAT(?:\\s*(?:SEMASI|PROJESI|DIYAGRAMI))?|SINGLE[\\s-]*LINE(?:\\s*(?:DIAGRAM|SCHEME))?|ONE[\\s-]*LINE\\s*DIAGRAM|SLD';
+const DIAG_SRC = '(?:EINPOLIGER?S?\\s*)?UBERSICHTSSCHALTPLAN|EINPOLIGE[RS]?\\s*(?:SCHALTPLAN|SCHEMA|DARSTELLUNG)|VERTEILERPLAN|STROMLAUFPLAN|SCHEMA\\s*UNIFILA(?:IRE|RE)|(?:ESQUEMA|DIAGRAMA)\\s*UNIFILAR|SCHEMAT\\s*(?:IDEOWY|JEDNOKRESKOWY)|ОДНОЛИНЕИНАЯ\\s*СХЕМА|PRENSIP\\s*SEMA(?:SI)?|TEK\\s*HAT(?:\\s*(?:SEMASI|PROJESI|DIYAGRAMI))?|SINGLE[\\s-]*LINE(?:\\s*(?:DIAGRAM|SCHEME))?|ONE[\\s-]*LINE\\s*DIAGRAM|SLD';
 const SCHED_SRC = '(?:PANO(?:SU)?\\s*)?(?:(?:HESAP|YUKLEME|(?:YUK|GUC)\\s*(?:DAGILIM|DAGILIMI|ANALIZ|ANALIZI|HESABI|HESAP)|YUK|DEVRE|LINYE|KABLO|SIGORTA)\\s*)?(?:CETVELI|TABLOSU|LISTESI|CIZELGESI)|(?:CUADRO|TABLA|QUADRO|PLANILLA)\\s*(?:DE|DI|DEI)\\s*(?:CARGAS|CIRCUITOS|CIRCUITI|CARICHI)|TABLEAU\\s*(?:DE|DES)\\s*(?:CHARGES|CIRCUITS|PUISSANCES)|BILAN\\s*DE\\s*PUISSANCE|WYKAZ\\s*OBWODOW|ТАБЛИЦА\\s*НАГРУЗОК|STROMKREISLISTE|STROMKREISVERZEICHNIS|LISTE\\s*DES\\s*(?:CIRCUITS|DEPARTS)|(?:PANEL\\s*)?LOAD\\s*LIST|(?:(?:PANEL(?:BOARD)?|LOAD|CIRCUIT|DISTRIBUTION\\s*BOARD|DB)\\s*)?SCHEDULE';
 const TITLE = { diagram: new RegExp(`(?<![A-Z])(?:${DIAG_SRC})(?![A-Z])`), schedule: new RegExp(`(?<![A-Z])(?:${SCHED_SRC})(?![A-Z])`) };
 const TITLE_G = new RegExp(`(?<![A-Z])(?:${DIAG_SRC}|${SCHED_SRC})(?![A-Z])`, 'g');
@@ -118,19 +118,23 @@ const ownTitle = (F, kind) => {
 };
 /** Yazı bir cetvel / tek hat başlığı mı */
 export const isTitle = (text, kind) => { const F = fold(text); return TITLE[kind].test(F) || !!ownTitle(F, kind); };
+/** "ZK-DP PANOSU …": ad, PANOSU sözcüğünün önündeki koddur; kod değilse ("Mutfak panosu") null */
+function beforeBoard(n) {
+  const own = /^(.{2,24}?)\s+(?:PANOSU|PANO)(?![A-Z])/.exec(fold(n));
+  return own && fold(n).length === n.length && !boardCode(n.slice(own[0].length)) && /[-\d]|^[A-Z]{2,5}$/.test(own[1]) && !ROLE.has(own[1]) && own[1] !== 'KAT' ? n.slice(0, own[1].length) : null;
+}
 /** Başlık yazısındaki pano adı {name, conf} ya da null. "DP-1 PANO HESAP CETVELİ", "PANEL SCHEDULE - DP-1", "PANO ADI: DP-1", "DP-1 PANOSU" */
 export function titleName(text, kind = 'schedule') {
   const s = String(text ?? ''), F = fold(s), o = ownTitle(F, kind);
   const clean = (q) => q.replace(/^[\s\-–:/("'.]+|[\s\-–:/("'.,)]+$/g, '').replace(/\s{2,}/g, ' ');
-  if (o) { const n = clean(s.slice(o[0], o[1])); if (n) return { name: pureCode(n) || n, conf: CERTAIN }; }
+  if (o) { const n = clean(s.slice(o[0], o[1])); if (n) return { name: pureCode(n) || beforeBoard(n) || n, conf: CERTAIN }; }
   const l = LABELLED.exec(F);
   if (l) { const n = clean(s.slice(F.length - l[1].length).split(/\s{2,}|,|;/)[0]); if (n && n.length <= 40) return { name: pureCode(n) || n, conf: CERTAIN }; }
   if (TITLE[kind].test(F)) {
     let r = '', at = 0;
     for (const m of F.matchAll(TITLE_G)) { r += `${s.slice(at, m.index)} `; at = m.index + m[0].length; }
     let n = clean((r + s.slice(at)).replace(/\(?\s*(?:DEVAMI?|CONT(?:INUED|\.)?|\d+\s*\/\s*\d+)\s*\)?\s*$/i, ''));
-    const own = /^(.{2,24}?)\s+(?:PANOSU|PANO)(?![A-Z])/.exec(fold(n)); // "ZK-DP PANOSU …": ad, PANOSU sözcüğünün önündekidir
-    if (own && fold(n).length === n.length && !boardCode(n.slice(own[0].length)) && /[-\d]|^[A-Z]{2,5}$/.test(own[1])) n = n.slice(0, own[1].length);
+    n = beforeBoard(n) || n;
     if (!looksLikeBoard(n)) n = clean(n.replace(/^(?:pano|panel|board)\s+(?=\S)/i, '').replace(/\s+(?:PANOSU|PANO|PANEL|BOARD)$/i, ''));
     if (!looksLikeBoard(n)) n = pureCode(n) || n;
     return n && n.length <= 40 && /\p{L}/u.test(n) ? { name: n, conf: looksLikeBoard(n) ? CERTAIN : PROBABLE } : null;
@@ -167,6 +171,7 @@ const FEED = /(?:BESLEME(?:\s*(?:HATTI|KABLOSU))?|KOLON\s*HATTI|FEEDER(?:\s*CABL
 const PARENT = /(?:UST\s*PANO|BESLENDIGI\s*PANO|BESLEYEN\s*PANO|UPSTREAM\s*(?:BOARD|PANEL)|(?:FED|SUPPLIED)\s*FROM)\s*[:=]?\s*([^\s,;()]+(?:\s\d+)?)/;
 const WORTH = /[:=]|SALTER|SWITCH|BREAKER|INCOMER|GUC|POWER|LOAD|PANO|FED|SUPPL|KESICI/;
 /** Cetvelin altındaki / şemanın yanındaki açıklama satırından pano değerleri: {sumP, demand, main, mainRcd, cable, L, parent} */
+const LEAST = /[≥>]/; // "Talep gücü: ≥ 7,5 kW" alt sınırdır, değer değil
 export function readSummary(text) {
   const s = String(text ?? ''), F = fold(s), out = {};
   if (s.length < 5) return out;
@@ -175,7 +180,7 @@ export function readSummary(text) {
   const paren = /\s\([^()]*\)\s*$/.exec(s), up = paren && byTemplate(tOut(' (üst pano {name})'), paren[0].trimEnd());
   const core = (up ? s.slice(0, paren.index) : s), tail = tOut(', kaynaktan Σ%e={cum}', { cum: '\u0001' }).split('\u0001')[0], cutAt = core.indexOf(tail);
   const b = o || a ? null : byTemplate(tOut('Besleme: {cable}, L={l} m, %e={pct} (talep gücü ile)'), cutAt > 0 ? core.slice(0, cutAt) : core);
-  if (o) { out.sumP = parsePower(`${o.pk} kW`); out.demand = parsePower(`${o.pt} kW`); }
+  if (o) { out.sumP = parsePower(`${o.pk} kW`); if (!LEAST.test(o.pt)) out.demand = parsePower(`${o.pt} kW`); }
   else if (a) out.main = parseBreaker(`3x${a.main} A`);
   else if (b) { out.cable = parseCable(b.cable, { column: true }); out.L = parseLength(`${b.l} m`); }
   else if (WORTH.test(F)) {
@@ -186,7 +191,7 @@ export function readSummary(text) {
       const L = parseLength(q.replace(/^[^,;]*?(?=[,;]|\s{2}|\sL\s*=)/, ''));
       if (L) out.L = L;
     }
-    for (const [k, re] of FIND) { const m = re.exec(F); if (m) out[k] = k === 'main' ? parseBreaker(m[1]) : parsePower(m[1]); }
+    for (const [k, re] of FIND) { const m = re.exec(F); if (m && !(k === 'demand' && LEAST.test(m[0]))) out[k] = k === 'main' ? parseBreaker(m[1]) : parsePower(m[1]); }
     if (/ANA\s*SALTER|MAIN\s*(?:SWITCH|BREAKER)|INCOMER/.test(F)) { const r = parseRcd(s); if (r?.v?.idn > 0) out.mainRcd = r; }
     const p = PARENT.exec(F);
     if (p) { const at = p.index + p[0].length - p[1].length; out.parent = { v: s.slice(at, at + p[1].length), text: s, conf: CERTAIN }; }

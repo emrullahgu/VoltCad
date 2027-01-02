@@ -326,7 +326,7 @@ export function projectBusways(project, panels = null) {
     if (bwF) {
       // pano satırıyla aynı kural (panel.js virtual, feed.pctMax): anma en yüklü fazın ve en elverişsiz işletme modunun akımıyla, ΔU en yüklü fazda
       const In = res?.netLoad?.I ?? 0, Ivd = Math.max(res?.It ?? 0, In), kVd = res?.feed?.pct > 0 ? res.feed.pctMax / res.feed.pct : 1;
-      const check = buswayCheck({ bw: bwF, L: bwF.L, Ib: Math.max(Ivd, res?.Imax ?? 0), In: feedSet(pn, res), Ivd, kVd, ibMin: !!(res?.incomplete?.length || res?.netLoad?.unk?.length), cos: res?.cos ?? 0.9, U: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, ...srcAt(pn.parent || null) });
+      const check = buswayCheck({ bw: bwF, L: bwF.L, Ib: Math.max(Ivd, res?.Imax ?? 0), In: feedSet(pn, res), Ivd, kVd, ibMin: !!(res?.incomplete?.length || res?.ksMiss || res?.netLoad?.unk?.length), cos: res?.cos ?? 0.9, U: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, ...srcAt(pn.parent || null) });
       out.push({ where: 'feeder', panel: pn.name, circuit: null, label: t('{name} besleme', { name: pn.name }), bw: bwF, L: bwF.L, check });
     }
     const rows = res?.rows || pn.circuits || [];

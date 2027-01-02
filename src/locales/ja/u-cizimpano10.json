@@ -1,0 +1,7 @@
+{
+  "DİKKAT: fazı ya da KAK’ı çizimden okunamayan ve girilmeyen devreler: {list}. Şalterleri tek fazlı sayıldı, KAK’ları sayılmadı.": "注意: 相または RCD を図面から読み取れず、入力もない回路: {list}。ブレーカは単相として数え、RCD は数えていません。",
+  "İletken cinsi (Cu / Al) çizimden okunamayan ve girilmeyen hatlar bakır sayıldı, alüminyumsa kayıp daha büyüktür: {list}": "導体の材質 (Cu / Al) を図面から読み取れず、入力もない線路は銅として計算しました。アルミニウムの場合、損失はより大きくなります: {list}",
+  "{name}: besleme hattında PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}: 幹線の PEN 導体の材質 (Cu / Al) を図面から読み取れませんでした。断面積 {S} mm²: 最小 {Smin} mm² {mat} の条件を確認できませんでした",
+  "{name}/{no}: PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}: PEN 導体の材質 (Cu / Al) を図面から読み取れませんでした。断面積 {S} mm²: 最小 {Smin} mm² {mat} の条件を確認できませんでした",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 hesaplanamadı, {pano} panosunun besleme kablosunda iletken cinsi (Cu / Al) girilmedi": "遮断容量を確認できませんでした: 盤 {pano} の幹線ケーブルの導体の材質 (Cu / Al) が入力されていないため、Ik3 を計算できませんでした"
+}

@@ -11,6 +11,8 @@ import { weigh } from './evidence.js';
 import { tOut, getOutLang } from '../i18n.js';
 
 const uniq = (a) => [...new Set(a)];
+/** Şalterin altına ayrı yazılmış açma eğrisi: "C", "C TİPİ" */
+const curveOf = (s) => /^\s*\(?([BCDKZ])\)?\s*(?:TIPI?|EGRISI)?\s*$/.exec(fold(s))?.[1] || null;
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 const MAIN = /ANA\s*(?:SALTER|KESICI|SIGORTA)|GIRIS\s*SALTERI|MAIN|INCOMER/;
 /** Ana şalter yazısı: Türkçe, İngilizce ya da çizimin çıktı dilinde */
@@ -23,6 +25,16 @@ const strangeWord = (list) => { const w = new Set(list.map((c) => /^\s*(\D{3,}?)
 /** Eksen: 'x' çıkışlar yan yana, 'y' çıkışlar alt alta */
 const along = (t, ax) => (ax === 'x' ? t.x : t.y), cross = (t, ax) => (ax === 'x' ? t.y : t.x);
 const lo = (t, ax) => (ax === 'x' ? t.y0 : t.x0), hi = (t, ax) => (ax === 'x' ? t.y1 : t.x1);
+/**
+ * "C25/3" hem 25 A üç kutuplu şalter hem C25 panosunun 3. linyesi olabilir. Panonunsa aynı ön ekle 1, 2, 3 ya da 4'ten büyük numaralar da yazar;
+ * K harfi kat panosu da olduğundan yanında başka harfli şalter yoksa linye sayılır. → şalter olan yazılar
+ */
+function poleTexts(S) {
+  const by = new Map();
+  for (const t of S.texts) { const m = /^\s*([BCDKZ])\s?(6|10|13|16|20|25|32|40|50|63|80|100|125)\s?A?\s*\/\s*(\d{1,2})\s*(?:P|N)?\s*$/.exec(fold(t.s)); if (m) { const k = m[1] + m[2]; if (!by.has(k)) by.set(k, []); by.get(k).push({ t, n: +m[3] }); } }
+  const good = [...by].filter(([, l]) => l.every((x) => x.n > 0 && x.n < 5) && ![1, 2, 3].every((n) => l.some((x) => x.n === n))), other = good.some(([k]) => k[0] !== 'K');
+  return new Set(good.filter(([k]) => k[0] !== 'K' || other).flatMap(([, l]) => l.map((x) => x.t)));
+}
 /** Çıkışa paralel çizgiler (pos: çıkış ekseni) ve baraya paralel çizgiler (pos: çapraz eksen) */
 const branchLines = (S, ax, a, b) => (ax === 'x' ? range(S.vByX, 'x', a, b).map((l) => ({ p: l.x, a: l.a, b: l.b })) : range(S.hByY, 'y', a, b).map((l) => ({ p: l.y, a: l.a, b: l.b })));
 const busLines = (S, ax, a, b) => (ax === 'x' ? range(S.hByY, 'y', a, b).map((l) => ({ p: l.y, a: l.a, b: l.b })) : range(S.vByX, 'x', a, b).map((l) => ({ p: l.x, a: l.a, b: l.b })));
@@ -106,6 +118,9 @@ function codeNumbers(list, ax, h, near = list) {
   for (const b of bins.values()) {
     const c = b.filter((x) => x.code && (x.no[0] !== 'L' || b.some((y) => /^L(?:[4-9]|\d\d)$/.test(y.no)))), v = uniq(c.map((x) => +x.code[1])).sort((p, q) => p - q);
     if (c.length > 1 && v.length === c.length && v[v.length - 1] < 10 && amps >= c.length * 0.8) { c.forEach((x) => out.add(x.t)); continue; } // yanında gerçek koruma değeri yazan K1, K2 …
+    // L4, L6, L10 … birer kez ve sırayla artıyor (arada silinmiş yazı olabilir): eski L eğrili şalter değil, linye numarası
+    const Ls = c.filter((x) => x.no[0] === 'L').sort((p, q) => along(p.t, ax) - along(q.t, ax)).map((x) => +x.code[1]);
+    if (c.length === b.length && Ls.length === c.length && Ls.length > 2 && (Ls.every((v, i) => !i || v > Ls[i - 1]) || Ls.every((v, i) => !i || v < Ls[i - 1]))) { c.forEach((x) => out.add(x.t)); continue; }
     if (c.length < b.length ? c.every((x) => +x.code[1] < 6) || b.length - c.length > c.length : v.length === c.length && v.length > 2 && v[v.length - 1] - v[0] === v.length - 1) c.forEach((x) => out.add(x.t));
   }
   return out;
@@ -124,6 +139,33 @@ function inWindow(S, x0, x1, y0, y1) {
   return out.sort((u, v) => rank.get(u) - rank.get(v));
 }
 
+/** Yatay çıkışların çizgiden sonraki yazı sütunları (ad, sonra güç): çıkışların çoğunun hizasındaki sütun, arada dik çizgi ya da başka koruma dizisi yoksa bu şemanındır */
+function beyond(S, pool, ps0, pitch, c1, h) {
+  const a = ps0[0], b = ps0[ps0.length - 1], row = (t) => ps0.find((p) => Math.abs(t.y - p) < pitch * 0.45), on = pool.filter((t) => t.d === 0 && t.y > a - pitch * 0.5 && t.y < b + pitch * 0.5 && row(t) !== undefined).sort((p, q) => p.x - q.x);
+  let end = on.filter((t) => t.x <= c1).reduce((m, t) => Math.max(m, t.x1), c1);
+  for (let i = on.findIndex((t) => t.x > c1); i >= 0 && i < on.length;) {
+    const g = [], x = on[i].x;
+    for (; i < on.length && on[i].x - x < h * 1.2; i++) g.push(on[i]);
+    if (x - end > h * 24 || new Set(g.map(row)).size < Math.max(2, ps0.length * 0.6) || g.some((t) => dissect(t.s).breaker || looksLikeBoard(t.s))) break;
+    if (range(S.vByX, 'x', c1, x).some((l) => Math.min(l.b, b) - Math.max(l.a, a) > (b - a) * 0.3)) break;
+    c1 = x + h * 0.1; for (const t of g) { c1 = Math.max(c1, t.x + h * 0.1); end = Math.max(end, t.x1); }
+  }
+  return c1;
+}
+/** "3. Ofis prizleri": numara adın başındadır. Yalnız çıkışların yarısından çoğunda yazıyor ve çıkışların yeriyle birer birer artıyorsa; "3. kat prizleri" sıra sayısıdır */
+function numberedNames(circuits, pitch) {
+  const got = [];
+  for (const c of [...circuits.values()].sort((a, b) => a.p - b.p)) for (const d of c.desc) {
+    const m = /^\s*(\d{1,2})\s*[.):–-]\s*(?=\p{L})/u.exec(d[0].s);
+    if (m) { got.push({ c, d, v: +m[1], rest: d[0].s.slice(m[0].length).trim() }); break; }
+  }
+  // numara ile çıkışın yeri komşudan komşuya birlikte ilerler: yazısı eksik çıkış sırayı bozmaz
+  const off = (dir) => got.slice(1).every((x, i) => x.v - got[i].v === dir * Math.round((x.c.p - got[i].c.p) / pitch));
+  if (got.length < Math.max(3, circuits.size * 0.5) || !(off(1) || off(-1))) return;
+  if (got.some((x) => /^(?:KAT|BODRUM|BLOK|DAIRE|NORMAL|ODA|BOLUM|FLOOR|ST|ND|RD|TH)(?![A-Z])/.test(fold(x.rest)))) return;
+  for (const { c, d, v, rest } of got) { c.no = { v: String(v), text: d[0].s.trim(), ids: d[0].ids, conf: d[1] }; c.desc = [[{ ...d[0], s: rest }, d[1]]]; }
+}
+
 function readLane(S, lane, boxes, tables, strips) {
   const { ax } = lane, h = median(lane.list.map((c) => c.t.h)), ps0 = lane.list.map((c) => along(c.t, ax)), q = cross(lane.list[0].t, ax);
   const gaps = ps0.slice(1).map((p, i) => p - ps0[i]), least = Math.min(...gaps);
@@ -138,7 +180,10 @@ function readLane(S, lane, boxes, tables, strips) {
   for (let grown = true; grown;) { grown = false; for (const l of L) if (l.b > a - h * 3.6 && l.a < b + h * 3.6 && (l.a < a || l.b > b)) { a = Math.min(a, l.a); b = Math.max(b, l.b); grown = true; } }
   a = Math.max(a, q - cap); b = Math.min(b, q + cap);
   const edge = (l) => tables.some((B) => [ax === 'x' ? B[1] : B[0], ax === 'x' ? B[3] : B[2]].some((v) => Math.abs(v - l.p) < h * 0.4) && Math.min(l.b, ax === 'x' ? B[2] : B[3]) - Math.max(l.a, ax === 'x' ? B[0] : B[1]) > (l.b - l.a) * 0.6);
-  const bus = busLines(S, ax, a - h * 2, b + h * 2).filter((l) => !edge(l) && Math.min(l.b, pn) - Math.max(l.a, p0) >= (pn - p0) * 0.6 && free(l.p, l.p, (Math.max(l.a, p0) + Math.min(l.b, pn)) / 2)).map((l) => ({ ...l, n: Math.min(ps0.length, touches(S, ax, l, p0 - pitch, pn + pitch, h)) })).sort((x, y) => y.n - x.n || (y.b - y.a) - (x.b - x.a) || Math.abs(x.p - q) - Math.abs(y.p - q))[0] || null;
+  const buses = busLines(S, ax, a - h * 2, b + h * 2).filter((l) => !edge(l) && Math.min(l.b, pn) - Math.max(l.a, p0) >= (pn - p0) * 0.6 && free(l.p, l.p, (Math.max(l.a, p0) + Math.min(l.b, pn)) / 2)).map((l) => ({ ...l, n: Math.min(ps0.length, touches(S, ax, l, p0 - pitch, pn + pitch, h)) })).sort((x, y) => y.n - x.n || (y.b - y.a) - (x.b - x.a) || Math.abs(x.p - q) - Math.abs(y.p - q));
+  // çıkışların bir kısmını toplayan KAK grubu çubuğu ana bara değildir: arkasında bütün çıkışları kapsayan bir bara varsa odur
+  const whole = (l) => l.a <= p0 + pitch * 0.3 && l.b >= pn - pitch * 0.3, far = (l) => (l.p - buses[0].p) * (buses[0].p - q) > 0;
+  const bus = (buses.length && !whole(buses[0]) && buses.find((l) => l.n >= 2 && whole(l) && far(l))) || buses[0] || null;
   const side = bus ? Math.sign(q - bus.p) || 1 : 0;
   const legs = !bus ? [] : uniq(branchLines(S, ax, p0 - pitch * 1.5, pn + pitch * 1.5).filter((l) => l.b - l.a > h && free(l.a, l.b, l.p) && (l.a + l.b - 2 * bus.p) * side > 0 && (side > 0 ? Math.abs(l.a - bus.p) : Math.abs(l.b - bus.p)) < h * 0.6).map((l) => l.p)).sort((x, y) => x - y);
   // kolların arası yazıların arasından darsa (her ikinci çıkışın yazısı eksik) çıkış aralığı kolların aralığıdır
@@ -146,7 +191,7 @@ function readLane(S, lane, boxes, tables, strips) {
     const g = legs.slice(1).map((v, i) => v - legs[i]), m = median(g), off = ps0.map((p) => p - legs.reduce((x, v) => (Math.abs(v - p) < Math.abs(x - p) ? v : x), legs[0]));
     if (m > h * 0.8 && pitch > m * 1.8 && g.filter((v) => Math.abs(v - m) < m * 0.12).length >= g.length * 0.7 && off.every((v) => Math.abs(v - off[0]) < m * 0.12)) pitch = m;
   }
-  const [c0, c1] = side > 0 ? [bus.p - h * 0.2, b + h * 6] : side < 0 ? [a - h * 6, bus.p + h * 0.2] : [a - h * 6, b + h * 6];
+  let [c0, c1] = side > 0 ? [bus.p - h * 0.2, b + h * 6] : side < 0 ? [a - h * 6, bus.p + h * 0.2] : [a - h * 6, b + h * 6];
   const [f0, f1] = side > 0 ? [a - h * 14, bus.p] : side < 0 ? [bus.p, b + h * 14] : [c0, c1];
   const inBox = (t, x0, x1, u0, u1) => { const v = along(t, ax), m = (lo(t, ax) + hi(t, ax)) / 2, n = cross(t, ax); return v >= x0 && v <= x1 && ((n >= u0 && n <= u1) || (m >= u0 && m <= u1)); };
   const Y = ax === 'x' ? [Math.min(c0, f0), Math.max(c1, f1)] : [p0 - pitch * 1.6, pn + pitch * 1.6];
@@ -154,6 +199,7 @@ function readLane(S, lane, boxes, tables, strips) {
   const Y0 = Y[0] - Math.min(cap, S.tall), Y1 = Y[1] + h * 4;
   const near = inWindow(S, X[0], X[1], Y0, Y1);
   const pool = near.filter((t) => t.d >= 0 && t.h < h * 4 && !S.used.has(t));
+  if (ax === 'y' && side > 0) c1 = beyond(S, pool, ps0, pitch, c1, h);
   const mine = pool.filter((t) => inBox(t, p0 - pitch * 1.05, pn + pitch * 1.05, c0, c1) && !isTitle(t.s, 'diagram') && !isTitle(t.s, 'schedule'));
 
   // KAK grubu: bara ile çıkışlar arasında ikinci bir bara; üstündeki kaçak akım değeri o baranın bütün çıkışlarınındır
@@ -173,9 +219,10 @@ function readLane(S, lane, boxes, tables, strips) {
     const x = short.has(t) ? {} : dissect(t.s), bin = Math.round(cross(t, ax) / (h * 1.2));
     if (isMain(fold(t.s)) || grouped.has(t)) continue;
     const ref = circuitRef(t.s);
-    const k = ref && !x.dev ? `no|${bin}` : x.cable ? 'cable' : x.breaker ? 'breaker' : x.P ? 'P' : x.rcd ? 'rcd' : x.L ? 'L' : x.phase ? 'phase' : circuitNo(t.s) ? `no|${bin}` : /\p{L}{2}/u.test(t.s) ? `text|${bin}` : null;
+    const k = ref && !x.dev ? `no|${bin}` : x.cable ? 'cable' : x.breaker ? 'breaker' : x.P ? 'P' : x.rcd ? 'rcd' : x.L ? 'L' : x.phase ? 'phase' : circuitNo(t.s) ? `no|${bin}` : curveOf(t.s) ? `curve|${bin}` : /\p{L}{2}/u.test(t.s) ? `text|${bin}` : null;
     if (k) add(`${k}|${t.d}`, t, x);
   }
+  for (const k of [...lanes.keys()]) if (k.startsWith('curve') && mine.some((t) => /^\s*[AN]\s*$/i.test(t.s) && t.d === lanes.get(k)[0].t.d && Math.abs(cross(t, ax) - cross(lanes.get(k)[0].t, ax)) < h * 0.5)) lanes.delete(k); // A, B, C: faz harfleridir
   const circuits = new Map(ps0.map((p) => [p, { p, ids: [], desc: [] }]));
   const at = (p) => { for (const [k, c] of circuits) if (Math.abs(k - p) <= pitch * 0.2) return c; const c = { p, ids: [], desc: [], extra: true }; circuits.set(p, c); return c; };
   // koruma yazısı eksik çıkış: baradan inen kolu varsa yeri bellidir. Yeri bilinmezse öteki yazı dizileri bir çıkış kayabilir
@@ -192,12 +239,12 @@ function readLane(S, lane, boxes, tables, strips) {
     const spots = uniq([...places, ...circuits.keys()]).filter((p, i, all) => all.findIndex((q) => Math.abs(q - p) <= pitch * 0.2) === i);
     const m = matchLane(list.map((x) => x.t), spots, pitch, ax), kind = k.split('|')[0];
     const lone = m?.got === 1 && Math.abs(m.o) < pitch * 0.35 && ['rcd', 'cable', 'P', 'L'].includes(kind); // tek çıkışta yazan değer: çıkışın hemen yanındaysa
-    if (!m || (m.got < Math.min(2, ps0.length) && !lone) || (kind === 'text' && m.got < ps0.length * 0.5)) continue;
+    if (!m || (m.got < Math.min(2, ps0.length) && !lone) || (kind === 'text' && m.got < ps0.length * 0.5) || (kind === 'curve' && Math.abs(m.o) > pitch * 0.45)) continue;
     if (lone) m.sure = false;
     if (kind === 'no') { const n = list.map((x) => ({ p: along(x.t, ax), v: /^\d+$/.test(x.t.s.trim()) ? +x.t.s : null })).sort((u, v) => u.p - v.p).map((x) => x.v);
       if (n.every((v) => v != null) && Math.max(...n) >= 100 && n.some((v, i) => i && (v - n[i - 1]) * (n[1] - n[0]) <= 0 || (i && Math.abs(v - n[i - 1]) > 10))) continue; // 480, 1200, 900: güç satırı
       if (noLane || new Set(list.map((x) => fold(x.t.s))).size < list.length * 0.8) continue; noLane = k; }
-    if (kind !== 'breaker' && kind !== 'text') matched += m.got;
+    if (kind !== 'breaker' && kind !== 'text' && kind !== 'curve') matched += m.got;
     for (const { t, q: x } of list) {
       const p = along(t, ax) - m.o;
       if (p < p0 - pitch * 2.3 || p > pn + pitch * 2.3) continue;
@@ -205,7 +252,8 @@ function readLane(S, lane, boxes, tables, strips) {
       if (!known && (kind === 'text' || Math.abs(Math.round((p - p0) / pitch) - (p - p0) / pitch) > 0.15)) continue;
       const c = at(p), conf = m.sure ? CERTAIN : PROBABLE, put = (f, v) => { if (v && (!c[f] || (c[f].v == null && v.v != null))) c[f] = { ...v, ids: t.ids, conf: weaker(v.conf, conf) }; };
       taken.add(t); c.ids.push(...t.ids);
-      if (kind === 'text') { c.desc.push([t, conf]); continue; }
+      if (kind === 'text') { if (!/^ *[-–—?]+ *(?:kW|W|A|m|mm²)? *$/i.test(t.s)) c.desc.push([t, conf]); continue; } // "— kW": yazılmamış değer, ad değil
+      if (kind === 'curve') { c.curve ??= { v: curveOf(t.s), t, conf }; continue; }
       if (kind === 'no') { const r = circuitRef(t.s); if (r?.feed) c.feed = { v: r.feed, text: t.s, ids: t.ids, conf }; else c.no = { v: r?.no || circuitNo(t.s), text: t.s, ids: t.ids, conf }; if (r?.board) c.board = r.board; continue; }
       for (const f of ['breaker', 'cable', 'P', 'rcd', 'L', 'phase']) put(f, x[f]);
     }
@@ -221,6 +269,8 @@ function readLane(S, lane, boxes, tables, strips) {
       if (d) c.row ??= { v: d.trim(), text: d.trim(), ids: t.ids, conf: PROBABLE };
     }
   }
+  for (const c of circuits.values()) if (c.curve && c.breaker?.v?.In && !c.breaker.v.curve) c.breaker = { ...c.breaker, v: { ...c.breaker.v, curve: c.curve.v }, text: `${c.breaker.text} ${c.curve.t.s.trim()}`, ids: uniq([...c.breaker.ids, ...c.curve.t.ids]), conf: weaker(c.breaker.conf, c.curve.conf) };
+  if (![...circuits.values()].some((c) => c.no)) numberedNames(circuits, pitch);
   for (const g of groupRcd) { for (const p of g.on) at(p).rcd ??= { ...g.v, ids: g.t.ids }; taken.add(g.t); }
   // çıkışların altına konan şerit cetvel (numara, güç, kesit satırları): sütunları çıkışlarla çakışıyorsa bu şemanındır
   for (const T of strips) {
@@ -313,7 +363,9 @@ function nearName(S, D, h, pitch, all = []) {
   let best = null;
   // ad taşıyabilen yazılar bir kez ayıklanır
   S.nameable ??= S.byY.filter((t) => t.d >= 0 && titleName(t.s, 'diagram') && !isTitle(t.s, 'schedule'));
-  for (const t of range(S.nameable, 'y0', y0 - m, y1 + m)) {
+  // üstteki "DP-1 TEK HAT ŞEMASI" başlığı, ana şalter yazısı okunamayınca kutudan uzak kalır
+  for (const t of range(S.nameable, 'y0', y0 - m, y1 + m * 2)) {
+    if (t.y0 > y1 + m && !(isTitle(t.s, 'diagram') && titleName(t.s, 'diagram').conf === CERTAIN && t.x1 > x0 && t.x0 < x1)) continue;
     if (S.used.has(t) || t.x1 < x0 - m || t.x0 > x1 + m || (t.d && !isTitle(t.s, 'diagram') && !/PANO|PANEL|BOARD/.test(fold(t.s)))) continue;
     const title = isTitle(t.s, 'diagram'), n = titleName(t.s, 'diagram');
     if (!n || (n.conf !== CERTAIN && !title && family(S, t))) continue;
@@ -333,11 +385,11 @@ export function readDiagrams(S, tables = []) {
   let boxes = tables.map((T) => T.box);
   const strips = tables.filter((T) => T.strip);
   prepare(S);
-  const cand = [];
+  const cand = [], poles = poleTexts(S);
   for (const t of S.texts) {
     if (t.d < 0 || S.used.has(t) || !/\d/.test(t.s) || t.s.length > 80 || isMain(fold(t.s))) continue;
     const q = dissect(t.s);
-    if (q.breaker && !circuitRef(t.s)) cand.push({ t, q });
+    if (q.breaker && (poles.has(t) || !circuitRef(t.s))) cand.push({ t, q });
   }
   // "K1, K2, K3 …" kontaktör ya da numara dizisidir, 1, 2, 3 amperlik şalter değil
   const codes = new Set(['x', 'y'].flatMap((ax) => [...codeNumbers(cand.map((c) => c.t).filter((t) => /^\s*[-=+]?[A-Z]\s?\d{1,2}\s*$/i.test(t.s)), ax, median(cand.map((c) => c.t.h)), cand.map((c) => c.t))]));

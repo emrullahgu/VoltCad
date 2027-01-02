@@ -1,0 +1,7 @@
+{
+  "DİKKAT: fazı ya da KAK’ı çizimden okunamayan ve girilmeyen devreler: {list}. Şalterleri tek fazlı sayıldı, KAK’ları sayılmadı.": "تنبيه: دارات تعذّرت قراءة طورها أو RCD الخاص بها من الرسم ولم يُدخل: {list}. حُسبت قواطعها أحادية الطور ولم تُحسب أجهزة RCD الخاصة بها.",
+  "İletken cinsi (Cu / Al) çizimden okunamayan ve girilmeyen hatlar bakır sayıldı, alüminyumsa kayıp daha büyüktür: {list}": "الخطوط التي تعذّرت قراءة مادة موصلها (Cu / Al) من الرسم ولم تُدخل حُسبت نحاسًا؛ وإن كانت ألمنيوم فالفقد أكبر: {list}",
+  "{name}: besleme hattında PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}: تعذّرت قراءة مادة (Cu / Al) موصل PEN في خط التغذية من الرسم، المقطع {S} mm²: تعذّر فحص الحد الأدنى {Smin} mm² {mat}",
+  "{name}/{no}: PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}: تعذّرت قراءة مادة (Cu / Al) موصل PEN من الرسم، المقطع {S} mm²: تعذّر فحص الحد الأدنى {Smin} mm² {mat}",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 hesaplanamadı, {pano} panosunun besleme kablosunda iletken cinsi (Cu / Al) girilmedi": "تعذّر فحص سعة القطع: تعذّر حساب Ik3، ولم تُدخل مادة الموصل (Cu / Al) لكابل تغذية اللوحة {pano}"
+}

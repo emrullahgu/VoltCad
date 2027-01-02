@@ -37,6 +37,7 @@ import { voltageDrop, SECTIONS } from '../calc.js';
 import { given, lvVolt, cosGiven } from '../verdict.js';
 import { phaseDrops } from '../feedvd.js';
 import { feederBuswayZ } from '../sc60909.js';
+import { lacks } from '../readmark.js';
 import { srcMissText, feedMissText, loopMissText, netUnkText, recordIssueText, misfitText, wstWhyText } from '../rules/panel-level.js';
 import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN, MAGNETIC, typicalCurve } from '../ampacity.js';
 import { computeProject, panelBusIz, RATINGS, mainSelDevice, feederRow, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
@@ -192,7 +193,7 @@ function rowIz(X, S, n) {
  * @param {object} a {pn, res, row, target, sc, st, sys, opts}
  */
 function rowContext({ pn, res, row, target, scBus, st, sys, opts, list, childSys = null }) {
-  const three = row.phase === '3F';
+  const three = row.phase === '3F' || lacks(row, 'phase'); // çizimden okunamayan faz: PANO ile aynı, üç fazlı akım ve ΔU alt sınırdır
   const U0 = pos(pn.U1) ?? 230;
   const U = three ? (pos(pn.U) ?? 400) : U0;
   // Aşırı yük akımı PANO ile aynı temeldedir: anma gerilimindeki talep akımı (IEC 60364-4-43 433.1'deki Ib tasarım akımıdır); başka panonun yükünü de taşıyan
@@ -323,14 +324,10 @@ function nFor(X, S, n = 1) {
   const N = Math.min(S, stdCeil(Math.max(lim, S / 2)) ?? S);
   return X.st.onlyIncrease && N * n < X.Ncur - 1e-9 ? S : N; // yalnız büyüt: kablodaki nötr de küçültülmez
 }
-<<<<<<< HEAD
 /** Harmonikli devrede denetlenen akımın adı ve PANO'dan farkı */
 const ibName = (X) => (X.F > 1 ? 'Irms' : 'Ib');
 const harmText = (X) => t('HARMONIK: THDi = %{thd}, Irms = Ib·√(1 + THDi²) = {Ib} × {F} = {Irms} A; PANO yalnız temel bileşeni (Ib = {Ib} A) denetler', { thd: nf(X.thdi, 1), Ib: nf(X.Ib, 1), F: nf(X.F, 3), Irms: nf(X.Irms, 1) }) + (X.ibSrc === 'lf' || X.cos < 1 ? t('; cos φ temel bileşenin değeri sayılır: toplam güç katsayısı girildiyse harmonik akım iki kez sayılmıştır (güvenli taraf)') : '');
-const missLine = (X) => (X.miss.includes('net') ? netUnkText(X.row.netUnk, t) : t('Girdi eksik ({list}) — kontrol edilemedi', { list: X.miss.map((k) => ({ P: 'P', cos: 'cos φ', load: t('tali pano yükü'), U: 'U' }[k] || k)).join(', ') }));
-=======
 const missLine = (X) => (X.miss.includes('net') ? netUnkText(X.row.netUnk, t) : t('Girdi eksik ({list}) — kontrol edilemedi', { list: X.miss.map((k) => ({ P: 'P', cos: 'cos φ', load: t('tali pano yükü'), U: 'U', mat: t('iletken cinsi (Cu / Al)'), rcd: t('KAK var mı'), kind: t('devrenin türü'), phase: t('faz'), eta: t('motor verimi η') }[k] || k)).join(', ') }));
->>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
 const worst = (arr) => (arr.includes('bad') ? 'bad' : arr.includes('unchecked') ? 'unchecked' : arr.includes('ok') ? 'ok' : 'na');
 
 /** Kesit aramasında ölçüt 2: yargı I²t kabulüyle verilmez, ama kullanıcı kabulü açtıysa kesit yine onunla büyütülür (est) */
@@ -532,6 +529,10 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null, pen = nu
   if (bwMiss('bwX')) eks([c2, c3, c4], t('Bara kanalı tipinde X′ yok: empedans yalnız alt sınır — kontrol edilemedi'));
   if (bwMiss('bwR')) { if (c2.status !== 'na') c2.lines = []; eks([c2, c3, c4], t('Bara kanalı tipi eksik (In, R′20)'), c2); } // hesap atamadan önceki kabloyla yapılmaz (boy 0: yalnız alt sınır), dayanımı bilinmez
   if (X.row.inLow) eks([c2, c3], missLine(X));
+  // çizimden okunamayan alanlar (readmark.js; PANO ile aynı)
+  if (X.miss.includes('mat')) { if (c2.status === 'bad' && !c2.checks.some((c) => c.status === 'bad' && c.where !== 'end')) { c2.status = 'unchecked'; hot(c2, missLine(X)); } eks([c2, c3, c4], missLine(X)); }
+  if (c3.status === 'bad' && lacks(X.row, 'rcd') && !X.rcd) { c3.status = 'unchecked'; hot(c3, t('Otomatik kesme kontrol edilemedi: {list}', { list: loopMissText('RCD', t) })); }
+  if (c1.status === 'bad' && !c1.deviceBad && X.row.izMiss?.includes('method')) { c1.status = 'unchecked'; hot(c1, t('Iz′ düzeltme girdisi eksik ya da geçersiz: {list} — kontrol edilemedi', { list: izMissText(['method']) })); }
   if (X.zMiss.length) eks([c2, c3, c4], t('Reaktans x′ ya da PE kesiti geçersiz — kontrol edilemedi'), true);
   // PEN iletkeninin en küçük kesiti (543.4.1): aday bunun altında olamaz
   if (X.pen && !X.row.busway) {
@@ -900,7 +901,7 @@ export function applyDimension(project, R, { panels = null } = {}) {
     if (!pn) continue;
     let target, three;
     if (ch.virtual) { const c = list.find((p) => p.name === ch.child); if (!c) continue; c.feeder = c.feeder || {}; target = c.feeder; three = true; }
-    else { target = pn.circuits?.[ch.index]; if (!target || rowKey(target, ch.index) !== String(ch.no)) continue; three = target.phase === '3F'; }
+    else { target = pn.circuits?.[ch.index]; if (!target || rowKey(target, ch.index) !== String(ch.no)) continue; three = target.phase === '3F' || lacks(target, 'phase'); }
     if (target.sizeLock) continue;
     const before = { S: num(target.S, null), n: Math.max(1, Math.round(num(target.n, 1))), Spe: pos(target.Spe), SN: neutralS(target), cable: target.cable }, In = pos(target.In);
     applyTo(target, { to: ch.to }, three);

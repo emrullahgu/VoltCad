@@ -4,7 +4,7 @@
   "olası: onay bekliyor": "вероятно: ждёт подтверждения",
   "olası, onaylandı": "вероятно, подтверждено",
   "elle düzeltildi": "исправлено вручную",
-  "İnceleme modunda çizimden pano alınmaz.": "В режиме рецензирования щиты из чертежа не переносятся.",
+  "İnceleme modunda çizimden pano alınmaz.": "В режиме просмотра щиты из чертежа не переносятся.",
   "{n} pano okundu: değerleri denetleyin, sonra PANO'ya alın": {
     "one": "Прочитано щитов: {n}. Проверьте значения, затем перенесите в PANO",
     "few": "Прочитано щитов: {n}. Проверьте значения, затем перенесите в PANO",

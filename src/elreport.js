@@ -1,7 +1,7 @@
 // Elektrik iç tesisat hesap raporu (PDF): genel kabuller, proje özeti, pano cetvelleri,
 // her devre için bağıntıların sayısal açılımı (Ib, In, Iz′, %e, Zs), uygunsuzluk listesi.
 import { PdfDoc } from './pdfdoc.js';
-import { panelBusIz, known, rowPctText, feedPctText, lowI, cosAvg, computeProject, rowStatus, rowStatusText, rcdLabel, mainRcdLabel, KINDS_SRC, SUPPLY, SUPPLY_SRC, VD_DEFAULTS } from './panel.js';
+import { panelBusIz, known, rowPctText, feedPctText, lowI, lowP, cosAvg, computeProject, rowStatus, rowStatusText, rcdLabel, mainRcdLabel, KINDS_SRC, SUPPLY, SUPPLY_SRC, VD_DEFAULTS } from './panel.js';
 import { voltageDrop, K } from './calc.js';
 import { methodsOut, MAGNETIC, groupModesOut, isBuried, CMIN } from './ampacity.js';
 import { levelTextOut as levelText, rowDeviceText, usedDeviceText, isMccbMain, mainIiOf, mainOwnDevice, selDeviceText, catalogRecord } from './selectivity.js';
@@ -17,7 +17,7 @@ import { driftFor, driftHead, driftLines } from './autocircuit.js';
 import { tOut, tnOut, numLocale, localeNum, getOutLang, lowerFirst, tcOut } from './i18n.js';
 import { rowKey } from './loadwords.js';
 import { pctOut, toOut, dateOut } from './i18nout.js';
-import { curveShown, mainCurveShown } from './readmark.js';
+import { curveShown, mainCurveShown, lacks } from './readmark.js';
 
 // PDF raporu: tüm metinler belgenin çıktı dilinde (tOut), sayılar çıktı dilinin yerel biçiminde
 const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : localeNum(+v, numLocale(getOutLang()), d));
@@ -101,7 +101,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
   order.map(({ p, d }) => {
     const r = res.get(p.name);
     const fa = r.feedAmp || {};
-    return { cells: [`${'· '.repeat(d)}${p.name}`, p.parent || tOut('kaynak'), f(r.Pk), r.demand ? f(r.demand.k, 3) : f(r.ks), f(r.Pt), cosAvg(r, f), lowI(r, f(r.It, 1)), `3x${mainAmp(r, f) ?? '?'} A`, cableShown(p.feeder, tOut) || '', f(p.feeder?.L, 1), feedPctText(r, f), feedPctText(r, f, true), fa.IzC == null ? '—' : f(fa.IzC, 1)],
+    return { cells: [`${'· '.repeat(d)}${p.name}`, p.parent || tOut('kaynak'), f(r.Pk), r.demand ? f(r.demand.k, 3) : f(r.ks), lowP(r, f(r.Pt)), cosAvg(r, f), lowI(r, f(r.It, 1)), `3x${mainAmp(r, f) ?? '?'} A`, cableShown(p.feeder, tOut) || '', f(p.feeder?.L, 1), feedPctText(r, f), feedPctText(r, f, true), fa.IzC == null ? '—' : f(fa.IzC, 1)],
       colors: { 12: fa.okIz === false ? BAD : null } };
   }), { pt: 7.5 });
 
@@ -140,12 +140,8 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       : `${f(p.ambient ?? 30, 0)} °C`;
     const mainIi = mainIiOf(p, r.main, catalogRecord(p.mainCatalogId));
     const mainOwn = mainIi == null && isMccbMain(p, r.main) ? mainOwnDevice(p, r.main) : null; // kaydın ayarı 10·In kabulü değilse cihaz kendi ayarlarıyla yazılır
-<<<<<<< HEAD
-    const mainText = (mainOwn && assumedIi(mainOwn)?.[1] !== 10 ? selDeviceText(mainOwn, true) : isMccbMain(p, r.main) ? `MCCB ${r.main ?? '?'} A, Ii = ${+p.mainIi > 0 || r.main > 0 ? f(mainIi ?? 10 * r.main, 0) : '?'} A${r.main > 0 && mainIi == null ? ' ' + tOut('(girilmedi: 10·In kabul)') : ''}` : `MCB ${p.mainCurve || 'C'}${r.main ?? '?'} A`)
-      + (r.mainIr ? `, Ir = ${f(r.mainIr, 1)} A` : '')
-=======
     const mainText = (mainOwn && assumedIi(mainOwn)?.[1] !== 10 ? selDeviceText(mainOwn, true) : isMccbMain(p, r.main) ? `MCCB ${r.main ?? '?'} A, Ii = ${+p.mainIi > 0 || r.main > 0 ? f(mainIi ?? 10 * r.main, 0) : '?'} A${r.main > 0 && mainIi == null ? ' ' + tOut('(girilmedi: 10·In kabul)') : ''}` : `MCB ${mainCurveShown(p)}${r.main ?? '?'} A`)
->>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
+      + (r.mainIr ? `, Ir = ${f(r.mainIr, 1)} A` : '')
       + (mainRcdLabel(p) ? ' + ' + tOut('KAK {rcd}', { rcd: mainRcdLabel(p) }) : '')
       + (r.mainSel ? '; ' + tOut('{up} ile {sel}', { up: toOut(r.mainSelUp), sel: levelText(r.mainSel) }) : '');
     const zeText = r.Ze != null
@@ -156,9 +152,9 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     const icnOk = ' — ' + (icn ? tOut('uygun') : icn === false ? tOut('UYGUN DEĞİL') : tOut('KONTROL EDİLEMEDİ'));
     D.kv([
       [tOut('Besleme'), tOut('{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}', { from: p.parent ? tOut('{panel} panosundan', { panel: p.parent }) : tOut('Kaynaktan'), cable: cableShown(p.feeder, tOut) || '—', L: f(p.feeder?.L, 1), pct: feedPctText(r, f), cum: feedPctText(r, f, true) })],
-      [tOut('Güçler'), tOut('Kurulu {pk} kW × {factor} = talep {pt} kW, cosφ(ort) {cos}, talep akımı {it} A, en yüklü faz {imax} A → ana şalter 3x{main} A', { pk: f(r.Pk), factor: r.demand ? tOut('talep katsayısı {k} ({profile})', { k: f(r.demand.k, 3), profile: r.demand.profileName }) : `ks ${f(r.ks)}`, pt: f(r.Pt), cos: cosAvg(r, f), it: lowI(r, f(r.It, 1)), imax: lowI(r, f(r.Imax, 1)), main: mainAmp(r, f) ?? '?' }) + (mainModeNote(r, f, tOut) ? `. ${mainModeNote(r, f, tOut)}` : '')],
+      [tOut('Güçler'), tOut('Kurulu {pk} kW × {factor} = talep {pt} kW, cosφ(ort) {cos}, talep akımı {it} A, en yüklü faz {imax} A → ana şalter 3x{main} A', { pk: f(r.Pk), factor: r.demand ? tOut('talep katsayısı {k} ({profile})', { k: f(r.demand.k, 3), profile: r.demand.profileName }) : `ks ${f(r.ks)}`, pt: lowP(r, f(r.Pt)), cos: cosAvg(r, f), it: lowI(r, f(r.It, 1)), imax: lowI(r, f(r.Imax, 1)), main: mainAmp(r, f) ?? '?' }) + (mainModeNote(r, f, tOut) ? `. ${mainModeNote(r, f, tOut)}` : '')],
       [tOut('Faz yükleri'), tOut('L1 {l1} kW · L2 {l2} kW · L3 {l3} kW, dengesizlik %{u}', { l1: f(r.phases.L1), l2: f(r.phases.L2), l3: f(r.phases.L3), u: f(r.unbalance, 1) })],
-      [tOut('Döşeme / ortam'), tOut('{method}; {env}; gruplama {n} devre ({mode})', { method: methodsOut()[p.method || 'C'] || p.method, env: envText, n: f(p.group || 1, 0), mode: groupModesOut()[p.groupMode] || groupModesOut().bunch })],
+      [tOut('Döşeme / ortam'), tOut('{method}; {env}; gruplama {n} devre ({mode})', { method: lacks(p, 'method') ? '?' : methodsOut()[p.method || 'C'] || p.method, env: envText, n: f(p.group || 1, 0), mode: groupModesOut()[p.groupMode] || groupModesOut().bunch })],
       [tOut('Ana şalter'), mainText],
       ['Ze / Ik3 / Icn', `${zeText}; Ik3 ${ikText}; Icn ${f(icnStatus(p, r).icn ?? p.Icn, 1)} kA${icnDevText(p, r, tOut)}${icnOk}`],
     ], 8.5, 34);

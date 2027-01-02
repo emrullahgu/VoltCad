@@ -1,0 +1,7 @@
+{
+  "DİKKAT: fazı ya da KAK’ı çizimden okunamayan ve girilmeyen devreler: {list}. Şalterleri tek fazlı sayıldı, KAK’ları sayılmadı.": "ATENÇÃO: circuitos cuja fase ou DR é ilegível no desenho e não foi informado: {list}. Seus disjuntores foram contados como monofásicos e seus DRs não foram contados.",
+  "İletken cinsi (Cu / Al) çizimden okunamayan ve girilmeyen hatlar bakır sayıldı, alüminyumsa kayıp daha büyüktür: {list}": "Linhas cujo material do condutor (Cu / Al) é ilegível no desenho e não foi informado são calculadas como cobre; se forem de alumínio, a perda é maior: {list}",
+  "{name}: besleme hattında PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}: material (Cu / Al) do condutor PEN da alimentação ilegível no desenho, seção {S} mm²: mínimo de {Smin} mm² {mat} não verificável",
+  "{name}/{no}: PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}: material (Cu / Al) do condutor PEN ilegível no desenho, seção {S} mm²: mínimo de {Smin} mm² {mat} não verificável",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 hesaplanamadı, {pano} panosunun besleme kablosunda iletken cinsi (Cu / Al) girilmedi": "Capacidade de interrupção não verificável: Ik3 não pôde ser calculada, material do condutor (Cu / Al) não informado no cabo de alimentação do quadro {pano}"
+}

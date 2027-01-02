@@ -1,0 +1,7 @@
+{
+  "DİKKAT: fazı ya da KAK’ı çizimden okunamayan ve girilmeyen devreler: {list}. Şalterleri tek fazlı sayıldı, KAK’ları sayılmadı.": "UWAGA: obwody, których fazy lub RCD nie odczytano z rysunku ani nie podano: {list}. Ich wyłączniki policzono jako jednofazowe, ich RCD nie policzono.",
+  "İletken cinsi (Cu / Al) çizimden okunamayan ve girilmeyen hatlar bakır sayıldı, alüminyumsa kayıp daha büyüktür: {list}": "Linie, których materiału przewodu (Cu / Al) nie odczytano z rysunku ani nie podano, policzono jako miedziane; dla aluminium straty są większe: {list}",
+  "{name}: besleme hattında PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}: materiału (Cu / Al) przewodu PEN w linii zasilającej nie odczytano z rysunku, przekrój {S} mm²: nie można sprawdzić minimum {Smin} mm² {mat}",
+  "{name}/{no}: PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}: materiału (Cu / Al) przewodu PEN nie odczytano z rysunku, przekrój {S} mm²: nie można sprawdzić minimum {Smin} mm² {mat}",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 hesaplanamadı, {pano} panosunun besleme kablosunda iletken cinsi (Cu / Al) girilmedi": "Nie można sprawdzić zdolności wyłączania: nie można obliczyć Ik3, nie podano materiału przewodu (Cu / Al) kabla zasilającego rozdzielnicy {pano}"
+}

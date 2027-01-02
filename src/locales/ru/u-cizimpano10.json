@@ -1,0 +1,7 @@
+{
+  "DİKKAT: fazı ya da KAK’ı çizimden okunamayan ve girilmeyen devreler: {list}. Şalterleri tek fazlı sayıldı, KAK’ları sayılmadı.": "ВНИМАНИЕ: цепи, фаза или УЗО которых не прочитаны из чертежа и не введены: {list}. Их автоматы посчитаны однофазными, их УЗО не посчитаны.",
+  "İletken cinsi (Cu / Al) çizimden okunamayan ve girilmeyen hatlar bakır sayıldı, alüminyumsa kayıp daha büyüktür: {list}": "Линии, материал жилы (Cu / Al) которых не прочитан из чертежа и не введён, приняты медными; если они алюминиевые, потери больше: {list}",
+  "{name}: besleme hattında PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}: материал (Cu / Al) PEN-проводника питающей линии не прочитан из чертежа, сечение {S} мм²: минимум {Smin} мм² {mat} проверить нельзя",
+  "{name}/{no}: PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}: материал (Cu / Al) PEN-проводника не прочитан из чертежа, сечение {S} мм²: минимум {Smin} мм² {mat} проверить нельзя",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 hesaplanamadı, {pano} panosunun besleme kablosunda iletken cinsi (Cu / Al) girilmedi": "Отключающую способность проверить нельзя: Ik3 рассчитать нельзя, не введён материал жилы (Cu / Al) питающего кабеля щита {pano}"
+}

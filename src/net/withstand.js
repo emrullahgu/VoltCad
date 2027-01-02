@@ -9,6 +9,7 @@
 // Kanıt, olabilecek bütün akım aralığında aranır (wholeRange).
 import { neutralS } from '../cabletext.js';
 import { given, posOf as pos, wrong } from '../verdict.js';
+import { matLacks } from '../readmark.js';
 import { feederBuswayZ, buswayMiss } from '../sc60909.js';
 import { insulationOf, hotFactor, CMIN } from '../ampacity.js';
 import { newTccDevice, tripModel, isTyp, assumedIi, ownCurve } from '../tcc/devices.js';
@@ -231,7 +232,12 @@ export function loopImpedance({ L = 0, S, Spe = S, n = 1, mat = 'Cu', loopC = 1.
  * IkTop: motor katkısıyla olabilecek en büyük Ik'nin üst sınırı (A): yalnız "ok" / "na" sonucunu düşürür, uygunsuzluk vermez.
  * @returns {{status: 'ok'|'bad'|'unchecked'|'na', why: string|null, at?: object}} why: 'I2T' | 'MOT' | 'IK' | 'SRC' | 'DEV' | 'ICW' | 'IN' | 'ICN' | 'II' | 'CURVE' | 'PAR' | 'N' | 'PE' | 'FAR' | 'FAR2' | 'ARA' | 'KZ' | 'ZE' | 'CLS' | 'CLSICN' (eksik L / S / x′ zaten kendi kuralında yazılır)
  */
-export function rowWithstand({ pn, row, cat = null, Ik = null, IkLow = null, IkTop = null, src = false, redN = reducedNeutral(pn) }) {
+export function rowWithstand(a) {
+  const w = withstandOf(a);
+  if (!matLacks(a.row) || a.row.busway || w.status === 'na' || w.status === 'unchecked' || (w.status === 'bad' && w.at?.where === 'start')) return w;
+  return { ...w, status: 'unchecked', why: 'MAT' }; // çizimden okunamayan iletken cinsi: hesap bakırladır, devre başındaki uygunsuzluk alüminyumda da geçerlidir
+}
+function withstandOf({ pn, row, cat = null, Ik = null, IkLow = null, IkTop = null, src = false, redN = reducedNeutral(pn) }) {
   const un = (why, at) => ({ status: 'unchecked', why, ...(at ? { at } : {}) });
   const S = pos(row.S), n = Math.max(1, Math.round(+row.n || 1)), bw = feederBuswayZ(row, { loop: true });
   if (!row.InUsed) return un('IN');

@@ -7,7 +7,7 @@
 //
 // Veri modeli fikri: IfcOpenShell ifc5d (LGPL-3.0-or-later) — maliyet çizelgesi (IfcCostSchedule) → maliyet kalemi (IfcCostItem)
 // → miktar (IfcPhysicalQuantity) × birim değer (IfcCostValue). Yalnız fikir alınmıştır; kod kopyalanmamıştır.
-import { computeProject, rcdOf, mainRcdLabel, panelNet } from './panel.js';
+import { computeProject, rcdShown, mainRcdLabel, panelNet } from './panel.js';
 import { DYNAMIC_SYMBOLS, RENAMED_LABELS } from './symbols.js';
 import { collectInstances, blockLabel, blockKey } from './count.js';
 import { countedPanels, normCable, cableTitle, lineLen, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceDevices, sourceNotes, couplerDevices, couplerNotes, DEV_SYMBOLS } from './boq.js';
@@ -26,7 +26,7 @@ import { registry as EXT } from './ext-api.js';
 import { effectiveBlockName } from './dxf/effname.js';
 import { srcOut, itemOut, pctOut } from './i18nout.js';
 import { round } from './report-round.js';
-import { curveShown } from './readmark.js';
+import { curveShown, rcdTypeShown } from './readmark.js';
 export { round };
 
 /** Kategori sırası (METRAJ ile aynı adlar) */
@@ -138,14 +138,14 @@ export function costQuantities(all = [], doc = null, src = null, o = {}) {
       const row = r?.rows?.[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
-      const k = rcdOf(c), rcbo = isRcbo(c, In);
+      const k = rcdShown(c), rcbo = isRcbo(c, In);
       add('Şalt', rcbo ? rcboName(curveShown(c), In, three, k) : deviceName(curveShown(c), In, three, c), 'adet', 1, pn.name);
       if (k && !rcbo) add('Şalt', `Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, 'adet', 1, pn.name);
     }
-    for (const v of r?.rows || []) if (v.virtual) add('Şalt', deviceName(v.curve || 'C', v.InUsed, true, v), 'adet', 1, pn.name);
+    for (const v of r?.rows || []) if (v.virtual) add('Şalt', deviceName(curveShown(v, 'C'), v.InUsed, true, v), 'adet', 1, pn.name);
     if (hasLine(pn.feeder)) add('Kablolar', cableTitle(lineName(pn.feeder)), 'm', lineLen(pn.feeder), pn.name, t('pano besleme hatları dahil'), normCable(lineName(pn.feeder)));
     if (r?.main) add('Şalt', `Pano ana şalteri 3x${r.main} A`, 'adet', 1, pn.name);
-    if (mainRcdLabel(pn)) add('Şalt', `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${pn.mainRcdType || 'A'} tipi 4P (pano girişi)`, 'adet', 1, pn.name);
+    if (mainRcdLabel(pn)) add('Şalt', `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${rcdTypeShown(pn, 'mainRcdType')} tipi 4P (pano girişi)`, 'adet', 1, pn.name);
     if (spdOf(pn)) add('Şalt', `Aşırı gerilim koruma cihazı (SPD) Tip ${spdOf(pn).type}`, 'adet', 1, pn.name);
     add('Pano', 'Dağıtım panosu', 'adet', 1, pn.name);
   }

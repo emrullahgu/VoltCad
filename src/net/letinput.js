@@ -1,6 +1,7 @@
 // PANO penceresinde koruma cihazının geçirdiği enerji girdileri: enerji sınıfı (ecl: 1 | 2 | 3) ve I²t (A²s). Saf mantık, DOM yok.
 // Kullanan yargı: src/net/withstand.js. Belge: docs/features/dimension.md
 import { isMccbMain } from '../selectivity.js';
+import { curveShown, mainCurveShown } from '../readmark.js';
 
 /**
  * Yazılan I²t değeri → {v: A²s | null (boş)} | {err: 'unit' | 'num'}. Birim yazılmamış ve 1000'den küçük sayıda birim belirsizdir (üretici tabloları çoğu kez
@@ -29,9 +30,9 @@ export function fillEnergyClass(pn, res, list, ecl) {
   const bc = (kind, curve, In) => kind !== 'MCCB' && (curve === 'B' || curve === 'C') && !(In > 63); // 63 A üstünde ve D eğrisinde sınıf sınırı yoktur
   (res?.rows || []).forEach((r, i) => {
     const d = r.ownDev; if (d ? d.parametric.model !== 'MCB-60898' : r.mccb) return;
-    if (!bc('', d?.device.curve ?? (r.curve || 'B'), r.InUsed)) return;
+    if (!bc('', d?.device.curve ?? curveShown(r), r.InUsed)) return;
     put(r.virtual ? list.find((p) => p.name === String(r.no).slice(1) && p.parent === pn.name)?.feeder : pn.circuits[i], 'ecl');
   });
-  if (bc(isMccbMain(pn, res?.main) ? 'MCCB' : '', pn.mainCurve || 'C', res?.main)) put(pn, 'mainEcl');
+  if (bc(isMccbMain(pn, res?.main) ? 'MCCB' : '', mainCurveShown(pn), res?.main)) put(pn, 'mainEcl');
   return n;
 }

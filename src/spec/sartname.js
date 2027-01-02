@@ -10,7 +10,7 @@
 // Arayüz: src/ext/budget.js (SARTNAME) · Belge: docs/features/budget.md
 import { computeCost, resolvePrice, CATS, UNASSIGNED, deviceName, rcboName } from '../boqcost.js';
 import { normCable, lineName, isRcbo, countedPanels, lineLen } from '../boq.js';
-import { computeProject, rcdOf } from '../panel.js';
+import { computeProject, rcdShown } from '../panel.js';
 import { KINDS, rangeText } from '../catalog.js';
 import { blockKey, blockLabel, insertCount } from '../count.js';
 import { DYNAMIC_SYMBOLS } from '../symbols.js';
@@ -193,14 +193,9 @@ export function catalogLinks(list = [], inserts = [], src = null, lookup = null)
       const row = r?.rows?.[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
-      const k = rcdOf(c);
-<<<<<<< HEAD
-      if (isRcbo(c, In)) { add(`Şalt|${rcboName(c.curve || 'B', In, three, k)}`, c.catalogId, 1, P); continue; }
-      if (c.catalogId) add(`Şalt|${deviceName(c.curve || 'B', In, three, c)}`, c.catalogId, 1, P);
-=======
-      if (isRcbo(c, In)) { add(`Şalt|${rcboName(curveShown(c), In, three, k)}`, c.catalogId); continue; }
-      if (c.catalogId) add(`Şalt|${deviceName(curveShown(c), In, three, c)}`, c.catalogId);
->>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
+      const k = rcdShown(c);
+      if (isRcbo(c, In)) { add(`Şalt|${rcboName(curveShown(c), In, three, k)}`, c.catalogId, 1, P); continue; }
+      if (c.catalogId) add(`Şalt|${deviceName(curveShown(c), In, three, c)}`, c.catalogId, 1, P);
       // KAK kaydı: rcdCatalogId (catalog.js applyDevice RCD/RCBO için yazar); yoksa koruma kaydı yalnız RCBO/RCD ise
       let rid = c.rcdCatalogId || null;
       if (!rid && c.catalogId && typeof lookup === 'function') {

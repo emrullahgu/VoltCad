@@ -1,5 +1,5 @@
 // Metraj / keşif özeti: pano projesinden kablolar ve koruma elemanları + çizimdeki sembol adetleri
-import { computeProject, newPanel, rcdOf, mainRcdLabel, panelNet } from './panel.js';
+import { computeProject, newPanel, rcdShown, mainRcdLabel, panelNet } from './panel.js';
 import { isMccbRow } from './selectivity.js';
 import { buswayLen } from './sc60909.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
@@ -19,7 +19,7 @@ import { unitToMeter } from './calc.js';
 import { fold } from './prices.js';
 import { tagDrawing } from './panelmark.js';
 import { getAttr, symbolInfo } from './electrical.js';
-import { curveShown } from './readmark.js';
+import { curveShown, rcdTypeShown, lacks } from './readmark.js';
 
 /** Dinamik sembollerin metraj adları (ad — durum): adlar Türkçe saklanır, belgeye bu anahtarlarla çevrilir (srcOut) */
 export const DYN_ITEMS = [
@@ -135,11 +135,12 @@ export function sourceNotes(devs, extra = [], T = tOut) {
 
 /** Eksik sayılan ya da adı kesitiyle uyuşmayan hatlar (METRAJ ve MALIYET ortak); T: çıktı tOut, ekran t. Adı yazılmamış beslemede 0 m kablosuz bağlantıdır */
 export function lineNotes(list, T = tOut) {
-  const diff = [], noLen = [];
+  const diff = [], noLen = [], unread = [];
   for (const pn of list) {
     for (const c of pn.circuits || []) {
       if (!c.busway && cableConflicts(c).length) diff.push(`${pn.name}/${c.no}`);
       if (+c.P > 0 && !(lineLen(c) > 0)) noLen.push(`${pn.name}/${c.no}`);
+      if (lacks(c, 'phase') || lacks(c, 'rcd')) unread.push(`${pn.name}/${c.no}`);
     }
     if (pn.feeder && !pn.feeder.busway && cableConflicts(pn.feeder).length) diff.push(T(N_('{no} beslemesi'), { no: pn.name }));
     const f = pn.feeder;
@@ -148,6 +149,7 @@ export function lineNotes(list, T = tOut) {
   return [
     ...(diff.length ? [T(N_('DİKKAT: kablo adı hesap kesitiyle uyuşmayan hatlar: {list}. Metraj addaki kabloyu sayar.'), { list: diff.join(', ') })] : []),
     ...(noLen.length ? [T(N_('DİKKAT: boyu girilmemiş hatlar metraja girmedi: {list}.'), { list: noLen.join(', ') })] : []),
+    ...(unread.length ? [T(N_('DİKKAT: fazı ya da KAK’ı çizimden okunamayan ve girilmeyen devreler: {list}. Şalterleri tek fazlı sayıldı, KAK’ları sayılmadı.'), { list: unread.join(', ') })] : []),
   ];
 }
 
@@ -184,15 +186,15 @@ export function projectBoq(all, doc = null, src = null) {
       const row = r?.rows[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
-      const k = rcdOf(c);
+      const k = rcdShown(c);
       if (isRcbo(c, In)) { add(rcbo, tOut('Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}', { c: `${curveShown(c)}${In ?? '?'}`, i: k.IdN, x: k.type, p: three ? '4P' : '2P' }), 1); return; }
       add(mcb, device(curveShown(c), In, three, c), 1);
       if (k) add(rcd, tOut('Kaçak akım rölesi (KAK) {idn} mA {type} tipi {poles}', { idn: k.IdN, type: k.type, poles: three ? '4P' : '2P' }), 1);
     });
-    for (const v of r?.rows || []) if (v.virtual) add(mcb, device(v.curve || 'C', v.InUsed, true, v), 1); // tali pano çıkış koruması
+    for (const v of r?.rows || []) if (v.virtual) add(mcb, device(curveShown(v, 'C'), v.InUsed, true, v), 1); // tali pano çıkış koruması
     if (hasLine(pn.feeder)) addCable(pn.feeder);
     if (r?.main) add(mains, tOut('Pano ana şalteri 3x{In} A', { In: r.main }), 1);
-    if (mainRcdLabel(pn)) add(rcd, tOut('Kaçak akım rölesi (KAK) {idn} mA {type} tipi 4P (pano girişi)', { idn: +pn.mainRcd, type: pn.mainRcdType || 'A' }), 1);
+    if (mainRcdLabel(pn)) add(rcd, tOut('Kaçak akım rölesi (KAK) {idn} mA {type} tipi 4P (pano girişi)', { idn: +pn.mainRcd, type: rcdTypeShown(pn, 'mainRcdType') }), 1);
     if (spdOf(pn)) add(spd, tOut('Aşırı gerilim koruma cihazı (SPD) Tip {type}', { type: spdOf(pn).type }), 1);
   }
   const sortTr = (a, b) => a[0].localeCompare(b[0], 'tr', { numeric: true });

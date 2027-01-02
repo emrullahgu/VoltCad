@@ -23,6 +23,7 @@ import { rowKey } from './loadwords.js';
 import { neutralS, parseCableText, lineLabel } from './cabletext.js';
 import { insulationOf } from './ampacity.js';
 import { alanDenetimi } from './karar.js';
+import { matLacks } from './readmark.js';
 
 // ---------------- İletken sabitleri ----------------
 export const RHO20 = { Cu: 0.017241, Al: 0.028264 }; // Ω·mm²/m (IEC 60028 / IEC 60889 tavlı değerler)
@@ -292,6 +293,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
     return conductorTemp({ I, Iz, thetaAmb: ambientOf(pn, row), thetaMax: THETA_MAX[ins] ?? 70 });
   };
   let assumedTheta = 0;
+  const noMat = []; // iletken cinsi çizimden okunamayan hatlar (CIZIMDENPANO)
 
   for (const pn of list) {
     const res = resMap?.get?.(pn.name);
@@ -316,6 +318,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       const key = `c:${pn.name}:${no}`;
       let Pc = 0, Pd = 0;
       if (cab.P > 0) {
+        if (matLacks(child ? child.feeder : row)) noMat.push(`${pn.name}/${no}`);
         push({ key: key + ':k', panel: pn.name, kind: 'cable', label: tOut('{label} — kablo {cable} {L} m', { label, cable: lineText(row, nPar), L: row.L }), I: Ib, S: feederBuswayZ(row) ? '' : +row.S, L: +row.L, nPar, theta: t.theta, thetaAssumed: t.assumed, R: cab.Rph, P: cab.P });
         Pc = cab.P;
       }
@@ -350,6 +353,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       if (t.assumed) assumedTheta++;
       const cab = lineLoss(f, { currents: [...IL, IN], S: +f.S || 0, L: +f.L || 0, mat: f.mat || 'Cu', theta: t.theta, nPar });
       if (cab.P > 0) {
+        if (matLacks(f)) noMat.push(pn.name);
         push({ key: `f:${pn.name}`, panel: pn.name, kind: 'feeder', label: tOut('{panel} besleme kablosu {cable} {L} m (kaynaktan)', { panel: pn.name, cable: lineText(f, nPar), L: f.L }), I: Imax, S: feederBuswayZ(f) ? '' : +f.S, L: +f.L, nPar, theta: t.theta, thetaAssumed: t.assumed, R: cab.Rph, P: cab.P });
         pTot.feeder = cab.P;
       }
@@ -370,6 +374,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
     pTot.pct = pTot.Pload > 0 ? (pTot.total / pTot.Pload) * 100 : null;
     panels.push(pTot);
   }
+  if (noMat.length) warnings.push(t('İletken cinsi (Cu / Al) çizimden okunamayan ve girilmeyen hatlar bakır sayıldı, alüminyumsa kayıp daha büyüktür: {list}', { list: noMat.join(', ') }));
   if (assumedTheta) warnings.push(t('{n} iletkende Iz′ bilinmediği için işletme sıcaklığı θmax alındı (güvenli taraf)', { n: assumedTheta }));
 
   // ---- trafo ----

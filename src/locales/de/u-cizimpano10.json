@@ -1,0 +1,7 @@
+{
+  "DİKKAT: fazı ya da KAK’ı çizimden okunamayan ve girilmeyen devreler: {list}. Şalterleri tek fazlı sayıldı, KAK’ları sayılmadı.": "ACHTUNG: Stromkreise, deren Phase oder RCD aus der Zeichnung nicht lesbar und nicht eingegeben ist: {list}. Ihre Leitungsschutzschalter sind einphasig gezählt, ihre RCDs nicht gezählt.",
+  "İletken cinsi (Cu / Al) çizimden okunamayan ve girilmeyen hatlar bakır sayıldı, alüminyumsa kayıp daha büyüktür: {list}": "Leitungen, deren Leitermaterial (Cu / Al) aus der Zeichnung nicht lesbar und nicht eingegeben ist, sind als Kupfer gerechnet; bei Aluminium ist der Verlust höher: {list}",
+  "{name}: besleme hattında PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}: Material (Cu / Al) des PEN-Leiters der Zuleitung aus der Zeichnung nicht lesbar, Querschnitt {S} mm²: Mindestquerschnitt {Smin} mm² {mat} nicht prüfbar",
+  "{name}/{no}: PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}: Material (Cu / Al) des PEN-Leiters aus der Zeichnung nicht lesbar, Querschnitt {S} mm²: Mindestquerschnitt {Smin} mm² {mat} nicht prüfbar",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 hesaplanamadı, {pano} panosunun besleme kablosunda iletken cinsi (Cu / Al) girilmedi": "Ausschaltvermögen nicht prüfbar: Ik3 nicht berechenbar, Leitermaterial (Cu / Al) im Zuleitungskabel des Verteilers {pano} nicht eingegeben"
+}

@@ -17,11 +17,8 @@ import { alanDenetimi } from './karar.js';
 import { ikMinText } from './rules/panel-level.js';
 import { csvRow, csvCell, csvCellQ } from './csvout.js';
 import { isMccbRow } from './selectivity.js';
-<<<<<<< HEAD
 import { coreCount } from './cabletext.js';
-=======
-import { mainCurveShown } from './readmark.js';
->>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
+import { mainCurveShown, curveShown, idnShown, rcdTypeShown } from './readmark.js';
 
 // ---------------------------------------------------------------- sabitler ve başvurular
 
@@ -341,13 +338,13 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
     // KAK (RCCB) besleme tarafında: grupta MCB'den önce dizilir
     if (row.rcd && !isRcbo) {
       const rr = fromRec(row.rcdCatalogId) || dinDev(three ? 4 : 2);
-      const rb = tOut('KAK {poles} {idn} mA tip {type}', { poles: three ? '4K' : '2K', idn: +row.rcdIdn || 30, type: row.rcdType || 'A' });
+      const rb = tOut('KAK {poles} {idn} mA tip {type}', { poles: three ? '4K' : '2K', idn: idnShown(row), type: rcdTypeShown(row) });
       add({ key: `r:${id}`, tag: schem?.rcd.get(id) || freeTag(`-F${id}.1`), label: tOut('{dev} (devre {no})', { dev: rb, no }), bom: rr.src?.startsWith('katalog') ? `${rb} — ${rr.src}` : rb, group, kind: 'RCD', In, poles: three ? 4 : 2,
         catalogId: row.rcdCatalogId || null, ...stripRec(rr) });
     }
     const mccb = !rec && isMccbRow(row);
-    const mb = mccb ? `MCCB ${poles}K ${In} A` : `${isRcbo ? 'RCBO' : 'MCB'} ${poles}K ${row.curve || 'C'}${In || '?'} A`;
-    add({ key: `c:${id}`, tag: (!row.virtual && schem?.protect.get(id)) || freeTag(row.virtual ? `-F${nm}` : `-F${id}`), label: `${row.virtual ? tOut('{name} besleme', { name: nm }) : tOut('Devre {no}', { no }) + (row.desc ? ' ' + row.desc : '')} ${mccb ? `MCCB ${In}` : `${row.curve || 'C'}${In || '?'}`} A ${poles}K${isRcbo ? ' (RCBO)' : ''}`,
+    const mb = mccb ? `MCCB ${poles}K ${In} A` : `${isRcbo ? 'RCBO' : 'MCB'} ${poles}K ${curveShown(row, 'C')}${In || '?'} A`;
+    add({ key: `c:${id}`, tag: (!row.virtual && schem?.protect.get(id)) || freeTag(row.virtual ? `-F${nm}` : `-F${id}`), label: `${row.virtual ? tOut('{name} besleme', { name: nm }) : tOut('Devre {no}', { no }) + (row.desc ? ' ' + row.desc : '')} ${mccb ? `MCCB ${In}` : `${curveShown(row, 'C')}${In || '?'}`} A ${poles}K${isRcbo ? ' (RCBO)' : ''}`,
       bom: rec ? `${mb} — ${rec.src}` : mb, group, kind: isRcbo ? 'RCBO' : 'MCB', In, poles, catalogId: row.catalogId || null, ...stripRec(g), wires });
     if (settings.terminals !== false) {
       const tw = terminalWidth(S);

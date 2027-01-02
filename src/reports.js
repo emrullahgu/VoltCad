@@ -36,7 +36,7 @@ import { panelCircuits } from './cabinet/schemdev.js';
 import { t, tc, tOut, N_, numLocale, getOutLang, isRtl, tcOut, tnOut } from './i18n.js';
 import { rowKey } from './loadwords.js';
 import { toOut, dateOut, pctOut } from './i18nout.js';
-import { curveShown } from './readmark.js';
+import { curveShown, lacks } from './readmark.js';
 
 export const VFORM_SCHEMA = 'voltcad.vform/1';
 export const REPORT_LAYER = 'VC-RAPOR';
@@ -404,15 +404,9 @@ function panelRows(ctx) {
       const st = rowStatus(pn, c);
       const rec = catOf(ctx, c.catalogId);
       out.push({
-<<<<<<< HEAD
         panel: pn.name, parent: pn.parent || '', no: rowKey(c), desc: str(c.desc), kind: c.virtual ? tOut('tali pano') : toOut(PANEL_KINDS[c.kind]) || '', phase: c.phase || '',
-        P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(rowIb(c), null), protection: c.mccb || c.IrUsed ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcd: rcdLabel(c),
+        P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(rowIb(c), null), protection: c.mccb || c.IrUsed ? rowDeviceText(c) : `${curveShown(c)}${c.InUsed ?? ''}`, rcd: rcdLabel(c) || (lacks(c, 'rcd') ? '?' : ''),
         cable: str(cableShown(c, tOut)), S: c.busway ? null : num(c.S, null), L: num(c.L, null), pct: num(c.pctMax ?? c.pct, null), cum: num(c.cumMax ?? c.cum, null),
-=======
-        panel: pn.name, parent: pn.parent || '', no: str(c.no), desc: str(c.desc), kind: c.virtual ? tOut('tali pano') : toOut(PANEL_KINDS[c.kind]) || '', phase: c.phase || '',
-        P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(rowIb(c), null), protection: c.mccb || c.IrUsed ? rowDeviceText(c) : `${curveShown(c)}${c.InUsed ?? ''}`, rcd: rcdLabel(c),
-        cable: str(c.cable), S: num(c.S, null), L: num(c.L, null), pct: num(c.pct, null), cum: num(c.cum, null),
->>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
         okIz: c.okIz == null ? (c.spare ? '' : tOut('kontrol edilemedi')) : !c.okIz ? tOut('YETERSİZ') : stale ? tOut('kontrol edilemedi') : tOut('uygun'), result: rowVerdictText(stale && st === 'ok' ? 'unchecked' : st, c, tOut), catalogId: c.catalogId || '', description: rec?.description || '',
         panelPt: num(r.Pt, null), panelIt: num(r.It, null), panelMain: r.main ?? '',
       });

@@ -118,7 +118,7 @@ const RATINGS = new Set([0.5, 1, 1.6, 2, 3, 4, 5, 6, 8, 10, 13, 15, 16, 20, 25, 
 const MOLDED = /(?:^|[^A-Z])(MCCB|ACB|TMS|KTS|TERMIK\s*MANYETIK|KOMPAKT|ACIK\s*TIP)(?![A-Z])/;
 /**
  * Koruma cihazı: {In, curve ('B'…'Z' | null), mccb, poles}. bare: başlığı koruma olan sütunda birimsiz sayı kabul edilir.
- * "20/1", "20A/3P": eğik çizgiden sonraki 1–4 kutup sayısıdır. "3x40/25 A": gövde 40, ayar 25 A (olası; frame: gövde).
+ * "20/1", "20A/3P": eğik çizgiden sonraki 1–4 kutup sayısıdır. "3x40/25 A": gövde 40, ayar 25 A (olası; frame: gövde); "63/63A": ikisi eşit.
  * "16-25 A" gibi ayar aralığı okunamadı sayılır.
  */
 export function parseBreaker(text, { bare = false } = {}) {
@@ -136,7 +136,7 @@ export function parseBreaker(text, { bare = false } = {}) {
   if (two) {
     if (!bare && !mccb && !/A(?![A-Z])/.test(F)) return null;
     const f = parseNum(two[1])?.v, set = parseNum(two[3])?.v;
-    return two[2] === '/' && f > set && RATINGS.has(f) && RATINGS.has(set) ? val({ In: set, curve: null, mccb, poles }, s, PROBABLE, { frame: f }) : bad(s);
+    return two[2] === '/' && f >= set && RATINGS.has(f) && RATINGS.has(set) ? val({ In: set, curve: null, mccb, poles }, s, PROBABLE, { frame: f }) : bad(s);
   }
   const c1 = new RegExp(`(?:^|[^A-Z0-9])([BCDKZLG])\\s*-?\\s*(${NUM})(?:\\s*A)?(?:\\s*/\\s*[1-4]N?)?(?![A-Z0-9])`).exec(F);
   const c2 = new RegExp(`(?:^|[^A-Z0-9.,])(${NUM})\\s*A?\\s*[-/]?\\s*\\(?([BCDKZLG])\\)?(?![A-Z0-9])`).exec(F);
@@ -205,7 +205,7 @@ export function parseSection(text) {
 // ------------------------------------------------------------------ pano adı, devre numarası
 
 /** Pano adının parçası olmayan görev sözcükleri: "AP-1 AYDINLATMA PANOSU" = "AP-1". "A BLOK DP-1", "KAT 2 DP-1" bütün kalır */
-const ROLE = new Set('AYDINLATMA KUVVET DAGITIM ANA TALI PANO PANOSU PANEL PANELBOARD BOARD ELEKTRIK MEKANIK PRIZ GUC DISTRIBUTION MAIN SUB LIGHTING POWER VERTEILER UNTERVERTEILUNG UNTERVERTEILER HAUPTVERTEILER HAUPTVERTEILUNG STROMKREISVERTEILER TABLEAU DIVISIONNAIRE GENERAL ELECTRIQUE QUADRO ELETTRICO CUADRO ELECTRICO ROZDZIELNICA TABLICA ЩИТ LA LE DE DU OF THE FOR'.split(' '));
+export const ROLE = new Set('AYDINLATMA KUVVET DAGITIM ANA TALI PANO PANOSU PANEL PANELBOARD BOARD ELEKTRIK MEKANIK PRIZ GUC DISTRIBUTION MAIN SUB LIGHTING POWER VERTEILER UNTERVERTEILUNG UNTERVERTEILER HAUPTVERTEILER HAUPTVERTEILUNG STROMKREISVERTEILER TABLEAU DIVISIONNAIRE GENERAL ELECTRIQUE QUADRO ELETTRICO CUADRO ELECTRICO ROZDZIELNICA TABLICA ЩИТ LA LE DE DU OF THE FOR'.split(' '));
 /** Kod + görev sözcükleri → kod; başka sözcük varsa null */
 export function pureCode(n) {
   const c = boardCode(n);
@@ -305,7 +305,7 @@ export function dissect(text) {
     }
     const take = (k, fn, re) => { const v = fn(F); if (v?.v != null || v?.conf === UNREADABLE) { r[k] = { ...v, text: s.trim() }; if (re) blank(re); } };
     take('L', parseLength, LEN);
-    blank(new RegExp(`(?:%\\s*E|DU|E%)\\s*=\\s*%?${NUM}`));
+    blank(new RegExp(`(?:%\\s*E|DU|E%)\\s*=\\s*%?${NUM}(?:\\s*\\(?L[123](?![A-Z0-9]))?`)); // "%e=1,2 L3": düşümü en büyük faz, devrenin fazı değil
     take('P', parsePower, POWER);
     take('rcd', parseRcd);
     take('breaker', parseBreaker);

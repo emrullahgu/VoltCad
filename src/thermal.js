@@ -37,7 +37,7 @@ export const B = { topExposed: 1.4, topCovered: 0.7, exposed: 0.9, covered: 0.5 
 export const I_MAX_METHOD = 3150; // A — yöntemin uygulanabildiği en büyük toplam besleme akımı
 // İletken ve cihaz kayıp işlevleri src/losses.js'e taşındı (ağ kaybı raporu da kullanır); geriye uyum için yeniden dışa açılır
 import { RHO20, ALPHA20, POLE_LOSS, poleLoss, poleLossSource, breakerLoss, conductorR, conductorLoss, neutralCurrent } from './losses.js';
-import { mainCurveShown } from './readmark.js';
+import { mainCurveShown, matLacks } from './readmark.js';
 export { RHO20, ALPHA20, POLE_LOSS, poleLoss, poleLossSource, breakerLoss, conductorR, conductorLoss, neutralCurrent };
 import { poleLossOf } from './catalog.js'; // d3c/cabcheck: katalog Pv (kutup başına kayıp, In'de)
 export const DEFAULT_TA = 35; // °C — IEC 61439-1 madde 7.1.1: 24 saat ortalaması ≤ 35 °C
@@ -531,7 +531,7 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
     }
     const S = +c.S || 0;
     const nc0 = three ? (IN > 0 ? 4 : 3) : 2, np = Math.max(1, Math.round(num(c.n, 1))), nc = np > 1 ? `${np}×${nc0}` : nc0; // np: paralel kablo
-    if (Lw > 0 && !c.spare && (c.I == null || (I > 0 && !(S > 0)))) addEksik({ key: 'w:' + id, kind: 'wire', label: c.virtual ? tOut('{name} pano içi iletken {nc}×{s} mm², {l} m', { name: c.no.slice(1), nc, s: fmtN(S || null, 1), l: fmtN(Lw, 2) }) : tOut('Devre {no} pano içi iletken {nc}×{s} mm², {l} m', { no: c.no, nc, s: fmtN(S || null, 1), l: fmtN(Lw, 2) }), Ib: c.I == null ? null : I, L: Lw, nc });
+    if (Lw > 0 && !c.spare && (c.I == null || (I > 0 && (!(S > 0) || matLacks(c))))) addEksik({ key: 'w:' + id, kind: 'wire', label: c.virtual ? tOut('{name} pano içi iletken {nc}×{s} mm², {l} m', { name: c.no.slice(1), nc, s: fmtN(S || null, 1), l: fmtN(Lw, 2) }) : tOut('Devre {no} pano içi iletken {nc}×{s} mm², {l} m', { no: c.no, nc, s: fmtN(S || null, 1), l: fmtN(Lw, 2) }), Ib: c.I == null ? null : I, L: Lw, nc });
     else if (Lw > 0 && S > 0) {
       const cur = Iph || Array(three ? 3 : 2).fill(I);
       add({ key: 'w:' + id, kind: 'wire', label: (c.virtual ? tOut('{name} pano içi iletken {nc}×{s} mm², {l} m', { name: c.no.slice(1), nc, s: fmtN(S, 1), l: fmtN(Lw, 2) }) : tOut('Devre {no} pano içi iletken {nc}×{s} mm², {l} m', { no: c.no, nc, s: fmtN(S, 1), l: fmtN(Lw, 2) })), Ib: I, S, L: Lw, nc, currents: IN > 0 ? [...cur, IN] : cur, Pcalc: wireLoss({ I: cur, IN, S: S * np, SN: neutralS(c) * np, L: Lw, theta: thetaC, mat: c.mat || 'Cu' }) });
@@ -547,19 +547,14 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
   if (main > 0) {
     const mp = num(st.mainPoles, 3) === 4 ? 4 : 3;
     const cur = mp === 4 ? [...IL, IN] : IL;
-<<<<<<< HEAD
-    add({ key: 'main', kind: 'device', label: tOut('Ana şalter {type}{main} ({mp}K)', { type: isMccbMain(pn, main) ? 'MCCB ' : (pn.mainCurve || 'C'), main, mp }), In: main, Ib: Imax, poles: mp, currents: cur, catalogId: pn.mainCatalogId || null });
-  } else if (Imax > 0) addEksik({ key: 'main', kind: 'catalog', label: tOut('Ana şalter'), src: '' });
-=======
     add({ key: 'main', kind: 'device', label: tOut('Ana şalter {type}{main} ({mp}K)', { type: isMccbMain(pn, main) ? 'MCCB ' : mainCurveShown(pn), main, mp }), In: main, Ib: Imax, poles: mp, currents: cur, catalogId: pn.mainCatalogId || null });
-  }
->>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
+  } else if (Imax > 0) addEksik({ key: 'main', kind: 'catalog', label: tOut('Ana şalter'), src: '' });
   const feed = pn.feeder || {};
   const LwF = Math.max(0, num(st.LwFeed, 1));
   const nBad = given(feed.n) && !(Number.isInteger(sayi(feed.n)) && sayi(feed.n) >= 1); // 1,5 kablo yuvarlanmaz
   const nPar = nBad ? 1 : +feed.n || 1;
   const Sf = (+feed.S || 0) * nPar;
-  if (LwF > 0 && Imax > 0 && (nBad || !(Sf > 0))) addEksik({ key: 'feed', kind: 'wire', label: tOut('Besleme iletkeni pano içi {par}{s} mm², {l} m (L1-L3 + N)', { par: '', s: fmtN(+feed.S || null, 1), l: fmtN(LwF, 2) }), Ib: Imax, L: LwF, nc: 4 });
+  if (LwF > 0 && Imax > 0 && (nBad || !(Sf > 0) || matLacks(feed))) addEksik({ key: 'feed', kind: 'wire', label: tOut('Besleme iletkeni pano içi {par}{s} mm², {l} m (L1-L3 + N)', { par: '', s: fmtN(+feed.S || null, 1), l: fmtN(LwF, 2) }), Ib: Imax, L: LwF, nc: 4 });
   else if (LwF > 0 && Sf > 0) {
     const cur = [...IL, IN];
     add({ key: 'feed', kind: 'wire', label: tOut('Besleme iletkeni pano içi {par}{s} mm², {l} m (L1-L3 + N)', { par: nPar > 1 ? nPar + '×' : '', s: fmtN(+feed.S, 1), l: fmtN(LwF, 2) }), Ib: Imax, S: Sf, L: LwF, nc: 4, currents: cur, Pcalc: wireLoss({ I: IL, IN, S: Sf, SN: neutralS(feed) * nPar, L: LwF, theta: thetaC, mat: feed.mat || 'Cu' }) });

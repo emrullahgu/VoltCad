@@ -3,6 +3,7 @@
 import { computeProject, computePanel, rcdOf, mainRcdLabel } from '../panel.js';
 import { cableShown } from '../cabletext.js';
 import { rowDeviceText } from '../selectivity.js';
+import { lacks } from '../readmark.js';
 import { tOut } from '../i18n.js';
 import { circuitNo, parseBreaker, parseCable, parseRcd, parseCounts, parsePhase, CERTAIN, UNREADABLE } from './values.js';
 
@@ -24,7 +25,7 @@ export function readProject(panels, source = null) {
       else { const no = circuitNo(String(c.no)); Q.no = { v: no, text: String(c.no), conf: no ? CERTAIN : UNREADABLE, ids: [] }; }
       if (+c.P > 0) Q.P = num(c.P, 0.0005, 'kW');
       Q.breaker = own(parseBreaker(rowDeviceText(c), { bare: true }));
-      Q.rcd = { v: rc ? { idn: rc.IdN, type: rc.type } : { idn: 0, type: null }, text: rc ? `${rc.IdN} mA ${rc.type}` : '-', conf: CERTAIN, ids: [] };
+      if (!lacks(c, 'rcd') && !(rc && (lacks(c, 'rcdIdn') || lacks(c, 'rcdType')))) Q.rcd = { v: rc ? { idn: rc.IdN, type: rc.type } : { idn: 0, type: null }, text: rc ? `${rc.IdN} mA ${rc.type}` : '-', conf: CERTAIN, ids: [] };
       Q.phase = own(parsePhase(c.phase, { column: true }));
       const cable = cableShown(c, tOut);
       if (cable && cable !== '—') Q.cable = own(parseCable(cable, { column: true }));
@@ -33,7 +34,7 @@ export function readProject(panels, source = null) {
       if (n.aydinlatma) Q.nLight = own(n.aydinlatma);
       D.rows.push(Q);
     }
-    if (sure) { D.sumP = num(res.Pk, 0.0005, 'kW'); D.demand = num(res.Pt, 0.0005, 'kW'); }
+    if (sure) { D.sumP = num(res.Pk, 0.0005, 'kW'); if (!res.ksMiss) D.demand = num(res.Pt, 0.0005, 'kW'); }
     if (+res.main > 0) D.main = own(parseBreaker(`3x${res.main} A`));
     D.mainRcd = own(mainRcdLabel(pn) ? parseRcd(mainRcdLabel(pn)) : null);
     const f = pn.feeder || {}, fc = cableShown(f, tOut);

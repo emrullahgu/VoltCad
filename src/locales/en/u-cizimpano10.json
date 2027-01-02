@@ -1,0 +1,7 @@
+{
+  "DİKKAT: fazı ya da KAK’ı çizimden okunamayan ve girilmeyen devreler: {list}. Şalterleri tek fazlı sayıldı, KAK’ları sayılmadı.": "NOTE: circuits whose phase or RCD could not be read from the drawing and was not entered: {list}. Their breakers are counted as single-phase, their RCDs are not counted.",
+  "İletken cinsi (Cu / Al) çizimden okunamayan ve girilmeyen hatlar bakır sayıldı, alüminyumsa kayıp daha büyüktür: {list}": "Lines whose conductor material (Cu / Al) could not be read from the drawing and was not entered are taken as copper; if they are aluminium the loss is higher: {list}",
+  "{name}: besleme hattında PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}: the material (Cu / Al) of the PEN conductor in the feeder could not be read from the drawing, cross-section {S} mm²: the minimum of {Smin} mm² {mat} could not be checked",
+  "{name}/{no}: PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}: the material (Cu / Al) of the PEN conductor could not be read from the drawing, cross-section {S} mm²: the minimum of {Smin} mm² {mat} could not be checked",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 hesaplanamadı, {pano} panosunun besleme kablosunda iletken cinsi (Cu / Al) girilmedi": "The breaking capacity could not be checked: Ik3 could not be calculated, the conductor material (Cu / Al) of the feeder cable of panel {pano} was not entered"
+}

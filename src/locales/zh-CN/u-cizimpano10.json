@@ -1,0 +1,7 @@
+{
+  "DİKKAT: fazı ya da KAK’ı çizimden okunamayan ve girilmeyen devreler: {list}. Şalterleri tek fazlı sayıldı, KAK’ları sayılmadı.": "注意：无法从图形读取相或 RCD 且未输入的回路：{list}。其断路器按单相计数，其 RCD 未计数。",
+  "İletken cinsi (Cu / Al) çizimden okunamayan ve girilmeyen hatlar bakır sayıldı, alüminyumsa kayıp daha büyüktür: {list}": "无法从图形读取导体材料 (Cu / Al) 且未输入的线路按铜计算；若为铝，损耗更大：{list}",
+  "{name}: besleme hattında PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}：无法从图形读取进线 PEN 导体的材料 (Cu / Al)，截面 {S} mm²：无法检查最小 {Smin} mm² {mat} 的要求",
+  "{name}/{no}: PEN iletkeninin cinsi (Cu / Al) çizimden okunamadı, kesit {S} mm²: en az {Smin} mm² {mat} koşulu kontrol edilemedi": "{name}/{no}：无法从图形读取 PEN 导体的材料 (Cu / Al)，截面 {S} mm²：无法检查最小 {Smin} mm² {mat} 的要求",
+  "Kesme kapasitesi kontrol edilemedi: Ik3 hesaplanamadı, {pano} panosunun besleme kablosunda iletken cinsi (Cu / Al) girilmedi": "无法检查分断能力：无法计算 Ik3，配电箱 {pano} 的进线电缆未输入导体材料 (Cu / Al)"
+}

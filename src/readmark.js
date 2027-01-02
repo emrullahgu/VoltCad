@@ -14,6 +14,11 @@ export const mainCurveShown = (pn) => pn?.mainCurve || (lacks(pn, 'mainCurve') ?
 /** Yazılan açma eğrisi: çizimde bulunamadıysa '?', yoksa alan boşken hesabın kullandığı değer */
 export const curveShown = (o, d = 'B') => o?.curve || (lacks(o, 'curve') ? '?' : d);
 
+/** Yazılan KAK tipi (boşken A); k: 'rcdType' | 'mainRcdType' */
+export const rcdTypeShown = (o, k = 'rcdType') => o?.[k] || (lacks(o, k) ? '?' : 'A');
+/** Yazılan KAK anma kaçak akımı (boşken 30 mA) */
+export const idnShown = (o) => (+o?.rcdIdn > 0 ? +o.rcdIdn : lacks(o, 'rcdIdn') ? '?' : 30);
+
 /**
  * Panonun çizimden okunan değerleri ve çizimde bulunamayıp hâlâ boş duranlar.
  * notes: {no: devre no | null pano | '→' besleme, k, v, text, conf, confirmed?, edited?, at?, space?, file, date}; sonradan değiştirilen değer listeden düşer

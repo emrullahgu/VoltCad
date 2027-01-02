@@ -14,11 +14,7 @@ import { rowKey } from '../loadwords.js';
 import { toOut } from '../i18nout.js';
 
 /** Beslemenin gerilim düşümü hesaplanabilir mi (boy 0: pano kaynağın yanında — geçerli; boş ya da eksi değil) */
-<<<<<<< HEAD
-export const feedDropKnown = (pn) => (pn.feeder?.busway ? !buswayMiss(pn.feeder) : given(pn.feeder?.L) && +pn.feeder.L >= 0 && posOf(pn.feeder?.S) != null && !wrong(pn.x));
-=======
-export const feedDropKnown = (pn) => (pn.feeder?.busway ? buswayXKnown(pn.feeder.busway) : given(pn.feeder?.L) && +pn.feeder.L >= 0 && posOf(pn.feeder?.S) != null && !wrong(pn.x) && !matLacks(pn.feeder));
->>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
+export const feedDropKnown = (pn) => (pn.feeder?.busway ? !buswayMiss(pn.feeder) : given(pn.feeder?.L) && +pn.feeder.L >= 0 && posOf(pn.feeder?.S) != null && !wrong(pn.x) && !matLacks(pn.feeder));
 
 /** Beslemenin düşümünü bilinmez kılan girdi: 'feedL' | 'feedS' | 'feedLS' | 'feedX' | 'feedBW' (X′) | 'feedBR' (In, R′20) ya da null */
 export function feedDropMiss(pn) {
@@ -132,6 +128,7 @@ export function ik3UsedText(res, nf, t) {
 export const ikMinText = (res, t) => t('Ik3 yalnız alt sınır (en az {ik} kA); {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.IkMin / 1000, 2), list: missList(res, t) });
 export const icnWhy = (why, t, res = null) => (why === 'upper' ? t('Kesme kapasitesi kontrol edilemedi: Ik3 en çok {ik} kA, Icn değerini aşabilir', { ik: (t === tOut ? fmtNumOut : fmtNum)(res?.Ik3, 2) }) + ik3UpperText(res, t) : why === 'Ik3' && res?.IkMin > 0 && res.srcMiss?.some((s) => s.cpl) ? t('Kesme kapasitesi kontrol edilemedi: {list}', { list: ikMinText(res, t) }) : why === 'Ik3' && res?.srcMiss?.some((s) => !s.cpl) ? (res.ik3Typed ? t('Kesme kapasitesi kontrol edilemedi: panoya girilen Ik3 ({ik} kA) akımı hesaplanamayan kaynağı kapsamayabilir; {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.ik3Typed, 2), list: missList(res, t) }) : t('Kesme kapasitesi kontrol edilemedi: {list}', { list: missList(res, t) })) : why === 'Ik3' && t !== tOut ? res?.netSrcUnk ? t('Kesme kapasitesi kontrol edilemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde "{button}" düğmesiyle trafo gücünü ve uk değerini girin', { button: t('Kaynak / trafo (IEC 60909)') })
   : res?.zeLack?.S ? t('Kesme kapasitesi kontrol edilemedi: Ik3 hesaplanamadı, {pano} panosunun besleme kesiti S (mm²) girilmedi', { pano: res.zeLack.pano })
+  : res?.zeLack?.mat ? t('Kesme kapasitesi kontrol edilemedi: Ik3 hesaplanamadı, {pano} panosunun besleme kablosunda iletken cinsi (Cu / Al) girilmedi', { pano: res.zeLack.pano })
   : t('Kesme kapasitesi kontrol edilemedi: Ik3 bilinmiyor; PANO penceresinde "Ik3 kA" alanını ya da "{button}" verilerini girin', { button: t('Kaynak / trafo (IEC 60909)') }) : why === 'net' ? t('Kesme kapasitesi kontrol edilemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor') : why === 'Ik3' ? t('Kesme kapasitesi kontrol edilemedi: Ik3 bilinmiyor') : why === 'Icn' ? t('Kesme kapasitesi kontrol edilemedi: Icn girilmedi') : t('Kesme kapasitesi kontrol edilemedi: Ik3 ya da Icn 200 kA üstünde — değer A değil kA girilmeli'));
 /** Panoyu besleyen ek kaynakla kesmenin neden denetlenemediği (protection.js altUnproven why): eksik alan, pencere ve düğme adıyla; neden bilinmiyorsa '' */
 function altMissText({ name, why }, t) {
@@ -158,7 +155,7 @@ export const feedBwText = (pn, res, nf, t) => {
     : t('Besleme bara kanalı {ad}: Iz girdisi eksik ya da geçersiz ({list}), akım taşıma kontrol edilemedi', { ad: cableShown(f, t), list: izMissText(a.izMiss || [], t) });
 };
 /** Ze'yi türetilemez kılan besleme girdileri (computeProject res.zeLack) */
-export const zeLackText = (z, t) => [z.bw === 'R' ? t('bara kanalı In, R′20') : z.bw === 'X' ? t('bara kanalı X′') : '', z.L ? 'L (m)' : '', z.S ? 'S (mm²)' : ''].filter(Boolean).join(', ') || "S_PE, x'";
+export const zeLackText = (z, t) => [z.bw === 'R' ? t('bara kanalı In, R′20') : z.bw === 'X' ? t('bara kanalı X′') : '', z.L ? 'L (m)' : '', z.S ? 'S (mm²)' : '', z.mat ? t('iletken cinsi (Cu / Al)') : ''].filter(Boolean).join(', ') || "S_PE, x'";
 /** Ze neden yok ve nereden girilir (yalnız arayüz; çizim ve raporda kısa metin kalır): besleme kablosu eksikse o kablo, yoksa pano alanı ve kaynak penceresi */
 const zeMissText = (res, t) => (t === tOut ? loopMissText('Ze', t) : res?.zeLack ? t('Ze hesaplanamadı, {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}', { pano: res.zeLack.pano, list: zeLackText(res.zeLack, t) })
   : t('Ze bilinmiyor; PANO penceresinde "Ze Ω" alanını ya da "{button}" verilerini girin', { button: t('Kaynak / trafo (IEC 60909)') }));
@@ -167,12 +164,8 @@ export const loopMissText = (miss, t, alts = null) => (miss === 'SRC' && alts?.l
   Ze: () => t('Ze bilinmiyor'), RA: () => t('TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, "Koruma" bölümü, RA alanı)'), In: () => t('koruma anma akımı bilinmiyor'), II: () => t('Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)'), L: () => t('hat boyu girilmedi'), S: () => t('kesit girilmedi'), U: () => t('pano gerilimi geçersiz'),
   DEV: () => t('cihaz kaydında geçerli açma eğrisi yok'),
   SRC: () => t('ağ modelinde başka kaynak (jeneratör, KGK, trafo) da besliyor; o kaynağın beslediği işletme modu eksik ya da hesaplanamadı — modu ISLETMEMODU ile, kaynak verisini AGMODELI ile girin ya da KAK kullanın'),
-<<<<<<< HEAD
   bwX: () => t('bara kanalı X′ değeri girilmedi'), bwR: () => t('bara kanalı In, R′20'),
-=======
-  bwX: () => t('bara kanalı X′ değeri girilmedi'),
   RCD: () => t('KAK olup olmadığı çizimden okunamadı'), MAT: () => t('iletken cinsi (Cu / Al) çizimden okunamadı'),
->>>>>>> 689be25f5fe4939f9147eb11e9273cee0f7d07b8
   TTZ: () => t('TT: KAK yok ve döngü empedansı ölçülmedi (türetilen Ze topraklayıcı dirençlerini içermez)'), IDN: () => t('KAK IΔn (mA) girilmedi ya da geçersiz'), CURVE: () => t('açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)'), Z: () => t('reaktans x′ ya da PE kesiti geçersiz'), ITKAK: () => t('IT: ikinci arızada KAK ile kesme elle doğrulanmalı'),
 }[miss]?.() ?? '');
 
@@ -248,6 +241,7 @@ export function iiAssumedText(pn, res, nf, t) {
   return L.length ? t('Kompakt şalterde Ii girilmedi, 10·In kabul edildi: {list}', { list: L.join(', ') }) : '';
 }
 const WST_WHY = {
+  MAT: (t) => t('iletken cinsi (Cu / Al) çizimden okunamadı'),
   MOT: (t) => t('motorların kısa devre katkısıyla kanıtlanamıyor'), I2T: (t) => t('koruma cihazının geçirdiği enerji (I²t) bilinmiyor'), IK: (t) => t('en büyük kısa devre akımı bilinmiyor'), SRC: (t) => t('verisi eksik kaynak var'),
   ICN: (t) => t('koruma cihazının kesme kapasitesi bilinmiyor ya da Ik değerinden küçük'), II: (t) => t('kompakt şalterin ani açma ayarı (Ii) girilmedi'), CURVE: (t) => t('koruma cihazının bu akımdaki açma süresi bilinmiyor'),
   PAR: (t) => t('paralel kablolardan yalnız birindeki arızada kanıtlanamıyor'), N: (t) => t('küçük kesitli nötr iletkeni için kanıtlanamıyor'), PE: (t) => t('PE kesiti Ik3 için yetersiz, toprak arızası akımı için kanıtlanamıyor'), FAR: (t) => t('hat sonundaki faz–nötr kısa devresinde ani açma kanıtlanamıyor'),
