@@ -191,5 +191,9 @@
   "Sırada iki kez yazılan nokta: {list}": "Точки указаны в порядке дважды: {list}",
   "Parsel için en az 3 köşe gerekir": "Участку нужно не менее 3 углов",
   "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "список замыкается на первой точке, граница не пересекает сама себя",
-  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "точки с кодом «{code}» пронумерованы подряд, граница не пересекает сама себя"
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "точки с кодом «{code}» пронумерованы подряд, граница не пересекает сама себя",
+  "sınır bir köşede kendini kesiyor; alan belirsiz": "граница пересекает себя в вершине; площадь неоднозначна",
+  "Üçten fazla koordinat bileşeni var": "Более трёх компонентов координат",
+  "Sınır kendini ya da başka bir sınırı kesiyor: alan hesaplanamadı": "Граница пересекает себя или другую границу: площадь вычислить не удалось",
+  "Kesişme denetimi bitirilemedi: alan hesaplanamadı": "Проверка пересечений не завершена: площадь вычислить не удалось"
 }

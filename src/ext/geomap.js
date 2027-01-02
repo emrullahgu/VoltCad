@@ -8,7 +8,7 @@ import { t, fmtNum } from '../i18n.js';
 import { readGeoJson } from '../geo/geojson.js';
 import { readKml, readKmz } from '../geo/kml.js';
 import { readShapefile } from '../geo/shp.js';
-import { GEO_LIMITS, boxOf, tooBig, tooMany, makeResult, checkRange, checkRings, closeRing, decodeText } from '../geo/common.js';
+import { GEO_LIMITS, boxOf, tooBig, tooMany, makeResult, checkRange, checkRings, closeRing } from '../geo/common.js';
 import { SYSTEMS, crsOf, guessCrs } from '../geo/crs.js';
 import { fitPlanar, makeShift7, transformPoints } from '../geo/datum.js';
 import { measureParcel, recogniseParcel, removeDuplicateVertices } from '../geo/parcel.js';
@@ -105,16 +105,9 @@ export async function readParcelFiles(files) {
     const data = {};
     for (const [key, file] of parts) data[key] = await file.arrayBuffer();
     const result = shp ? readShapefile(data) : readers[type](data[type]);
-    // SHP'nin M alanı ve GeoJSON'un dördüncü bileşeni okuyucu sonucunda yer almıyor.
+    // SHP'nin M alanı okuyucu sonucunda yer almıyor.
     if (result.complete && shp && new DataView(data.shp).getInt32(32, true) >= 10) {
       result.problems.push({ code: 'measure', level: 'warn', message: t('SHP ölçü değerleri (M) aktarılmaz') });
-    }
-    if (result.complete && (type === 'json' || type === 'geojson')) {
-      const raw = JSON.parse(decodeText(data[type]).text);
-      if (hasExtraCoordinates(raw)) {
-        result.complete = false;
-        result.problems.push({ code: 'dimension', level: 'error', message: t('Üçten fazla koordinat bileşeni var') });
-      }
     }
     return result;
   } catch (err) {
@@ -136,14 +129,6 @@ export async function readPointText(files) {
 }
 /** Yapıştırılan metin yalnız Y ve X sütunu değilse nokta listesidir */
 const isPointList = text => { const s = sniffPoints(text); return s.cols > 2 || (s.cols === 2 && s.sep === ','); };
-
-function hasExtraCoordinates(g) {
-  if (g?.type === 'FeatureCollection') return g.features.some(hasExtraCoordinates);
-  if (g?.type === 'Feature') return hasExtraCoordinates(g.geometry);
-  if (g?.type === 'GeometryCollection') return g.geometries.some(hasExtraCoordinates);
-  const extra = a => Array.isArray(a) && (typeof a[0] === 'number' ? a.length > 3 : a.some(extra));
-  return extra(g?.coordinates);
-}
 
 function datum(source, target, input) {
   if (!source || !target || (source.datum === 'ED50') === (target.datum === 'ED50')) return { ok: true };

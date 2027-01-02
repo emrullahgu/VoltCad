@@ -1,0 +1,15 @@
+{
+  "Girilen kP = {v} olanaksız: ark gücü kısa devre gücünün yarısını aşamaz (kP ≤ 0,5)": "La valeur saisie kP = {v} est impossible : la puissance d’arc ne peut pas dépasser la moitié de la puissance de court-circuit (kP ≤ 0,5)",
+  "R/X = {v} çok düşük: kP üst sınırı 0,5 alındı, R/X değerini denetleyin": "R/X = {v} est très faible : kP a été limité à son maximum de 0,5, vérifiez la valeur R/X",
+  "Kontrol edilemedi: ekipmanın gaz alt grubu belirsiz": "Vérification impossible : sous-groupe de gaz du matériel indéterminé",
+  "koruma tipi {prot} işaretteki EPL {epl} düzeyini tek başına kanıtlamıyor, sertifikadan doğrulayın": "le mode de protection {prot} ne prouve pas à lui seul l’EPL {epl} du marquage, à vérifier sur le certificat",
+  "{zone}: ekipman grubu yalnız \"II\" yazılı; {prot}madde grubu {group} için alt grup (IIA / IIB / IIC) kontrol edilemedi": "{zone} : le groupe du matériel indique seulement « II » ; {prot}le sous-groupe (IIA / IIB / IIC) pour le groupe de substance {group} n’a pas pu être vérifié",
+  "koruma tipi yazılmamış": "mode de protection non indiqué",
+  "Mesnet aralığı l = {l} m olanaksız: değer metre olmalı (400 mm = 0,4 m)": "La portée entre supports l = {l} m est impossible : la valeur doit être en mètres (400 mm = 0,4 m)",
+  "{where}: {ad} eğrisinde hatalı nokta var (UTp süre uzadıkça artamaz), dokunma gerilimi kontrol edilemedi": "{where} : la courbe {ad} contient un point erroné (UTp ne peut pas augmenter avec la durée), la tension de contact n’a pas pu être vérifiée",
+  "Topraklama ağı: UTp eğrisinde hatalı nokta var, dokunma gerilimi kontrol edilemedi": "Réseau de terre : la courbe UTp contient un point erroné, la tension de contact n’a pas pu être vérifiée",
+  "Topraklama ağı: UTp eğrisi doğrulanmadı, dokunma gerilimi kontrol edilemedi": "Réseau de terre : la courbe UTp n’est pas validée, la tension de contact n’a pas pu être vérifiée",
+  "Çatı sınırı kendini kesiyor: korunan alan hesaplanamadı": "Le contour de la toiture se croise lui-même : la surface protégée n’a pas pu être calculée",
+  "Ik min, Ik maks değerinden büyük olamaz": "Ik min ne peut pas être supérieur à Ik max",
+  " — kontrol edilemedi: UTp eğrisi doğrulanmadı ya da hatalı": " — vérification impossible : la courbe UTp n’est pas validée ou est erronée"
+}

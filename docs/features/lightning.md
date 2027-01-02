@@ -29,6 +29,8 @@
 - IET, "Separation from lightning conductors" (s bağıntısı, ki/km, örnek s = 0,63 m; makaledeki n = 2 için kc = 0,5 değeri 2010 Tablo 12 ile uyuşmaz, 0,66 kullanıldı): https://electrical.theiet.org/media/1437/separation-from-lightning-conductors.pdf
 - IEC 62305-3:2024 önizleme (yeni numaralar): https://cdn.standards.iteh.ai/samples/22760/c8d9df6bfb0f43a9a68af592097c2ee3/IEC-62305-3-2024.pdf
 
+**Çatı sınırı:** Kendini kesen sınırda korunan alan ve ağ gözü hesaplanmaz; sınırı düzeltin.
+
 **Kabuller:** YKS sınıfı proje girdisidir; IEC 62305-2 risk analizi ayrı `YILDIRIMRISK` komutuyla yapılır ve önerilen sınıf oradan bu pencereye aktarılabilir ([earthlp](earthlp.md)); varsayılan III ve 2 m çubuk yalnız örnektir. Plan analizinde tüm uçlar aynı düz çatı referans düzlemindedir; çiftlerde iki yüksekliğin küçüğü alınır. Kesitte zemin profilin en alt kotunda yataydır (kapatılabilir). Ağ denetimi plan izdüşümünde yapılır. Köşe yerleşiminde köşe = yön değişimi ≥ 20° olan dışbükey köşe (geometrik ölçüt). Uzunluklar çizim biriminden metreye çevrilir. Türk mevzuatına atıf yapılmamıştır.
 
 **Kesit ve zemin:** YKKESIT'te zemin seçeneği açıksa profilin en alt kotundaki yatay parçalar zemin sayılır; seçenek kapalıysa ya da seçimde bu parçalardan başka yapı yoksa (yalnız düz çatı ya da iki ucunda parapeti olan düz çatı) bunlar yapıdır ve zemin eklenmez. İki duvar arasındaki parça gerçekten zeminse zemin çizgisini duvarların dışına uzatın. Pencere hangisinin uygulandığını yazar.

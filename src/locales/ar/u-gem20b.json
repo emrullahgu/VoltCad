@@ -1,0 +1,15 @@
+{
+  "Girilen kP = {v} olanaksız: ark gücü kısa devre gücünün yarısını aşamaz (kP ≤ 0,5)": "القيمة المدخلة kP = {v} غير ممكنة: لا يمكن أن تتجاوز قدرة القوس نصف قدرة القصر (kP ≤ 0.5)",
+  "R/X = {v} çok düşük: kP üst sınırı 0,5 alındı, R/X değerini denetleyin": "R/X = {v} منخفضة جدًا: حُدّدت kP بقيمتها القصوى 0.5، تحقق من قيمة R/X",
+  "Kontrol edilemedi: ekipmanın gaz alt grubu belirsiz": "تعذّر الفحص: المجموعة الفرعية للغاز للمعدة غير محددة",
+  "koruma tipi {prot} işaretteki EPL {epl} düzeyini tek başına kanıtlamıyor, sertifikadan doğrulayın": "نوع الحماية {prot} وحده لا يثبت مستوى EPL {epl} الوارد في العلامة، تحقق من الشهادة",
+  "{zone}: ekipman grubu yalnız \"II\" yazılı; {prot}madde grubu {group} için alt grup (IIA / IIB / IIC) kontrol edilemedi": "{zone}: مجموعة المعدة مكتوبة \"II\" فقط؛ {prot}تعذّر فحص المجموعة الفرعية (IIA / IIB / IIC) لمجموعة المادة {group}",
+  "koruma tipi yazılmamış": "نوع الحماية غير مذكور",
+  "Mesnet aralığı l = {l} m olanaksız: değer metre olmalı (400 mm = 0,4 m)": "بحر المساند l = {l} m غير ممكن: يجب أن تكون القيمة بالمتر (400 mm = 0.4 m)",
+  "{where}: {ad} eğrisinde hatalı nokta var (UTp süre uzadıkça artamaz), dokunma gerilimi kontrol edilemedi": "{where}: يحتوي منحنى {ad} على نقطة خاطئة (لا يمكن أن يزداد UTp مع طول المدة)، تعذّر فحص جهد اللمس",
+  "Topraklama ağı: UTp eğrisinde hatalı nokta var, dokunma gerilimi kontrol edilemedi": "شبكة التأريض: يحتوي منحنى UTp على نقطة خاطئة، تعذّر فحص جهد اللمس",
+  "Topraklama ağı: UTp eğrisi doğrulanmadı, dokunma gerilimi kontrol edilemedi": "شبكة التأريض: لم يُؤكَّد منحنى UTp، تعذّر فحص جهد اللمس",
+  "Çatı sınırı kendini kesiyor: korunan alan hesaplanamadı": "حدود السطح تقطع نفسها: تعذر حساب المساحة المحمية",
+  "Ik min, Ik maks değerinden büyük olamaz": "لا يمكن أن يكون Ik min أكبر من Ik max",
+  " — kontrol edilemedi: UTp eğrisi doğrulanmadı ya da hatalı": " — تعذّر الفحص: منحنى UTp غير مؤكَّد أو خاطئ"
+}

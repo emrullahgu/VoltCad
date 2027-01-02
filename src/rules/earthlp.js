@@ -8,7 +8,7 @@ import { protectionSelection, fmtE } from '../lightning/risk.js';
 import { t, numLocale } from '../i18n.js';
 
 export const EARTHLP_CODES = {
-  'TOPRAK.VERI': { severity: 'warning', title: t('UTp(tf) eğrisi kullanıcı tarafından doğrulanmadı ya da tanımsız'), clause: t('EN 50522:2010 Ek B / TR Topraklamalar Yönetmeliği UTp(tf) eğrisi'), fix: t('TOPRAKYONTEM: eğri noktalarını lisanslı standart / Resmî Gazete metniyle karşılaştırıp "doğruladım" işaretleyin ya da elle UTp girin') },
+  'TOPRAK.VERI': { severity: 'unchecked', title: t('UTp(tf) eğrisi kullanıcı tarafından doğrulanmadı ya da tanımsız'), clause: t('EN 50522:2010 Ek B / TR Topraklamalar Yönetmeliği UTp(tf) eğrisi'), fix: t('TOPRAKYONTEM: eğri noktalarını lisanslı standart / Resmî Gazete metniyle karşılaştırıp "doğruladım" işaretleyin ya da elle UTp girin') },
   'TOPRAK.UTP': { severity: 'error', title: t('Dokunma (ağ) gerilimi izin verilen UTp değerini aşıyor'), clause: t('EN 50522:2010 6.2 (UE ≤ UTp ya da UT ≤ UTp) / TR Topraklamalar Yönetmeliği'), fix: t('Ağ aralığını küçültün, çubuk ekleyin, yüzey tabakası kullanın ya da arıza süresini kısaltın (TOPRAKAG)') },
   'TOPRAK.DOKUNMA': { severity: 'error', title: t('Ağ (dokunma) gerilimi Em izin verilen değeri aşıyor'), clause: t('IEEE 80 (ağ gerilimi Em ≤ izin verilen dokunma gerilimi)'), fix: t('Ağ aralığını küçültün, çubuk ekleyin, yüzey tabakası kullanın ya da arıza süresini kısaltın (TOPRAKAG)') },
   'TOPRAK.ADIM': { severity: 'error', title: t('Adım gerilimi Es izin verilen değeri aşıyor'), clause: t('IEEE 80 (adım gerilimi Es ≤ izin verilen adım gerilimi)'), fix: t('Ağ aralığını küçültün, çubuk ekleyin, yüzey tabakası kullanın ya da arıza süresini kısaltın (TOPRAKAG)') },
@@ -36,7 +36,7 @@ export function earthLpFindings(project, doc = null) {
     else if (eg.report) {
       if (!r.checks.touch) out.push({ code: 'TOPRAK.DOKUNMA', severity: 'error', key: 'earthgrid|touch', message: t('Topraklama ağı (IEEE 80): Em = {v} V > Edokunma,{w} = {v2} V', { v: fmt(r.Em), w: r.weight, v2: fmt(r.Etouch) }) });
       if (!r.checks.step) out.push({ code: 'TOPRAK.ADIM', severity: 'error', key: 'earthgrid|step', message: t('Topraklama ağı (IEEE 80): Es = {v} V > Eadım,{w} = {v2} V', { v: fmt(r.Es), w: r.weight, v2: fmt(r.Estep) }) });
-      if (r.undetermined) out.push({ code: 'TOPRAK.GIRDI', severity: 'unchecked', key: r.dfUnknown ? 'earthgrid|df' : r.utpBeyond ? 'earthgrid|utp-son' : 'earthgrid|range', message: r.utpBeyond ? t('Topraklama ağı: kontrol edilemedi, UTp eğrisi tf = {tf} s arıza süresini kapsamıyor (eğri daha kısa sürede bitiyor)', { tf: fmt(r.tUTp, 3) }) : r.dfUnknown ? t('Topraklama ağı (IEEE 80): kontrol edilemedi, Df ya da X/R girilmedi (ağ akımı daha büyük olabilir)') : t('Topraklama ağı (IEEE 80): girdiler denklemlerin geçerlilik aralığı dışında — sonuç güvenlik kanıtı sayılmaz') });
+      if (r.undetermined && !r.utpOnly) out.push({ code: 'TOPRAK.GIRDI', severity: 'unchecked', key: r.dfUnknown ? 'earthgrid|df' : r.utpBeyond ? 'earthgrid|utp-son' : 'earthgrid|range', message: r.utpBeyond ? t('Topraklama ağı: kontrol edilemedi, UTp eğrisi tf = {tf} s arıza süresini kapsamıyor (eğri daha kısa sürede bitiyor)', { tf: fmt(r.tUTp, 3) }) : r.dfUnknown ? t('Topraklama ağı (IEEE 80): kontrol edilemedi, Df ya da X/R girilmedi (ağ akımı daha büyük olabilir)') : t('Topraklama ağı (IEEE 80): girdiler denklemlerin geçerlilik aralığı dışında — sonuç güvenlik kanıtı sayılmaz') });
       const note = gridNoteIssue(doc, r);
       if (note) out.push({ code: 'TOPRAK.NOT', severity: note.severity, key: 'earthgrid|note', message: note.text });
     }
@@ -44,7 +44,7 @@ export function earthLpFindings(project, doc = null) {
       const v = verifyFinding(r.utp, t('Topraklama ağı'));
       if (v) out.push(v);
       else if (eg.report && r.utp?.method && r.UTp == null) out.push({ code: 'TOPRAK.VERI', severity: 'unchecked', key: 'earthgrid|utp-yok', message: t('Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmeliğe uygunluk kontrol edilemedi') });
-      if (r.UTp != null && r.checks.etty === false && (r.checks.ue !== true || r.utp.beyond)) {
+      if (r.UTp != null && r.checks.etty === false && (r.checks.ue !== true || r.utpDoubt === 'beyond' || r.utpDoubt === 'broken')) {
         out.push({ code: 'TOPRAK.UTP', severity: 'error', key: 'earthgrid|utp',
           message: t('Topraklama ağı: Em = {Em} V > UTp = {UTp} V ({v1}); UE = {UE} V', { Em: fmt(r.Em), UTp: fmt(r.UTp), v1: r.utp.source === 'curve' ? `${r.utp.profile?.ad || r.utp.method}, tf = ${fmt(r.tUTp, 3)} s` : 'elle girilen', UE: fmt(r.UE, 0) }) });
       }

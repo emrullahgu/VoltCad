@@ -185,7 +185,7 @@ test('topraklama OG bağlantı: UTp proje topraklama yönteminden (earthlp); ell
   const u = code(r, 'FV.TOPRAK.UTP');
   assert.ok(r.utp, 'UTp çözüldü');
   if (r.utp.UTp != null) {
-    assert.equal(u.ok, 50 <= r.utp.UTp);
+    assert.equal(u.ok, 50 <= r.utp.UTp ? null : false, 'doğrulanmamış eğriyle uygun denmez');
     assert.ok(code(r, 'FV.TOPRAK.VERI'), 'doğrulanmamış eğri uyarısı');
   } else assert.equal(u.ok, null);
   // elle UTp

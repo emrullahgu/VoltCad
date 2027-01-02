@@ -187,14 +187,18 @@ export function parseExMarking(text) {
       // saha cihazındaki ilişkili devre parantezi "[ia Ga]": cihazın EPL / koruma tipi değildir → yok sayılır
       if (t0.startsWith('[') || inBr) { inBr = !t0.endsWith(']'); continue; }
       if ((m = /^(I|II|IIA|IIB|IIC|IIIA|IIIB|IIIC)(\+H2)?$/i.exec(tk))) { part.group = normGroup(m[1] + (m[2] || '')) || part.group; continue; }
-      if ((m = /^T([1-6])$/i.exec(tk))) { part.tclass = `T${m[1]}`; continue; }
-      if ((m = /^T(\d{2,3})C?$/i.exec(tk))) { part.tmax_C = +m[1]; continue; }
+      // birden çok sıcaklık yazılıysa ("T4/T6", "T85°C/T100°C") yüksek olan geçerlidir
+      if ((m = /^T([1-6])$/i.exec(tk))) { if (!(part.tclass && T_CLASSES[part.tclass] > T_CLASSES[`T${m[1]}`])) part.tclass = `T${m[1]}`; continue; }
+      if ((m = /^T(\d{2,3})C?$/i.exec(tk))) { part.tmax_C = Math.max(part.tmax_C ?? 0, +m[1]); continue; }
       if ((m = /^T\d{2,3}C?$/i.exec(tk))) continue;
       // EPL büyük harfle başlar (Gb, Db); koruma tipi küçük harftir (db, eb) — "db" ile "Db" ayrımı bu yüzden harf duyarlı
       // "Ga/Gb" (bölge sınırı): düşük olan geçerlidir
       if (/^[GDM][abc]$/.test(tk)) { if (!(part.epl?.[0] === tk[0] && EPL_RANK[part.epl] < EPL_RANK[tk])) part.epl = tk; part.eplFrom = 'işaret'; continue; }
       if ((m = /^op_(is|pr|sh)$/i.exec(tk))) { part.protection.push(`op ${m[1].toLowerCase()}`); continue; }
       const p = tk.replace(/^\[|\]$/g, '');
+      // "db+eb": bağımsız iki koruma tipi birlikte (IEC 60079-26)
+      const plus = p.split('+').filter(Boolean);
+      if (plus.length > 1 && plus.every((x) => PROTECTION[x])) { part.protection.push(...plus); part.combined = true; continue; }
       if (PROTECTION[p]) { part.protection.push(p); continue; }
       // eski birleşik yazım: "de" = d + e, "dem" = d + e + m
       if (/^[demopq]{2,4}$/.test(p) && [...p].every((ch) => PROTECTION[ch])) { part.protection.push(...p); continue; }
@@ -244,31 +248,42 @@ export function categoryConflict(part) {
   const c = CATEGORY_EPL[part?.category];
   return c && part.epl && c[0] === part.epl[0] && c !== part.epl ? c : null;
 }
+/** Yalnız öteki atmosfere ait koruma tipi: gazda t ve p(b/c); tozda d, e, q, o, n */
+const WRONG_ATM = { gas: /^(t[abcD]|p[bc])$/, dust: /^(d[abc]?|e[bc]?|q|o[bc]?|n[ACRL]?)$/ };
 /**
- * Yazılı EPL'yi sağlayamayan koruma tipi (ör. nA ile Gb): tiplerin verebileceği en yüksek EPL, yoksa null. Yalnız düzeyi belli tiplere
- * bakılır (eski d, e, tD … hariç); iki bağımsız b düzeyi tip birlikte a düzeyi verebilir.
+ * Yazılı EPL'yi sağladığı işaretten okunamayan koruma tipleri (ör. nA ile Gb): tiplerin sağladığı EPL, çelişki yoksa null.
+ * Her tip ekipmanın bir bölümünü korur, düzeyi yazılı EPL'nin altında kalan tip çelişkidir. Düzeyi yazılmayan eski tiplerden d, e, q, o, p en çok b
+ * verir; m, s, tD, h bilinmez, karara girmez. İki bağımsız b düzeyi tip a düzeyi verebilir (IEC 60079-26): "db+eb" yazımı kabul edilir, "db eb"
+ * sertifikadan doğrulanmalıdır. @returns {string|null}
  */
-export function protectionConflict(part, dust = false) {
-  const P = (part?.protection || []).filter((p) => !/^op /.test(p)), L = P.map((p) => (dust ? DUST_PROT_EPL[p] : PROTECTION[p]?.[1]));
-  if (!part?.epl || part.epl[0] !== (dust ? 'D' : 'G') || !P.length || !P.every((p, i) => L[i] && /^([deimost][abc]|p(xb|yb|zc|b|c)|n[ACRL]?)$/.test(p))) return null;
-  const best = L.sort((a, b) => EPL_RANK[b] - EPL_RANK[a])[0];
-  return EPL_RANK[part.epl] > EPL_RANK[best] && !(EPL_RANK[best] === 2 && P.length > 1) ? best : null;
+export function protectionConflict(part, dust = false) { return protectionGap(part, dust)?.epl ?? null; }
+/** protectionConflict ayrıntısı: sure = hiçbir okuma yazılı EPL'yi vermiyor (uygunsuz); değilse yalnız doğrulanamıyor */
+function protectionGap(part, dust) {
+  const at = dust ? 'D' : 'G', P = (part?.protection || []).filter((p) => !/^op /.test(p));
+  if (!part?.epl || part.epl[0] !== at || !P.length) return null;
+  if (P.every((p) => WRONG_ATM[dust ? 'dust' : 'gas'].test(p))) return { epl: null, sure: false };
+  const L = P.filter((p) => !/^(m|s|tD|h)$/.test(p)).map((p) => (dust ? DUST_PROT_EPL[p] : PROTECTION[p]?.[1])).filter((x) => x?.[0] === at).sort((a, b) => EPL_RANK[b] - EPL_RANK[a]);
+  const want = EPL_RANK[part.epl], low = L[L.length - 1];
+  if (!low || EPL_RANK[low] >= want) return null;
+  const pair = want === 3 && L.filter((x) => EPL_RANK[x] >= 2).length > 1;
+  if (pair && part.combined && EPL_RANK[low] === 2) return null;
+  return { epl: low, sure: EPL_RANK[L[0]] < want && !pair && P.length === L.length };
 }
-/** İşaretin kendi içindeki çelişkisi: {epl: geçerli sayılacak en düşük düzey, text} ya da null */
+/** İşaretin kendi içindeki çelişkisi: {epl: geçerli sayılacak en düşük düzey, text} ya da null. Yalnız doğrulanamayan koruma tipi düzeyi düşürmez */
 function markConflict(p, dust) {
-  const c = categoryConflict(p), q = protectionConflict(p, dust);
+  const c = categoryConflict(p), q = protectionGap(p, dust);
   if (!c && !q) return null;
-  return { epl: [c, q, p.epl].filter(Boolean).sort((a, b) => EPL_RANK[a] - EPL_RANK[b])[0],
-    text: c ? conflictText(p) : t('işaret çelişkili: koruma tipi {prot} en çok EPL {protEpl} sağlar, işaretten okunan EPL {epl}, sertifikadan doğrulayın', { prot: p.protection.join(' '), protEpl: q, epl: p.epl }) };
+  const prot = p.protection.join(' ');
+  return { epl: [c, q?.sure ? q.epl : null, p.epl].filter(Boolean).sort((a, b) => EPL_RANK[a] - EPL_RANK[b])[0],
+    text: c ? conflictText(p) : q.sure ? t('işaret çelişkili: koruma tipi {prot} en çok EPL {protEpl} sağlar, işaretten okunan EPL {epl}, sertifikadan doğrulayın', { prot, protEpl: q.epl, epl: p.epl })
+      : t('koruma tipi {prot} işaretteki EPL {epl} düzeyini tek başına kanıtlamıyor, sertifikadan doğrulayın', { prot, epl: p.epl }) };
 }
 const conflictText = (p) => t('işaret çelişkili: kategori {cat} ({catEpl}) ile EPL {epl} aynı düzey değil, sertifikadan doğrulayın', { cat: p.category, catEpl: CATEGORY_EPL[p.category], epl: p.epl });
 
-/** Bölümün en yüksek yüzey sıcaklığı [°C] (açık değer > sınıf değeri) */
+/** Bölümün en yüksek yüzey sıcaklığı [°C]: açık yazılan değer sınıf değerinden önce gelir (sınıfı aşıyorsa da yüksek olan geçerlidir) */
 export function partTmax(part) {
   if (!part) return null;
-  const a = num(part.tmax_C), b = T_CLASSES[part.tclass] ?? null;
-  if (a != null && b != null) return Math.min(a, b);
-  return a ?? b;
+  return num(part.tmax_C) ?? T_CLASSES[part.tclass] ?? null;
 }
 
 /** Bölümü kısa yazar: "Ex db eb IIC T4 Gb" */
@@ -285,7 +300,7 @@ const partSchema = {
   properties: {
     epl: { enum: [...EPLS, null] }, group: { enum: [...EQUIP_GROUPS, null] }, tclass: { enum: [...T_KEYS, null] },
     tmax_C: { type: ['number', 'null'] }, protection: { type: 'array', items: { type: 'string' } }, eplFrom: { type: ['string', 'null'] },
-    associated: { type: 'boolean' }, category: { type: ['string', 'null'] },
+    associated: { type: 'boolean' }, combined: { type: 'boolean' }, category: { type: ['string', 'null'] },
   },
 };
 /** Katalog kaydının "ex" alt nesnesinin şeması (JSON Schema 2020-12 alt kümesi; catalog.js validateSchema uygular) */
@@ -310,6 +325,7 @@ function normPart(p) {
     eplFrom: p.eplFrom ? String(p.eplFrom) : (normEpl(p.epl) ? 'işaret' : null),
   };
   if (p.associated === true) o.associated = true;
+  if (p.combined === true) o.combined = true;
   if (CATEGORY_EPL[p.category]) o.category = p.category;
   if (!o.epl && !o.group && !o.tclass && o.tmax_C == null && !o.protection.length) return null;
   return o;
@@ -468,10 +484,13 @@ const issue = (code, severity, message, extra = {}) => ({ code, severity, messag
 /** Alt grup (IIA/IIB/IIC) zorunlu koruma tipleri: alev geçirmez (d*) ve kendinden güvenli (i*) — IEC 60079-0 grup alt bölümleri */
 export const needsSubgroup = (protection) => (protection || []).some((p) => /^(d|i)[a-c]?$/.test(String(p)));
 
-/** Ekipman grubu madde grubuna uygun mu (gaz). protection verilirse d / i korumada alt bölümsüz "II" kabul edilmez. */
+/**
+ * Ekipman grubu madde grubuna uygun mu (gaz). protection verilirse d / i korumada alt bölümsüz "II" kabul edilmez; koruma tipi yazılmamışsa ya da
+ * nC / nL ise (bunlarda da alt grup aranabilir) null: kontrol edilemedi.
+ */
 export function gasGroupOk(equip, need, h2 = false, protection = null) {
   if (!need) return true;
-  if (equip === 'II') return !needsSubgroup(protection); // alt bölümsüz Grup II: tüm gaz alt grupları (d / i dışında)
+  if (equip === 'II') return needsSubgroup(protection) ? false : protection && (!protection.length || protection.some((p) => /^n[CL]$/.test(p))) ? null : true; // alt bölümsüz Grup II: tüm gaz alt grupları (d / i dışında)
   if (equip === 'IIB+H2') return gasRank(need) <= 2 || (need === 'IIC' && h2);
   if (!GAS_GROUPS.includes(equip)) return false;
   return gasRank(equip) >= gasRank(need);
@@ -525,7 +544,8 @@ export function checkEquipment(ex, req, o = {}) {
     if (r.group) {
       c.groupOk = dust ? dustGroupOk(p.group, r.group) : gasGroupOk(p.group, r.group, r.h2, p.protection);
       const sub = !dust && p.group === 'II' && needsSubgroup(p.protection) ? ' ' + t('(d / i korumada alt grup IIA / IIB / IIC zorunlu; işaret geçersiz)') : '';
-      if (!c.groupOk) push(issue('EX.GRUP', 'error', t('{zone}: madde grubu {group}{h2}, ekipman grubu {equip}{sub} — {order}', { zone: zl, group: r.group, h2: r.h2 ? ' ' + t('(hidrojen)') : '', equip: p.group || t('yok'), sub, order: dust ? 'IIIC ⊇ IIIB ⊇ IIIA' : 'IIC ⊇ IIB ⊇ IIA' }), { data: { need: r.group, equip: p.group || null } }));
+      if (c.groupOk == null) push(issue('EX.GRUP', 'unchecked', t('{zone}: ekipman grubu yalnız "II" yazılı; {prot}madde grubu {group} için alt grup (IIA / IIB / IIC) kontrol edilemedi', { zone: zl, prot: p.protection.length ? '' : t('koruma tipi yazılmamış') + ', ', group: r.group }), { key: 'grup', data: { need: r.group, equip: p.group } }));
+      else if (!c.groupOk) push(issue('EX.GRUP', 'error', t('{zone}: madde grubu {group}{h2}, ekipman grubu {equip}{sub} — {order}', { zone: zl, group: r.group, h2: r.h2 ? ' ' + t('(hidrojen)') : '', equip: p.group || t('yok'), sub, order: dust ? 'IIIC ⊇ IIIB ⊇ IIIA' : 'IIC ⊇ IIB ⊇ IIA' }), { data: { need: r.group, equip: p.group || null } }));
     }
     // sıcaklık
     const tmax = partTmax(p);
@@ -561,7 +581,7 @@ export function checkEquipment(ex, req, o = {}) {
   // ortam sıcaklığı
   const ta = Array.isArray(ex.ta) ? ex.ta : DEFAULT_TA, lo = num(o.ambient?.min), hi = num(o.ambient?.max);
   let taAssumed = false;
-  if ((lo != null && lo < ta[0]) || (hi != null && hi > ta[1])) {
+  if ([lo, hi].some((v) => v != null && (v < ta[0] || v > ta[1]))) { // tek sınır girilmişse o da iki yönde denetlenir
     issues.push(issue('EX.TA', 'error', t('Proje ortam sıcaklığı {lo} … {hi} °C, ekipman Ta {ta0} … {ta1} °C', { lo: fmt(lo, 0), hi: fmt(hi, 0), ta0: fmt(ta[0], 0), ta1: fmt(ta[1], 0) }) + (Array.isArray(ex.ta) ? '' : ' ' + t('(işaretsiz: varsayılan)'))));
   } else if ((lo == null && ta[0] > DEFAULT_TA[0]) || (hi == null && ta[1] < DEFAULT_TA[1])) {
     // olağan ortamdan (−20 … +40 °C) dar aralık: girilmeyen sıcaklık uygun sayılmaz

@@ -14,7 +14,7 @@
 //   Noktanın doğru parçasına uzaklığı: dik ayak parametresi [0, 1] aralığına sınırlanır.
 import { t, localeNum, numLocale } from '../i18n.js';
 import { crsOf, projectionOf, toGeodetic } from './crs.js';
-import { boxOf, findCrossings, pointInRing, ringInfo, ringInside, ringsNested, signedArea } from './common.js';
+import { boxOf, crossState, findCrossings, pointInRing, ringInfo, ringInside, ringsNested, signedArea } from './common.js';
 import { measureParcel, numberVertices } from './parcel.js';
 import { curvedArea, curvedSetback, curvedSides, isCurved, ringSegs, segDistance, TOL, toLoop } from './arcs.js';
 import { regionWinding } from '../region.js';
@@ -363,6 +363,7 @@ export function setbackArea(rings, distances, { corners = 'sharp', miter = 4 } =
   if (!x.finished || x.hits.some((h) => h.kind !== 'touch')) return res('error', t('Parsel sınırı kendini kesiyor ya da üst üste biniyor: yapı alanı hesaplanamaz'));
   // Tek-çift kuralı dışarıdaki deliği arsa, delikteki deliği ada sayardı
   if (!ringsNested(rings)) return res('error', t('Bir delik dış sınırın içinde değil ya da aynı türden iki sınır iç içe: yapı alanı hesaplanamaz'));
+  if (x.hits.length && crossState(rings, x)) return res('error', t('Parsel sınırı kendini kesiyor ya da üst üste biniyor: yapı alanı hesaplanamaz'));
 
   // İç taraf solda kalacak yönde, ilk köşeye indirgenmiş kenarlar: a → b, u yön, n iç dikme
   const [ox, oy] = pts[0][0], loops = rings.map((r, ri) => {

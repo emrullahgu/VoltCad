@@ -191,5 +191,9 @@
   "Sırada iki kez yazılan nokta: {list}": "Points saisis deux fois dans l’ordre : {list}",
   "Parsel için en az 3 köşe gerekir": "Une parcelle exige au moins 3 sommets",
   "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "la liste se ferme sur le premier point et la limite ne se recoupe pas",
-  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "les points de code « {code} » sont numérotés à la suite et la limite ne se recoupe pas"
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "les points de code « {code} » sont numérotés à la suite et la limite ne se recoupe pas",
+  "sınır bir köşede kendini kesiyor; alan belirsiz": "la limite se croise elle-même en un sommet ; la surface est ambiguë",
+  "Üçten fazla koordinat bileşeni var": "Plus de trois composantes de coordonnées",
+  "Sınır kendini ya da başka bir sınırı kesiyor: alan hesaplanamadı": "La limite se croise elle-même ou croise une autre limite : la surface n’a pas pu être calculée",
+  "Kesişme denetimi bitirilemedi: alan hesaplanamadı": "Le contrôle des croisements n’a pas pu être terminé : la surface n’a pas pu être calculée"
 }

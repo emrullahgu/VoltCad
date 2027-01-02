@@ -1,0 +1,15 @@
+{
+  "Girilen kP = {v} olanaksız: ark gücü kısa devre gücünün yarısını aşamaz (kP ≤ 0,5)": "输入的 kP = {v} 不可能：电弧功率不能超过短路功率的一半（kP ≤ 0.5）",
+  "R/X = {v} çok düşük: kP üst sınırı 0,5 alındı, R/X değerini denetleyin": "R/X = {v} 过低：kP 已限制为上限 0.5，请检查 R/X 值",
+  "Kontrol edilemedi: ekipmanın gaz alt grubu belirsiz": "无法校核：设备的气体子组别不明确",
+  "koruma tipi {prot} işaretteki EPL {epl} düzeyini tek başına kanıtlamıyor, sertifikadan doğrulayın": "仅凭防爆型式 {prot} 不能证明标志中的 EPL {epl}，请对照证书核实",
+  "{zone}: ekipman grubu yalnız \"II\" yazılı; {prot}madde grubu {group} için alt grup (IIA / IIB / IIC) kontrol edilemedi": "{zone}：设备组别仅标注“II”；{prot}无法校核物质组别 {group} 所需的子组别（IIA / IIB / IIC）",
+  "koruma tipi yazılmamış": "未标注防爆型式",
+  "Mesnet aralığı l = {l} m olanaksız: değer metre olmalı (400 mm = 0,4 m)": "支撑跨距 l = {l} m 不可能：数值应以米为单位（400 mm = 0.4 m）",
+  "{where}: {ad} eğrisinde hatalı nokta var (UTp süre uzadıkça artamaz), dokunma gerilimi kontrol edilemedi": "{where}：{ad} 曲线含有错误点（UTp 不能随时间延长而增大），无法校核接触电压",
+  "Topraklama ağı: UTp eğrisinde hatalı nokta var, dokunma gerilimi kontrol edilemedi": "接地网：UTp 曲线含有错误点，无法校核接触电压",
+  "Topraklama ağı: UTp eğrisi doğrulanmadı, dokunma gerilimi kontrol edilemedi": "接地网：UTp 曲线未经确认，无法校核接触电压",
+  "Çatı sınırı kendini kesiyor: korunan alan hesaplanamadı": "屋面边界自相交：无法计算受保护面积",
+  "Ik min, Ik maks değerinden büyük olamaz": "Ik min 不能大于 Ik max",
+  " — kontrol edilemedi: UTp eğrisi doğrulanmadı ya da hatalı": " — 无法校核：UTp 曲线未经确认或有误"
+}

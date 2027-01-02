@@ -364,8 +364,12 @@ export function pairCases(p = {}) {
   const out = [];
   if (p.srcMiss) out.push({ key: 'max', label: L(N_('Ik maks')), F: '3F', I: NaN });
   if (pos(p.Imax)) out.push({ key: 'max', label: L(N_('Ik maks')), F: '3F', I: num(p.Imax) });
-  if (pos(p.Imin)) out.push({ key: 'min', label: L(N_('Ik min')), F: p.IminType === '3F' ? '3F' : '2F', I: num(p.Imin) });
-  if (pos(p.Ie)) out.push({ key: 'e', label: L(N_('Ik1 (toprak)')), F: '1F', I: num(p.Ie) });
+  // boş bırakılabilen akım yazılmış ama olanaksızsa durum atlanmaz: çift onaylanmaz
+  const add = (key, label, F, v) => { if (!pos(v) && !off(v)) return; const bad = alanDenetimi([[v, `${label} [A]`, 0, 1e7, { acik: true }]], T)[0]; out.push({ key, label, F, I: bad ? NaN : num(v), ...(bad ? { bad } : {}) }); };
+  add('min', L(N_('Ik min')), p.IminType === '3F' ? '3F' : '2F', p.Imin);
+  add('e', L(N_('Ik1 (toprak)')), '1F', p.Ie);
+  const mx = out.find((c) => c.key === 'max'), mn = out.find((c) => c.key === 'min');
+  if (mx?.I > 0 && mn?.I > mx.I * 1.001) mn.bad = L(N_('Ik min, Ik maks değerinden büyük olamaz'));
   return out;
 }
 
@@ -379,6 +383,7 @@ export function coordinatePair(pair, pin, cti, above = []) {
   for (const c of pairCases(pin)) {
     const r = { ...c, status: 'na', reason: '', warn: [] };
     cases.push(r);
+    if (c.bad) { r.unk = true; r.reason = c.bad; continue; }
     if (!(c.I > 0)) { r.unk = r.srcMiss = true; r.reason = L(N_('seçili Ik maks kaynağı bulunamadı ya da hesaplanamıyor')); continue; }
     const noU = [pair.up, pair.down].find((d) => !pos(d.U)); // akımın üst cihaza nasıl yansıdığı bilinmez
     if (noU) { r.unk = true; r.reason = L(N_('{dev}: gerilim (kV) girilmedi'), { dev: noU.name }); continue; }

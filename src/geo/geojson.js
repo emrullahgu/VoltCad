@@ -137,7 +137,8 @@ export function readGeoJson(input, { maxBytes = GEO_LIMITS.maxBytes, maxDepth = 
   const pos = (p) => Array.isArray(p) && p.length >= 2 && p.every(Number.isFinite);
   const line = (l) => Array.isArray(l) && l.every(pos);
   const list = (v, test) => Array.isArray(v) && v.length > 0 && v.every(test);
-  const pt = (p) => (p.length > 2 ? [p[0], p[1], p[2]] : [p[0], p[1]]);
+  let extra = false; // üçten fazla bileşen: hangisinin yükseklik olduğu bilinemez, sessizce atılmaz
+  const pt = (p) => { if (p.length > 3) extra = true; return p.length > 2 ? [p[0], p[1], p[2]] : [p[0], p[1]]; };
   const { features } = out.res;
   const addGeometry = (g, props, name, place) => {
     if (g === null) { out.info('empty', t('geometrisi yok'), place); return; }
@@ -181,6 +182,7 @@ export function readGeoJson(input, { maxBytes = GEO_LIMITS.maxBytes, maxDepth = 
     root.features.forEach(addFeature);
   } else if (root.type === 'Feature') addFeature(root, 0);
   else addGeometry(root, dict(null), null, objectPlace(1));
+  if (extra) out.error('dimension', t('Üçten fazla koordinat bileşeni var'));
   if (check) features.forEach((f, i) => { if (f.rings) checkRings(f.rings, out, f.place, i); });
   checkRange(out, crsOf(out.res.crs));
   return out.done();

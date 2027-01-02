@@ -22,6 +22,8 @@
 - D modunda iletken sayısı, gerçek aralık ≤ D olacak şekilde yukarı yuvarlanır.
 
 **Sınırlamalar**
+- hs en çok 2 m, çubuk boyu Lr en çok 200 m olabilir: cm ya da mm yazılmış değerle hesap yapılmaz. Topraklama yöntemi seçiliyken geçersiz yazılmış tf de hesabı durdurur; boş tf yerine ts kullanılır.
+- Doğrulanmamış, hatalı noktalı ya da arıza süresini kapsamayan UTp eğrisi sağlansa bile sonuç "kontrol edilemedi" olur; aşılırsa "uygun değil" yazılır.
 - UTp hiç girilmemişse EN 50522 denetimi yapılmaz; hesap raporunun sonucunda "isteğe bağlı sınır değeri girilmediği için kontrol edilemeyen koşullar" satırında adıyla yazılır.
 - Em / Es denklemlerinin aralığı dışında "güvenli" sonucu yalnız GPR ≤ Edokunma ise (UTp girilmişse ayrıca GPR ≤ UTp ise) verilir; yoksa sonuç "belirsiz"dir.
 - Yalnız homojen toprak ve dikdörtgen ağ; iki/çok katmanlı toprak, L/T biçimli ya da düzensiz ağlar için bilgisayar destekli analiz gerekir.

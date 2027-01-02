@@ -17,6 +17,7 @@ import { planarGraph, faceCycles } from './boundtools.js';
 import { t, tOut, tnOut, getOutLang, numLocale } from './i18n.js';
 import { leadNum } from './leadnum.js';
 import { round } from './report-round.js';
+import { crossState } from './geo/common.js';
 
 export const LPS = Object.freeze({
   I: Object.freeze({ R: 20, w: 5, d: 10, ki: 0.08 }),
@@ -283,6 +284,7 @@ export function planAnalysis(roof, rods, R) {
   const ring = normRing(roof);
   const warnings = [];
   if (ring.length < 3) return { ok: false, errors: [t('Çatı sınırı en az 3 köşeli kapalı bir çokgen olmalı')] };
+  if (crossState([{ points: ring }])) return { ok: false, errors: [t('Çatı sınırı kendini kesiyor: korunan alan hesaplanamadı')] }; // ters yönlü ilmekler alanı siler, çatı "korunuyor" çıkardı
   if (!(R > 0)) return { ok: false, errors: [t('Küre yarıçapı R > 0 olmalı')] };
   const L = bboxDiag(ring);
   const disks = rods.map((r) => ({ x: r.x, y: r.y, h: r.h, r: protectedRadius(R, r.h) }));
@@ -543,6 +545,7 @@ function facePoint(F) {
 export function meshAnalysis(roof, conductors, w) {
   const ring = normRing(roof);
   if (ring.length < 3) return { ok: false, errors: [t('Çatı sınırı en az 3 köşeli kapalı bir çokgen olmalı')] };
+  if (crossState([{ points: ring }])) return { ok: false, errors: [t('Çatı sınırı kendini kesiyor: korunan alan hesaplanamadı')] }; // ters yönlü ilmekler alanı siler, çatı "korunuyor" çıkardı
   if (!(w > 0)) return { ok: false, errors: [t('Göz boyutu w > 0 olmalı')] };
   const segs = (conductors || []).filter((s) => Math.hypot(s[2] - s[0], s[3] - s[1]) > 0);
   const L = bboxDiag(ring), tiny = (L * 1e-6) ** 2;

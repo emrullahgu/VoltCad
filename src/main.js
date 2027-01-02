@@ -23,7 +23,7 @@ import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
-import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, markHand, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, symbolPts, routePoints, polyLength, syncPanel, drawingSnap, lineShare, lengthUnknown, panelLocation, symbolInfo, handLines, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, isRoutePoly, panelNames, routeLabels, labelKey } from './electrical.js';
+import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, markHand, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, symbolPts, routePoints, polyLength, syncPanel, drawingSnap, lineShare, lengthUnknown, panelLocation, panelAt, symbolInfo, handLines, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, isRoutePoly, panelNames, routeLabels, labelKey } from './electrical.js';
 import { commitWithPanels, leftCircuitChanges, suggestStartNo, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
 import { driftKeys, PLACED } from './panelmark.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
@@ -1086,6 +1086,7 @@ app.lightDialog = (ring) => {
       ents.push({ type: 'MTEXT', layer: 'E-HESAP', colorIndex: 256, insertionPoint: { x: cx, y: cy, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1, text });
       const ids = doc.addEntities(t('Aydınlatma: {n} armatür', { n: res.n }), ents, old?.changes);
       try { EXT.lightLabel?.(doc, ids.at(-1), ids.slice(0, -1), ring, { cmd: 'AYD', name: st.room || t('Oda') }); } catch (err) { console.warn('AYD', err); } // yazının dayandığı armatürler ve oda (staleLabels)
+      if (st.P > 0) { symPower[typeKey(ents[0]).key] = st.P; saveSymPower(); } // DEVRE bu gücü önerir
       renderLayers();
       toast(t('{n} armatür yerleştirildi — Ē ≈ {Eavg} lx', { n: res.n, Eavg: fmt(res.Eavg, 0) }) + (old ? t(' — kaldırılan eski armatür: {n}', { n: old.n }) : ''));
       if (old?.list) toast(t('AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}', { list: old.list }), true);
@@ -1517,7 +1518,7 @@ app.circuitAssign = async () => {
         const p = await editor.ask('point', t('DEVRE — {pano} panosunun yerini gösterin (pano sembolüne tıklarsanız sembol {pano} olarak etiketlenir)', { pano: res.pano }));
         if (!p) return;
         start = [p[0], p[1]];
-        pid = editor.hitTest(p[0], p[1], editor.tol(10), (it) => it.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano');
+        pid = editor.hitTest(p[0], p[1], editor.tol(10), (it) => it.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano') ?? panelAt(doc, p[0], p[1]);
       } catch { return; }
     }
   }

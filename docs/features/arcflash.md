@@ -146,7 +146,7 @@ belirtilir. DC kısa devre akımı (IEC 61660-1) bu birimde hesaplanmaz; Ibf ve 
 ### DGUV-I 203-077 (Avrupa yaklaşımı; ayrı yöntem)
 
 - Beklenen ark enerjisi: `W_LB = kP · √3·Un·I"k3 · tk` (kP: normalleştirilmiş ark gücü; varsayılan üst sınır yaklaşımı
-  `kP ≈ a / (R/X)^b`, R/X kısa devre sonucundan, ya da kP elle).
+  `kP ≈ a / (R/X)^b`, R/X kısa devre sonucundan, ya da kP elle). kP fiziksel üst sınır olan 0,5'i aşamaz: hesaplanan değer 0,5'te kesilir ve uyarı verilir; elle 0,5'ten büyük kP yazılırsa da uyarılır.
 - Kutu testi sınıfı (APC 1 / APC 2, IEC 61482-1-2) eşdeğer dayanımı: `W_LBäq = W_LP · (a / a_test)^k · kT` (a ≥ 300 mm)
   (k = 2; kT: iletim katsayısı — 1,0 küçük kapalı hacim, varsayılan ve en olumsuz; 1,5–1,9 daha büyük hacim ya da yalnız arka duvar;
   2,4 açık ark).

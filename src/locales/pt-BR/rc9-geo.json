@@ -191,5 +191,9 @@
   "Sırada iki kez yazılan nokta: {list}": "Pontos digitados duas vezes na ordem: {list}",
   "Parsel için en az 3 köşe gerekir": "Um lote precisa de pelo menos 3 vértices",
   "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "a lista fecha no primeiro ponto e o limite não cruza a si mesmo",
-  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "os pontos com código \"{code}\" têm números consecutivos e o limite não cruza a si mesmo"
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "os pontos com código \"{code}\" têm números consecutivos e o limite não cruza a si mesmo",
+  "sınır bir köşede kendini kesiyor; alan belirsiz": "o limite cruza a si mesmo em um vértice; a área é ambígua",
+  "Üçten fazla koordinat bileşeni var": "Mais de três componentes de coordenadas",
+  "Sınır kendini ya da başka bir sınırı kesiyor: alan hesaplanamadı": "O limite cruza a si mesmo ou outro limite: não foi possível calcular a área",
+  "Kesişme denetimi bitirilemedi: alan hesaplanamadı": "A verificação de cruzamentos não pôde ser concluída: não foi possível calcular a área"
 }

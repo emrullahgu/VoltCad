@@ -23,6 +23,8 @@ diğer araçlar araştırması §8.3 "Kısa devre kuvvetleri".<!-- /geliştirici
 | `BARAKANALI` | `BKANAL`, `BUSWAY` | Bara kanalı tip tablosu (proje / katalog `BUSWAY` / KURGUSAL örnek), pano beslemesine ya da devreye atama, ΔU, kanal başı ve uç kısa devre, Icw / Ipk ve anma denetimi tablosu. |
 | `YANGINKURAL` | `YANGINDAYANIM`, `FIRERULE` | Güvenlik servisi devreleri için proje yangın dayanım kuralı; algılanan devrelerin kategori ve sınıf tablosu (satırda düzenlenebilir). "Bütün devreler ve beslemeler" seçilince açıklamasından tanınmayan devre de elle işaretlenir. |
 
+Mesnet aralığı l metredir; 50 m'den büyük değer (mm yazılmış) hesabı durdurur.
+
 Hesap sekmesinde "Bara kuvvetleri (IEC 60865-1)" bulunur. "Elektrik hesap raporuna ekle" işaretli panoların hesabı ve bara kanalı
 tablosu elektrik raporuna eklenir. Bulgular KURALDENETIM / MESAJLAR paletinde görünür (`fire`, `busbar` paketleri).
 

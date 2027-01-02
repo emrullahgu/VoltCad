@@ -35,7 +35,7 @@ AutoCAD tipi yazdırma çekirdeği. Kod: `src/plot/*.js` (saf mantık), `src/ext
 | Kâğıt boyutu | ISO A0–A5, ISO B0–B5, ANSI A–E, ARCH A–E1, Letter, Legal, Tabloid, özel (10–50 000 mm); yön; ters çevir |
 | Yazdırma alanı | Pafta (paftadayken), Kapsam (extents), Ekran (display), Sınırlar (LIMMIN/LIMMAX; paftada kâğıt sınırı), Pencere (`Pencere <` ile iki köşe) |
 | Kaydırma | Ortala ya da X/Y mm |
-| Ölçek | Kâğıda sığdır ya da çizimin ölçek listesi (`SCALELISTEDIT`) / özel 1:N; çizgi kalınlıklarını ölçekle |
+| Ölçek | Kâğıda sığdır ya da çizimin ölçek listesi (`SCALELISTEDIT`) / özel 1:N; listeden ölçek seçmek Kâğıda sığdır işaretini kaldırır; çizgi kalınlıklarını ölçekle |
 | Çizim stili tablosu | Yok (renkli), `monochrome.ctb`, `grayscale.ctb` ve kendi eklediğiniz tablolar |
 | Gölgeli görünüm | Görüntülendiği gibi, tel kafes, gizli çizgi, tarama; kalite ve DPI (ayar saklanır; bkz. sınırlar) |
 | Seçenekler | Saydamlığı yazdır (varsayılan kapalı, AutoCAD gibi), PDF katmanları (varsayılan açık), Nesne çizgi kalınlıkları, varsayılan kalınlık, kâğıt alanını en son çiz, kâğıt alanı nesnelerini gizle, çerçeve, antet (proje / pafta / çizen) |

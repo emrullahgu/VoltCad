@@ -56,6 +56,9 @@ export function crsFromPrj(text) {
   const unit = kid(root, 'UNIT'), kind = norm(kid(root, 'PROJECTION')?.args[0]), par = Object.create(null);
   if (!near(unit?.args[1], 1, 1e-12)) return unknown;
   // Tanınmayan parametre (sıfır değilse) koordinatı değiştirir; adı bilinmediği için yok sayılamaz. Aynı adın iki değeri de çelişkidir
+  // Mercator_1SP elipsoit Mercator'u (EPSG:3395) da anlatır, kuzey değeri km'lerce farklıdır: yalnız 3857 kodu ya da küre tanımı varsa Web Mercator
+  const code = kid(root, 'AUTHORITY')?.args, proj4 = String(kid(root, 'EXTENSION')?.args[1] ?? '');
+  const web1sp = kind === 'mercator1sp' && (code ? norm(code[0]) === 'epsg' && Number(code[1]) === 3857 : /\+proj=merc\b/.test(proj4) && /\+a=6378137(?:\.0*)?(?= |$)/.test(proj4) && /\+b=6378137(?:\.0*)?(?= |$)/.test(proj4));
   const known = kind === 'mercatorauxiliarysphere' ? ['falseeasting', 'falsenorthing', 'centralmeridian', 'standardparallel1', 'auxiliaryspheretype'] : ['falseeasting', 'falsenorthing', 'centralmeridian', 'scalefactor', 'latitudeoforigin'];
   for (const p of root.args) if (p?.key === 'PARAMETER') {
     const k = norm(p.args[0]), v = p.args[1];
@@ -67,6 +70,7 @@ export function crsFromPrj(text) {
     const plain = datum === 'WGS84' && el === ELLIPSOIDS.WGS84 && known.every((k) => val(k, 0) === 0);
     return plain ? found('WEBMERC') : unknown;
   }
+  if (web1sp) return datum === 'WGS84' && ['falseeasting', 'falsenorthing', 'centralmeridian', 'latitudeoforigin'].every((k) => val(k, 0) === 0) && val('scalefactor', 1) === 1 ? found('WEBMERC') : unknown;
   if (!['transversemercator', 'gausskruger'].includes(kind)) return unknown;
   const s = SYSTEMS.find((q) => q.kind === 'tm' && q.datum === datum && near(par.centralmeridian, q.cm, 1e-9) && near(val('scalefactor', 1), q.k0, 1e-9)
     && near(par.falseeasting, q.fe, 1e-6) && near(val('falsenorthing', 0), 0, 1e-6) && near(val('latitudeoforigin', 0), 0, 1e-9));

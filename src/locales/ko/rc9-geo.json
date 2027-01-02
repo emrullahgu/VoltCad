@@ -191,5 +191,9 @@
   "Sırada iki kez yazılan nokta: {list}": "순서에 두 번 입력된 점: {list}",
   "Parsel için en az 3 köşe gerekir": "필지에는 꼭짓점이 3개 이상 필요합니다",
   "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "목록이 첫 점에서 닫히고 경계가 스스로 교차하지 않습니다",
-  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "코드 \"{code}\" 점의 번호가 연속이고 경계가 스스로 교차하지 않습니다"
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "코드 \"{code}\" 점의 번호가 연속이고 경계가 스스로 교차하지 않습니다",
+  "sınır bir köşede kendini kesiyor; alan belirsiz": "경계가 정점에서 스스로 교차합니다. 면적이 모호합니다",
+  "Üçten fazla koordinat bileşeni var": "좌표 성분이 3개를 초과합니다",
+  "Sınır kendini ya da başka bir sınırı kesiyor: alan hesaplanamadı": "경계가 스스로 또는 다른 경계와 교차합니다. 면적을 계산할 수 없었습니다",
+  "Kesişme denetimi bitirilemedi: alan hesaplanamadı": "교차 검사를 마치지 못했습니다. 면적을 계산할 수 없었습니다"
 }

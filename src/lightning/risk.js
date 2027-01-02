@@ -13,7 +13,7 @@
 // Tehlikeli olay sayıları [1/yıl]:
 //   ND = NG·AD·CD·10⁻⁶   NM = NG·AM·10⁻⁶   NL = NG·AL·CI·CE·CT·10⁻⁶   NI = NG·AI·CI·CE·CT·10⁻⁶   NDJ = NG·ADJ·CDJ·CT·10⁻⁶
 // Olasılıklar (Ek B):
-//   PA = PTA·PB   PC = 1 − Π(1 − PSPD·CLD)   PM = PSPD·PMS, PMS = (KS1·KS2·KS3·KS4)², KS1 = 0,12·wm1, KS2 = 0,12·wm2, KS4 = 1/UW
+//   PA = PTA·PB   PC = 1 − Π(1 − PSPD·CLD), iç kablo ekransızsa en az PSPD   PM = PSPD·PMS, PMS = (KS1·KS2·KS3·KS4)², KS1 = 0,12·wm1, KS2 = 0,12·wm2, KS4 = 1/UW
 //   PU = PTU·PEB·PLD·CLD   PV = PEB·PLD·CLD   PW = PSPD·PLD·CLD   PZ = PSPD·PLI·CLI
 // Kayıplar (Ek C, bölge z; kayıp türü L1):
 //   LA = LU = rt·LT·(nz/nt)·(tz/8760)   LB = LV = rp·rf·hz·LF·(nz/nt)·(tz/8760)   LC = LM = LW = LZ = LO·(nz/nt)·(tz/8760)
@@ -263,7 +263,8 @@ export function riskR1(inp = {}, over = null) {
     const PMS = Math.min(1, (KS1 * KS2 * KS3 * KS4) ** 2);
     const LA = rt * LT * share, LU = LA, LB = rp * rf * hz * LF * share, LV = LB, LC = LO * share;
     const PA = PTA * PB;
-    const PC = 1 - L2.reduce((p, l) => p * (1 - PSPD * l.CLD), 1);
+    // Tablo B.4 notu: PC için CLD = 0 (hatsız, yalıtma arabirimli, koruyucu kablolu sistem) yalnız ekranlı iç kabloda geçerlidir; ekransızda CLD = 1
+    const PC = Math.max(1 - L2.reduce((p, l) => p * (1 - PSPD * l.CLD), 1), z.ks3 === 'shield' ? 0 : PSPD);
     const PM = PSPD * PMS;
     const RA = ND * PA * LA, RB = ND * PB * LB, RC = ND * PC * LC, RM = NM * PM * LC;
     let RU = 0, RV = 0, RW = 0, RZ = 0;

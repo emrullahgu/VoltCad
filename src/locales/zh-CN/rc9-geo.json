@@ -191,5 +191,9 @@
   "Sırada iki kez yazılan nokta: {list}": "顺序中重复输入的点：{list}",
   "Parsel için en az 3 köşe gerekir": "地块至少需要 3 个角点",
   "liste ilk noktada kapanıyor ve sınır kendini kesmiyor": "列表在第一点闭合，且边界不自相交",
-  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "代码为“{code}”的点编号连续，且边界不自相交"
+  "\"{code}\" kodlu noktaların numaraları art arda ve sınır kendini kesmiyor": "代码为“{code}”的点编号连续，且边界不自相交",
+  "sınır bir köşede kendini kesiyor; alan belirsiz": "边界在某个顶点处自相交；面积不确定",
+  "Üçten fazla koordinat bileşeni var": "坐标分量超过三个",
+  "Sınır kendini ya da başka bir sınırı kesiyor: alan hesaplanamadı": "边界自相交或与其他边界相交：无法计算面积",
+  "Kesişme denetimi bitirilemedi: alan hesaplanamadı": "相交检查未能完成：无法计算面积"
 }

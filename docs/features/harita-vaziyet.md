@@ -25,6 +25,8 @@ Program sırayı yalnız iki durumda önerir: bütün noktaları köşe kodlu (K
 
 Önizlemede il, ilçe, mahalle, ada, parsel, alan ve okuma iletilerini inceleyin. Sistem belirsizse kaynak sistemi ve eksen sırasını seçin. Adaylar koordinatlardan yapılan tahminlerdir. Yerel düzlem seçeneği metre cinsinden yerel koordinatlar içindir.
 
+Sınırı kendini ya da başka bir sınırı kesen, deliği dış sınırın dışına taşan parselde alan hesaplanmaz. Üçten fazla bileşenli GeoJSON koordinatı reddedilir.
+
 Coğrafi koordinatlarda hedef TM dilimini seçin. Düzlem seçilene kadar alan elipsoit üzerinde gösterilir. ED50 ile ITRF96 arasında dönüşüm için üç öteleme veya yedi parametre girin. Dönüklüklerde işaret kuralını seçin. İki TM sistemi arasında en az iki ortak nokta da kullanabilirsiniz; coğrafi ED50 koordinatlarında yalnız parametre kullanılır. Her satırda kaynak Y X ve hedef Y X değerlerini metre olarak yazın. İki noktayla doğruluk kontrol edilemez. Girdi yoksa pencere “dönüşüm parametresi yok” der.
 
 Çizimdeki sıfır noktasını metre olarak kontrol edin. Sonraki okumalar, çizimde duran ilk parselin sistemini ve sıfırını kullanır. Yanlış sistem seçtiyseniz geri alın ya da parselleri silin; sonra yeniden okuyun. Yeni parseller çizimdekilerden 5 km'den uzaksa, aynı parsel zaten varsa ya da çizimdeki parsel taşınmışsa pencere bunu yazar. Başka bilgisayardan gelen DXF ya da DWG gibi yerleşim kaydı olmayan çizimde de uyarır: ilk okumadaki sistemi seçin ve sıfır noktasını kendiniz yazın. Çizime işle, dış sınırları ve delikleri ayrı katmanlarda kapalı çoklu çizgiler olarak yerleştirir. Yükseklikler kayıtta tutulur. Çizim iki boyutludur. SHP ölçü değerleri (M) aktarılmaz. Arka arkaya yinelenen köşeler bildirilir ve bir kez çizilir. Eksik okuma veya hatalı sınır yerleşimi durdurur.

@@ -1,0 +1,15 @@
+{
+  "Girilen kP = {v} olanaksız: ark gücü kısa devre gücünün yarısını aşamaz (kP ≤ 0,5)": "Podane kP = {v} jest niemożliwe: moc łuku nie może przekroczyć połowy mocy zwarciowej (kP ≤ 0,5)",
+  "R/X = {v} çok düşük: kP üst sınırı 0,5 alındı, R/X değerini denetleyin": "R/X = {v} jest bardzo małe: kP ograniczono do wartości maksymalnej 0,5, sprawdź wartość R/X",
+  "Kontrol edilemedi: ekipmanın gaz alt grubu belirsiz": "Nie można było sprawdzić: niejasna podgrupa gazowa urządzenia",
+  "koruma tipi {prot} işaretteki EPL {epl} düzeyini tek başına kanıtlamıyor, sertifikadan doğrulayın": "rodzaj zabezpieczenia {prot} sam nie potwierdza oznaczonego EPL {epl}, sprawdź z certyfikatem",
+  "{zone}: ekipman grubu yalnız \"II\" yazılı; {prot}madde grubu {group} için alt grup (IIA / IIB / IIC) kontrol edilemedi": "{zone}: grupa urządzenia oznaczona tylko jako „II”; {prot}nie można było sprawdzić podgrupy (IIA / IIB / IIC) dla grupy substancji {group}",
+  "koruma tipi yazılmamış": "nie podano rodzaju zabezpieczenia",
+  "Mesnet aralığı l = {l} m olanaksız: değer metre olmalı (400 mm = 0,4 m)": "Rozpiętość wsporników l = {l} m jest niemożliwa: wartość należy podać w metrach (400 mm = 0,4 m)",
+  "{where}: {ad} eğrisinde hatalı nokta var (UTp süre uzadıkça artamaz), dokunma gerilimi kontrol edilemedi": "{where}: krzywa {ad} zawiera błędny punkt (UTp nie może rosnąć z czasem trwania), nie można było sprawdzić napięcia dotykowego",
+  "Topraklama ağı: UTp eğrisinde hatalı nokta var, dokunma gerilimi kontrol edilemedi": "Siatka uziemiająca: krzywa UTp zawiera błędny punkt, nie można było sprawdzić napięcia dotykowego",
+  "Topraklama ağı: UTp eğrisi doğrulanmadı, dokunma gerilimi kontrol edilemedi": "Siatka uziemiająca: krzywa UTp nie została potwierdzona, nie można było sprawdzić napięcia dotykowego",
+  "Çatı sınırı kendini kesiyor: korunan alan hesaplanamadı": "Obrys dachu przecina sam siebie: nie udało się obliczyć chronionej powierzchni",
+  "Ik min, Ik maks değerinden büyük olamaz": "Ik min nie może być większe niż Ik max",
+  " — kontrol edilemedi: UTp eğrisi doğrulanmadı ya da hatalı": " — nie można było sprawdzić: krzywa UTp niepotwierdzona lub błędna"
+}

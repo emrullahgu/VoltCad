@@ -1,0 +1,15 @@
+{
+  "Girilen kP = {v} olanaksız: ark gücü kısa devre gücünün yarısını aşamaz (kP ≤ 0,5)": "入力された kP = {v} はあり得ません。アーク電力は短絡電力の半分を超えられません（kP ≤ 0.5）",
+  "R/X = {v} çok düşük: kP üst sınırı 0,5 alındı, R/X değerini denetleyin": "R/X = {v} は非常に小さい値です。kP は上限の 0.5 に制限しました。R/X の値を確認してください",
+  "Kontrol edilemedi: ekipmanın gaz alt grubu belirsiz": "確認不可: 機器のガスサブグループが不明です",
+  "koruma tipi {prot} işaretteki EPL {epl} düzeyini tek başına kanıtlamıyor, sertifikadan doğrulayın": "保護方式 {prot} だけでは表示の EPL {epl} を証明できません。認証書で確認してください",
+  "{zone}: ekipman grubu yalnız \"II\" yazılı; {prot}madde grubu {group} için alt grup (IIA / IIB / IIC) kontrol edilemedi": "{zone}: 機器グループの表示が「II」のみです。{prot}物質グループ {group} に対するサブグループ（IIA / IIB / IIC）を確認できませんでした",
+  "koruma tipi yazılmamış": "保護方式の記載なし",
+  "Mesnet aralığı l = {l} m olanaksız: değer metre olmalı (400 mm = 0,4 m)": "支持間隔 l = {l} m はあり得ません。値はメートルで入力してください（400 mm = 0.4 m）",
+  "{where}: {ad} eğrisinde hatalı nokta var (UTp süre uzadıkça artamaz), dokunma gerilimi kontrol edilemedi": "{where}: {ad} 曲線に誤った点があります（UTp は時間が長くなると増加しません）。接触電圧を確認できませんでした",
+  "Topraklama ağı: UTp eğrisinde hatalı nokta var, dokunma gerilimi kontrol edilemedi": "メッシュ接地: UTp 曲線に誤った点があり、接触電圧を確認できませんでした",
+  "Topraklama ağı: UTp eğrisi doğrulanmadı, dokunma gerilimi kontrol edilemedi": "メッシュ接地: UTp 曲線が検証されていないため、接触電圧を確認できませんでした",
+  "Çatı sınırı kendini kesiyor: korunan alan hesaplanamadı": "屋根境界が自己交差しています。保護面積を計算できませんでした",
+  "Ik min, Ik maks değerinden büyük olamaz": "Ik min は Ik max より大きくできません",
+  " — kontrol edilemedi: UTp eğrisi doğrulanmadı ya da hatalı": " — 確認できません: UTp 曲線が検証されていないか誤っています"
+}

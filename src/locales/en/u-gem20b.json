@@ -1,0 +1,15 @@
+{
+  "Girilen kP = {v} olanaksız: ark gücü kısa devre gücünün yarısını aşamaz (kP ≤ 0,5)": "Entered kP = {v} is impossible: the arc power cannot exceed half of the short-circuit power (kP ≤ 0.5)",
+  "R/X = {v} çok düşük: kP üst sınırı 0,5 alındı, R/X değerini denetleyin": "R/X = {v} is very low: kP was limited to its maximum of 0.5, check the R/X value",
+  "Kontrol edilemedi: ekipmanın gaz alt grubu belirsiz": "Could not be checked: gas subgroup of the equipment unclear",
+  "koruma tipi {prot} işaretteki EPL {epl} düzeyini tek başına kanıtlamıyor, sertifikadan doğrulayın": "type of protection {prot} alone does not prove the marked EPL {epl}, verify against the certificate",
+  "{zone}: ekipman grubu yalnız \"II\" yazılı; {prot}madde grubu {group} için alt grup (IIA / IIB / IIC) kontrol edilemedi": "{zone}: the equipment group is marked only as \"II\"; {prot}the subgroup (IIA / IIB / IIC) for substance group {group} could not be checked",
+  "koruma tipi yazılmamış": "type of protection not stated",
+  "Mesnet aralığı l = {l} m olanaksız: değer metre olmalı (400 mm = 0,4 m)": "Support span l = {l} m is impossible: the value must be in metres (400 mm = 0.4 m)",
+  "{where}: {ad} eğrisinde hatalı nokta var (UTp süre uzadıkça artamaz), dokunma gerilimi kontrol edilemedi": "{where}: the {ad} curve contains a faulty point (UTp cannot rise with longer duration), the touch voltage could not be checked",
+  "Topraklama ağı: UTp eğrisinde hatalı nokta var, dokunma gerilimi kontrol edilemedi": "Earthing grid: the UTp curve contains a faulty point, the touch voltage could not be checked",
+  "Topraklama ağı: UTp eğrisi doğrulanmadı, dokunma gerilimi kontrol edilemedi": "Earthing grid: the UTp curve has not been verified, the touch voltage could not be checked",
+  "Çatı sınırı kendini kesiyor: korunan alan hesaplanamadı": "The roof boundary crosses itself: the protected area could not be calculated",
+  "Ik min, Ik maks değerinden büyük olamaz": "Ik min cannot be greater than Ik max",
+  " — kontrol edilemedi: UTp eğrisi doğrulanmadı ya da hatalı": " — could not be checked: the UTp curve is unverified or faulty"
+}

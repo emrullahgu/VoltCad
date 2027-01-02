@@ -173,7 +173,7 @@ export function resolveUTp(o = {}) {
         warnings.push(t('{ad} eğrisi kullanıcı tarafından doğrulanmadı (TOPRAK.VERI) — kaynak: {kaynak_madde}', { ad: tData(profile.ad || profile.id), kaynak_madde: tData(profile.kaynak_madde || '—') }));
         warningsOut.push(tOut('{ad} eğrisi kullanıcı tarafından doğrulanmadı (TOPRAK.VERI) — kaynak: {kaynak_madde}', { ad: profile.ad || profile.id, kaynak_madde: profile.kaynak_madde || '—' }));
       }
-      return { UTp: r.UTp, source: 'curve', method, profile: head, verified: profile.kullanici_dogruladi, clamped: r.clamped, unverified, missingCurve: false, beyond: r.clamped === 'high' && profile.noktalar[profile.noktalar.length - 1][0] < CURVE_END_S,
+      return { UTp: r.UTp, source: 'curve', method, profile: head, verified: profile.kullanici_dogruladi, clamped: r.clamped, unverified, broken: profile.errors.length > 0, missingCurve: false, beyond: r.clamped === 'high' && profile.noktalar[profile.noktalar.length - 1][0] < CURVE_END_S,
         text: t('UTp(tf = {tf} s) = {UTp} V — {ad}; {surum}; {kaynak_madde}; log-log enterpolasyon; {v}', { tf: fmt(tf, 3), UTp: fmt(r.UTp, 1), ad: tData(profile.ad || profile.id), surum: tData(profile.surum) || t('sürüm —'), kaynak_madde: tData(profile.kaynak_madde) || t('madde —'), v: profile.kullanici_dogruladi ? t('kullanıcı doğruladı') : t('DOĞRULANMADI') }),
         textOut: tOut('UTp(tf = {tf} s) = {UTp} V — {ad}; {surum}; {kaynak_madde}; log-log enterpolasyon; {v}', { tf: fmtOut(tf, 3), UTp: fmtOut(r.UTp, 1), ad: profile.ad || profile.id, surum: profile.surum || tOut('sürüm —'), kaynak_madde: profile.kaynak_madde || tOut('madde —'), v: profile.kullanici_dogruladi ? tOut('kullanıcı doğruladı') : tOut('DOĞRULANMADI') }),
         warnings, warningsOut };
@@ -184,6 +184,16 @@ export function resolveUTp(o = {}) {
   }
   return { UTp: null, source: 'none', method, profile: null, verified: null, clamped: null, unverified: false, missingCurve: false,
     text: method === 'manual' ? t('UTp girilmedi (elle yöntem)') : t('UTp belirlenmedi'), textOut: method === 'manual' ? tOut('UTp girilmedi (elle yöntem)') : tOut('UTp belirlenmedi'), warnings, warningsOut };
+}
+
+/**
+ * UTp ile uygunluğun kanıtlanamama nedeni: 'missing' (yöntem seçili, UTp yok), 'broken' (eğri artıyor ya da noktası geçersiz), 'beyond' (süre eğrinin
+ * dışında), 'unverified' (eğriyi kullanıcı doğrulamadı); null: UTp kullanılabilir ya da yöntem seçilmemiş (denetlenmez)
+ */
+export function utpDoubt(utp) {
+  if (!utp) return null;
+  if (utp.UTp == null) return utp.method ? 'missing' : null;
+  return utp.broken ? 'broken' : utp.beyond ? 'beyond' : utp.unverified ? 'unverified' : null;
 }
 
 /** Toprak potansiyel yükselmesi UE = r·IE·ZE [V] (r boş → 1) */
@@ -204,7 +214,7 @@ export function evaluateEarthing(o = {}) {
   const checks = {};
   if (utp.UTp != null && UE != null) checks.ue = UE <= utp.UTp;
   if (utp.UTp != null && UT >= 0) checks.ut = UT <= utp.UTp;
-  const met = checks.ue === true || checks.ut === true, ok = utp.UTp == null || (met && utp.beyond) ? null : met;
+  const met = checks.ue === true || checks.ut === true, ok = utp.UTp == null || (met && utpDoubt(utp)) ? null : met;
   return { utp, UE, UT: UT >= 0 ? UT : null, ratio: utp.UTp && UE != null ? UE / utp.UTp : null, checks, ok };
 }
 
@@ -215,6 +225,8 @@ export function evaluateEarthing(o = {}) {
 export function checkPoints(text) {
   const { points, errors } = parsePoints(text), seen = new Set();
   for (const [tf] of points) { if (seen.has(tf)) errors.push(t('tf = {tf} s birden çok satırda', { tf: fmt(tf, 4) })); seen.add(tf); }
+  const P = [...points].sort((a, b) => a[0] - b[0]);
+  for (let i = 1; i < P.length; i++) if (P[i][0] > P[i - 1][0] && P[i][1] > P[i - 1][1]) errors.push(t('UTp, tf = {v} s noktasında artıyor (eğri azalan olmalı) — veri denetlenmeli', { v: fmt(P[i][0], 4) }));
   if (!points.length && !errors.length) errors.push(t('En az bir nokta girin'));
   if (points.length > MAX_POINTS) errors.push(t('Nokta sayısı en çok {n} olabilir', { n: MAX_POINTS }));
   return { points, errors };
@@ -239,8 +251,12 @@ export const formatPoints = (pts) => (pts || []).map(([tf, u]) => `${fmtNum(+tf,
 /** TOPRAK.VERI ham bulgusu (doğrulanmamış / tanımsız eğri) ya da null */
 export function verifyFinding(utp, where = 'Topraklama') {
   if (!utp) return null;
+  if (utp.source === 'curve' && utp.broken) {
+    return { code: 'TOPRAK.VERI', severity: 'unchecked', key: `${utp.method}|broken`,
+      message: t('{where}: {ad} eğrisinde hatalı nokta var (UTp süre uzadıkça artamaz), dokunma gerilimi kontrol edilemedi', { where, ad: tData(utp.profile?.ad || utp.method) }) };
+  }
   if (utp.source === 'curve' && utp.unverified) {
-    return { code: 'TOPRAK.VERI', severity: 'warning', key: `${utp.method}|unverified`,
+    return { code: 'TOPRAK.VERI', severity: 'unchecked', key: `${utp.method}|unverified`,
       message: t('{where}: UTp {ad} eğrisinden alındı, eğri kullanıcı tarafından doğrulanmadı ({kaynak_madde})', { where, ad: tData(utp.profile?.ad || utp.method), kaynak_madde: tData(utp.profile?.kaynak_madde) || t('kaynak —') }) };
   }
   if (utp.source === 'none' && utp.missingCurve) {
