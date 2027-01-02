@@ -40,6 +40,9 @@ function rows(text, count) {
     if (!row.trim()) continue;
     if (result.length >= GEO_LIMITS.maxPoints) return fail(tooMany(GEO_LIMITS.maxPoints));
     const values = row.trim().split(/\s*;\s*|\s+/).map(decimal);
+    if (count === 2 && values.length > count) {
+      return fail(t('{n}. satırda {k} değer var; yalnız Y ve X yazın, nokta numarası ve yükseklik yazmayın', { n: i + 1, k: values.length }));
+    }
     if (values.length !== count || !values.every(Number.isFinite)) {
       return fail(t('{n}. satırda koordinat eksik ya da geçersiz', { n: i + 1 }));
     }
@@ -197,7 +200,7 @@ export function previewParcels(result, options = {}) {
     else parcel.area = m.planeArea;
   }
   if (hasZ) warnings.add(t('Yükseklikler kayıtta saklanır. Çizim iki boyutludur.'));
-  check.res.features = parcels;
+  check.res.features = parcels.filter(p => p.rings.length);
   checkRange(sourceCheck, src);
   for (const p of sourceCheck.done().problems) errors.add(p.message);
   checkRange(check, dest);
@@ -287,10 +290,26 @@ export function placeParcels(doc, preview, origin) {
 
 const FAR = 5000; // m: bir işin parselleri arasında olağan sayılmayan boşluk
 
-/** Yeni parsellerin çizimdeki parsellere göre durumu: aynı parsel yeniden ya da çok uzakta */
+/** Yeni parsellerin çizimdeki parsellere göre durumu: kaydı yok, taşınmış, aynı parsel yeniden ya da çok uzakta */
 export function placementNotes(doc, preview) {
   const notes = [], old = liveParcels(doc);
-  if (!old.length || !preview.ok) return notes;
+  if (!preview.ok) return notes;
+  const ids = new Set(geoStore().parcels.map(p => p.id)), items = new Map(), strangers = new Set();
+  for (const { e } of doc.items.values()) {
+    if (!e.geoParcel) continue;
+    items.set(e.uid, e);
+    if (e.layer === layers.outer && !ids.has(e.geoParcel)) strangers.add(e.geoParcel);
+  }
+  if (strangers.size) notes.push(t('Çizimde yerleşim kaydı olmayan {n} parsel var; yeni parseller bunlara göre yanlış yere düşebilir. Sıfır noktasını denetleyin', { n: strangers.size }));
+  if (!old.length) return notes;
+  const moved = old.filter(p => p.uids.some((uid, i) => {
+    const v = items.get(uid)?.vertices, was = p.rings[i].points;
+    return v && (v.length !== was.length || v.some((q, j) => {
+      const [x, y] = toGrid(p.placement, [q.x, q.y]);
+      return Math.hypot(x - was[j][0], y - was[j][1]) > 1e-3;
+    }));
+  })).length;
+  if (moved) notes.push(t('Çizimdeki {n} parsel okunduğu yerden taşınmış ya da düzenlenmiş; yeni parseller dosyadaki koordinatlarına göre yerleşir', { n: moved }));
   const key = rings => JSON.stringify(rings.map(r => r.points.map(([x, y]) => [x, y])));
   const known = new Set(old.map(p => key(p.rings)));
   const again = preview.parcels.filter(p => known.has(key(p.rings))).length;
@@ -402,7 +421,7 @@ function importView(doc, body, result, place, back) {
     const areaTitle = preview.parcels.some(p => p.ellipsoid) ? t('Elipsoit alanı (m²)') : t('Alan (m²)');
     const table = geoTable([t('İl'), t('İlçe'), t('Mahalle'), t('Ada'), t('Parsel'), areaTitle],
       preview.parcels.map(p => [...fields.map(k => p.data[k]), p.area == null ? '—' : fmtNum(p.area, 3)]));
-    const messages = [...preview.notes.slice(result.problems.length), ...preview.errors, ...(fixed ? placementNotes(doc, preview) : [])];
+    const messages = [...preview.notes.slice(result.problems.length), ...preview.errors, ...placementNotes(doc, preview)];
     const mismatch = fixed && (fixed.unit !== drawingUnit(doc) || (fixed.crs || local) !== preview.target);
     if (mismatch) messages.push(t('Çizimdeki yerleşimin sistemi ya da birimi farklı'));
     const start = fixed?.origin || (preview.ok && suggestOrigin(preview.parcels.flatMap(p => p.rings.flatMap(r => r.points))));

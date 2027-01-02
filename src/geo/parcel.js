@@ -175,9 +175,9 @@ export function removeDuplicateVertices(points) {
 export const PARCEL_KEYS = Object.freeze({
   ada: ['ada', 'adano', 'adanumarasi'],
   parsel: ['parsel', 'parselno', 'parselnumarasi'],
-  il: ['il', 'iladi'],
-  ilce: ['ilce', 'ilceadi'],
-  mahalle: ['mahalle', 'mahalleadi', 'mahallekoy', 'mahallekoyadi'],
+  il: ['il', 'iladi', 'ilad'],
+  ilce: ['ilce', 'ilceadi', 'ilcead'],
+  mahalle: ['mahalle', 'mahalleadi', 'mahallead', 'mahallekoy', 'mahallekoyadi'],
 });
 const PAIR_KEYS = ['adaparsel', 'adaparselno'];
 const MAP = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };

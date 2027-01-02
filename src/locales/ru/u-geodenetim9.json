@@ -1,0 +1,5 @@
+{
+  "{n}. satırda {k} değer var; yalnız Y ve X yazın, nokta numarası ve yükseklik yazmayın": "В строке {n} значений: {k}; введите только Y и X, без номера точки и высоты",
+  "Çizimde yerleşim kaydı olmayan {n} parsel var; yeni parseller bunlara göre yanlış yere düşebilir. Sıfır noktasını denetleyin": "Участков без данных размещения на чертеже: {n}. Новые участки могут оказаться не на месте относительно них. Проверьте начало координат чертежа",
+  "Çizimdeki {n} parsel okunduğu yerden taşınmış ya da düzenlenmiş; yeni parseller dosyadaki koordinatlarına göre yerleşir": "Участков, перемещённых или изменённых после импорта: {n}. Новые участки размещаются по координатам из файла"
+}
