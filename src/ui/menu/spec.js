@@ -26,7 +26,7 @@ export const MENUS = Object.freeze([
   ] },
   { id: 'edit', label: N_('Düzen'), items: [
     ['U', N_('Geri al')], ['REDO', N_('Yinele')], 'UNDOMEM', '-',
-    ['CUTCLIP', N_('Kes')], ['COPYCLIP', N_('Kopyala')], ['COPYBASE', N_('Baz noktasıyla kopyala')], ['PASTECLIP', N_('Yapıştır')], ['PASTEBLOCK', N_('Blok olarak yapıştır')], 'PASTEORIG', '-',
+    ['CUTCLIP', N_('Kes')], ['COPYCLIP', N_('Panoya kopyala')], ['COPYBASE', N_('Baz noktasıyla kopyala')], ['PASTECLIP', N_('Yapıştır')], ['PASTEBLOCK', N_('Blok olarak yapıştır')], 'PASTEORIG', '-',
     ['ERASE', N_('Sil')], 'OOPS', ['AI_SELALL', N_('Tümünü seç')], ['QSELECT', N_('Hızlı seçim…')], ['FILTER', N_('Seçim süzgeci (FILTER)…')], ['SELECTSIMILAR', N_('Benzerini seç')], 'FASTSEL', 'KIMLIKBUL', '-', 'FIND',
   ] },
   { id: 'view', label: N_('Görünüm'), items: [
@@ -39,7 +39,7 @@ export const MENUS = Object.freeze([
     ['UCS', N_('Kullanıcı koordinat sistemi (UCS)')], '-', ['INCELE', N_('Salt okunur inceleme modu')],
   ] },
   { id: 'insert', label: N_('Ekle'), items: [
-    'INSERTDLG', 'INSERTFILE', ['SEMBOLLER', N_('Semboller ve bloklar')], ['ADCENTER', N_('Tasarım Merkezi')], ['PALETLER', N_('Araç paletleri')], '-',
+    'INSERTDLG', 'INSERTFILE', ['SEMBOLLER', N_('Elektrik sembolleri')], ['ADCENTER', N_('Tasarım Merkezi')], ['PALETLER', N_('Araç paletleri')], '-',
     'XREF', ['XATTACH', N_('Dış referans bağla…')], 'XCLIP', 'XBIND', 'XOPEN', ['IMAGEATTACH', N_('Resim / PDF altlığı ekle…')], 'PDFATTACH', ['IMAGECLIP', N_('Resmi kırp — IMAGECLIP')], ['IMAGEADJUST', N_('Resim ayarı — parlaklık, karşıtlık, soldurma')], 'PDFLAYERS', 'PDFADJUST', 'ALTLIKOLCEK', 'PDFALTLIKAL', 'RESIMCIZGI', ['PDFICEAKTAR', N_('PDF (vektörel → çizgi)…')], '-',
     'FIELD', 'UPDATEFIELD', 'FIELDEVAL', 'VERITABLO', '-', L(N_('IFC modeli'), ['IFCAL', 'IFCKAT', 'IFCMODELLER']), ['ANTET', N_('Çerçeve ve antet')],
   ] },
@@ -145,7 +145,7 @@ export const RIBBON = Object.freeze([
     P('clip', N_('Kopyala ve yapıştır'), ['!PASTECLIP', 'COPYCLIP', 'CUTCLIP', 'COPYBASE']),
   ] },
   { id: 'insert', label: N_('Ekle'), panels: [
-    P('block', N_('Blok'), ['!INSERTDLG', '!SEMBOLLER', 'BLOCKDLG', 'BEDIT', 'WBLOCK']), P('attr', N_('Öznitelik'), ['ATTDEF', 'EATTEDIT', 'BATTMAN']),
+    P('block', N_('Blok'), ['!INSERTDLG', '!SEMBOLLER', 'ADCENTER', 'BLOCKDLG', 'BEDIT', 'WBLOCK']), P('attr', N_('Öznitelik'), ['ATTDEF', 'EATTEDIT', 'BATTMAN']),
     P('ref', N_('Referans'), ['!XREF', 'XATTACH', 'XCLIP', 'IMAGEATTACH', 'PDFATTACH']), P('import', N_('İçe aktar'), ['!PDFICEAKTAR', 'IFCAL', 'COORDIN', 'XLSXAL', 'VCADIN']), P('data', N_('Veri'), ['FIELD', 'UPDATEFIELD', 'VERITABLO', 'DWGPROPS']),
   ] },
   { id: 'annotate', label: N_('Açıklama'), panels: [

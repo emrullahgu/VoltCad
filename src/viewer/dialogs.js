@@ -52,7 +52,7 @@ export function helpRows() {
   return [
     [t('Fare tekeri'), t('Yakınlaştır / uzaklaştır (imleç noktasına)')],
     [t('Orta tuş sürükle / Boşluk+sürükle'), t('Kaydır')],
-    [t('Orta tuş çift tık, Z'), t('Tümünü göster'), 'zoomext'],
+    [t('Orta tuş çift tık, ZE'), t('Tümünü göster'), 'zoomext'],
     ['P', t('Kaydır'), 'pan'],
     ['DI', t('Mesafe ölç (DI)'), 'dist'],
     ['AA', t('Alan / çevre (AA)'), 'area'],

@@ -4,6 +4,12 @@ Kod: `src/gcs-adapter.js` (PlaneGCS adaptörü, tembel WASM yükleme) · `src/co
 
 <!-- geliştirici -->Paylaşılan dosyalardaki dokunuşlar (cerrahi): `src/ext-api.js` sonuna `registerConstraintTool` / `registerConstraintOverlay` (blok `// ---- d2/constraints2 ----`), `src/editor.js` iki satır (`gc:` komutları eklenti aracını, kısıt simgeleri eklenti çizimini kullanır; ikisi de yoksa eski davranış), `src/document.js` iki satır (simetri çizgisi `m` başvurusu çözüme alınır, silinince kısıt kalkar), `src/parser.worker.js` bir içe aktarma + bir alan (`gc`), `src/main.js` "Parametrik ▾" menüsüne satırlar.<!-- /geliştirici -->
 
+## Kısıt silme komutu
+
+| Komut | İş |
+|---|---|
+| `DELCON` | Tıklanan nesnenin bütün kısıtlarını kaldırır |
+
 ## Çözücü
 - **PlaneGCS** (FreeCAD Sketcher çözücüsü; `@salusoft89/planegcs` 1.3.0, LGPL-2.0-or-later<!-- geliştirici --> — FreeCAD `src/Mod/Sketcher/App/planegcs`, LGPL-2.1-or-later<!-- /geliştirici -->). Paket bağımlılıktır, kodu kopyalanmaz; uygulama hazır olunca arka planda **dinamik içe aktarma** ile yüklenir. Tarayıcıda/Electron'da `.wasm` yolu Vite `?url` ile verilir (`locateFile`), Node'da paket kendi `planegcs.wasm` dosyasını okur. Yüklenene kadar, yüklenemezse ya da **GCSOLVER = 0** iken yedek çözücü kullanılır.
 - **Yedek çözücü** (`solveLegacy`): ilk sürümün Gauss–Seidel izdüşüm çözücüsü korunmuştur (eski türlerde davranış aynen); yeni türler için de izdüşüm adımları eklendi. Yakınsamazsa ikinci aşama **sönümlü en az normlu Gauss–Newton** (Levenberg–Marquardt) çalışır: sayısal Jacobian `J` (merkezi fark), adım `Δ = Jᵀ(J·Jᵀ + λI)⁻¹(−r)` — eksik kısıtlı sistemde en az hareket (SolveSpace'in "least-norm Newton" fikri; kod alınmadı, GPL-3.0).

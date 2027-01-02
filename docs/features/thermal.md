@@ -4,6 +4,12 @@
 
 > Bu bir **analitik yöntemdir** (FEA/CFD değildir). IEC 61439-1:2011 md. 10.10.4.2 (tek bölmeli, ≤ 630 A) ve md. 10.10.4.3 (≤ 1600 A) hesapla sıcaklık artışı doğrulamasının dayandığı yöntemdir; 1600 A üzerindeki panolarda doğrulama deneyle yapılır (md. 10.10.2). Standart metni gömülmemiştir; yalnız bağıntılar ve madde numaraları verilir.
 
+## Komutlar
+
+| Komut | İş |
+|---|---|
+| `PANOISI`, `PANOISIL`, `ISILHESAP`, `PANELHEAT` | Pano ısıl hesabı penceresini açar |
+
 ## Kullanım
 - **Hesap sekmesi → "Pano ısıl hesabı (IEC TR 60890) + bara"** veya **PANOISI** komutu (diğer adlar: PANOISIL, ISILHESAP, PANELHEAT; `Elektrik → Pano imalatı` menüsü → "Pano ısıl hesabı (IEC TR 60890)…") aynı formu açar.
 - **Pano:** Proje panolarından biri seçilir (pano cetveli ile aynı liste). Kayıp kaynağı "Pano cihazlarından" (varsayılan) ya da "Toplam P elle" seçilebilir. Projede pano yoksa yalnız elle P ile çalışır.

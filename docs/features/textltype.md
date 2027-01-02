@@ -29,3 +29,10 @@
 - U (upright) bayrağı uygulanmaz. Düşey stil yalnız SHX yazı tipinde çizilir. Ters / baş aşağı yazı ve MTEXT biçim kodları için [text-editor](text-editor.md), büyük yazı tipi (bigfont) için [shx-fonts](shx-fonts.md) belgesine bakın. Eşit olmayan ölçekli ya da aynalanmış blok içindeki yazının genişlik/eğikliği blok ölçeğine göre düzeltilmez.
 - Yeni TEXT ve MTEXT geçerli yazı stiliyle (`TEXTSTYLE`) oluşur; TEXT'e stilin genişlik faktörü ve eğikliği kopyalanır (AutoCAD gibi). Stil sonradan Özellik panelinden değiştirilebilir.
 - DXF R12 (eski) dışa aktarımı yalnız STANDARD stilini ve CONTINUOUS çizgi tipini tablolara yazar: TEXT 41/51 korunur; stil adı, STYLE kayıtları, MTEXT'in stil genişliği/eğikliği, çizgi tipi tanımları ve gömülü öğeleri R12'de korunmaz (bunlar için DXF 2004 ya da .vcad kullanılır).
+
+## Komutlar
+
+| Komut | İş |
+|---|---|
+| `STYLE`, `ST`, `YAZISTILI` | Yazı stilleri penceresi |
+| `LINETYPE`, `LTYPE`, `CIZGITIPI` | Çizgi tipi yöneticisi |

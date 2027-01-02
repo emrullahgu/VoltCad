@@ -2,7 +2,14 @@
 
 **Dosyalar:** `src/samples/` (üreticiler), `src/ext/welcome.js` (başlangıç ekranı, tur), `tools/ornek-cizimler.mjs` (dosyaya yazma). Test: `tests/yardim-ornek.test.js`.
 
-**Komutlar:** `ORNEK` / `SAMPLE` örnek seçme penceresi, `TUR` / `TOUR` hızlı tur.
+## Komutlar
+
+| Komut | İş |
+|---|---|
+| `ORNEK`, `SAMPLE` | Örnek seçme penceresi |
+| `TUR`, `TOUR` | Hızlı tur |
+
+## Örnekler
 
 | Örnek | İçerik |
 |---|---|

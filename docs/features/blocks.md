@@ -4,6 +4,12 @@ Blok tanımlama ve kullanma işlerinin tamamı tek bir eklentide toplanır: blok
 
 Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTEDIT), `src/block/bedit.js`, `src/block/wblock.js`, `src/block/purge.js`, `src/block/audit.js` (saf mantık, DOM yok); `src/ext/blocks.js` (komutlar, diyaloglar, palet). Testler: `tests/block-core.test.js`, `tests/block-tools.test.js`, `tests/block-ext.test.js`, `tests/block-ext2.test.js`, `tests/r6-blok.test.js`, `tests/r6-blok-dosya.test.js`, `tests/r6-blok-komut.test.js`, `tests/r6-blok-inceleme.test.js`. <!-- geliştirici -->Yerleştirme aracı `src/block/inserttool.js`, yeniden adlandırma `src/block/rename.js`.<!-- /geliştirici -->
 
+## Dinamik blok komutu
+
+| Komut | İş |
+|---|---|
+| `DYNBLOCK`, `BVSTATE`, `DINAMIKBLOK` | Dinamik blok: görünürlük durumları |
+
 ## Komutlar
 
 | Komut | Türkçe / kısa | İş |

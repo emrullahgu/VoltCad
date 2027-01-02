@@ -8,8 +8,8 @@
   "Mesnet aralığı l = {l} m olanaksız: değer metre olmalı (400 mm = 0,4 m)": "지지 간격 l = {l} m는 불가능합니다. 값은 미터 단위여야 합니다(400 mm = 0.4 m)",
   "{where}: {ad} eğrisinde hatalı nokta var (UTp süre uzadıkça artamaz), dokunma gerilimi kontrol edilemedi": "{where}: {ad} 곡선에 잘못된 점이 있습니다(UTp는 시간이 길어질수록 커질 수 없음). 접촉 전압을 확인할 수 없었습니다",
   "Topraklama ağı: UTp eğrisinde hatalı nokta var, dokunma gerilimi kontrol edilemedi": "접지망: UTp 곡선에 잘못된 점이 있어 접촉 전압을 확인할 수 없었습니다",
-  "Topraklama ağı: UTp eğrisi doğrulanmadı, dokunma gerilimi kontrol edilemedi": "접지망: UTp 곡선이 검증되지 않아 접촉 전압을 확인할 수 없었습니다",
+  "Topraklama ağı: UTp eğrisi doğrulanmadı, dokunma gerilimi kontrol edilemedi": "접지망: UTp 곡선이 검증된 것이 아니어서 접촉 전압을 확인할 수 없었습니다",
   "Çatı sınırı kendini kesiyor: korunan alan hesaplanamadı": "지붕 경계가 스스로 교차합니다. 보호 면적을 계산할 수 없었습니다",
   "Ik min, Ik maks değerinden büyük olamaz": "Ik 최소는 Ik 최대보다 클 수 없습니다",
-  " — kontrol edilemedi: UTp eğrisi doğrulanmadı ya da hatalı": " — 확인 불가: UTp 곡선이 검증되지 않았거나 잘못됨"
+  " — kontrol edilemedi: UTp eğrisi doğrulanmadı ya da hatalı": " — 확인 불가: UTp 곡선이 검증된 것이 아니거나 잘못됨"
 }

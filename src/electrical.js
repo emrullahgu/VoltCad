@@ -130,6 +130,8 @@ export function parsePowerW(text) {
 
 /** W → GUC metni: en çok 2 ondalık ("12.125" gibi üç haneli ondalık binlik sayılıp 1000 kat okunurdu) */
 export const powerText = (W) => String(+(+W).toFixed(2));
+/** Yeni yerleştirilen sembollere hesapta girilen gücü (W) yazar; bilinmeyen güç yazılmaz */
+export function writePower(doc, ents, W) { if (W > 0) for (const e of ents) { ensureAttdefs(doc, e.name); setAttr(doc, e, 'GUC', powerText(W)); } }
 
 /** Eklemedeki her sembolün yeri: dizi eklemede (MINSERT) sütun × satır nokta, ilki ekleme noktası */
 export function symbolPts(e) {
@@ -410,13 +412,15 @@ export function panelLocation(doc, name) {
   return null;
 }
 
-/** (x, y)'yi kapalı çerçevesinin içinde tutan pano sembolü (id | null): yarısı dolgusuz sembolün boş yerine tıklamak da onu gösterir */
-export function panelAt(doc, x, y) {
-  for (const id of doc.query(x, y, x, y)) {
-    const it = doc.items.get(id);
-    if (it?.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano' && doc.isVisible(it) && !doc.isLocked(it) && it.prims.some((p) => p.t === 'pl' && p.closed && inFill(x, y, [p.pts]))) return id;
-  }
-  return null;
+/** Gösterilen noktadaki pano sembolü: çizgisi ya da dolgusu, yoksa kapalı çerçevesinin boş içi (tali panonun yarısı boştur); dönüş: nesne no ya da null */
+export function panelAt(ed, [x, y]) {
+  const ok = (it) => it?.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano', hit = ed.hitTest(x, y, ed.tol(10), ok);
+  if (hit != null) return hit;
+  const far = (id) => { const [a, b] = insXY(ed.doc.items.get(id).e); return Math.hypot(a - x, b - y); };
+  return [...ed.doc.query(x, y, x, y)].filter((id) => {
+    const it = ed.doc.items.get(id);
+    return ok(it) && ed.doc.isVisible(it) && !ed.doc.isLocked(it) && it.prims.some((p) => p.t === 'pl' && p.closed && inFill(x, y, [p.pts]));
+  }).sort((a, b) => far(a) - far(b))[0] ?? null;
 }
 
 /** En az yüklü faz (yeni tek fazlı devre için) */

@@ -23,7 +23,7 @@ import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
-import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, markHand, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, symbolPts, routePoints, polyLength, syncPanel, drawingSnap, lineShare, lengthUnknown, panelLocation, panelAt, symbolInfo, handLines, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, isRoutePoly, panelNames, routeLabels, labelKey } from './electrical.js';
+import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, markHand, tagPanel, getAttr, parsePowerW, powerText, writePower, panelAt, collectCircuits, symbolPts, routePoints, polyLength, syncPanel, drawingSnap, lineShare, lengthUnknown, panelLocation, handLines, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, isRoutePoly, panelNames, routeLabels, labelKey } from './electrical.js';
 import { commitWithPanels, leftCircuitChanges, suggestStartNo, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
 import { driftKeys, PLACED } from './panelmark.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
@@ -393,7 +393,7 @@ else { $('#downloadBtn').href = DOWNLOAD_URL; $('#downloadBtn').hidden = false; 
 
 // ---------- Sol araç çubuğu ----------
 const TOOLBAR = [
-  ['select', 'select', t('Seç (Esc)')], ['pan', 'pan', t('Kaydır — orta tuş veya Boşluk+sürükle')], ['zoomext', 'extents', t('Tümünü göster (Z)')], ['matchprop', 'matchprop', t('Özellik eşle (MA)')], '-',
+  ['select', 'select', t('Seç (Esc)')], ['pan', 'pan', t('Kaydır — orta tuş veya Boşluk+sürükle')], ['zoomext', 'extents', t('Tümünü göster (ZE)')], ['matchprop', 'matchprop', t('Özellik eşle (MA)')], '-',
   ['line', 'line', t('Çizgi (L)')], ['pline', 'pline', t('Polyline (PL)')], ['rect', 'rect', t('Dikdörtgen (REC)')], ['circle', 'circle', t('Daire (C)')], ['arc', 'arc', t('Yay — 3 nokta (A)')], ['ellipse', 'ellipse', t('Elips (EL)')], ['spline', 'spline', t('Spline (SPL)')], ['polygon', 'polygon', t('Çokgen (POL)')], ['text', 'text', t('Yazı (T)')], ['table', 'table', t('Tablo — Excel\'den yapıştır (TB)')], '-',
   ['dimlin', 'dimlin', t('Doğrusal ölçü (DLI)')], ['dimal', 'dimal', t('Hizalı ölçü (DAL)')], ['dimrad', 'dimrad', t('Yarıçap / çap ölçüsü (DRA / DDI)')], ['dimang', 'dimang', t('Açısal ölçü (DAN)')], ['dimarc', 'dimarc', t('Yay uzunluğu ölçüsü (DAR)')], ['dimord', 'dimord', t('Koordinat ölçüsü (DOR, O=orijin)')], ['cloud', 'cloud', t('Revizyon bulutu (RC)'), 'markup'], ['note', 'note', t('Revizyon notu / ok (N)'), 'markup'], '-',
   ['move', 'move', t('Taşı (M)')], ['copy', 'copy', t('Kopyala (CO)')], ['rotate', 'rotate', t('Döndür (RO)')], ['scale', 'scale', t('Ölçekle (SC)')], ['mirror', 'mirror', t('Aynala (MI)')], ['offset', 'offset', t('Ötele / offset (O)')],
@@ -1080,13 +1080,13 @@ app.lightDialog = (ring) => {
       if (!doc.layers.has('E-HESAP')) doc.addLayer('E-HESAP', '#00ff7f');
       const sz = st.size / toM;
       const ents = res.points.map(([x, y]) => ({ type: 'INSERT', layer: L, colorIndex: 256, name: st.sym, insertionPoint: { x, y, z: 0 }, xScale: sz, yScale: sz, zScale: sz, rotation: 0, columnCount: 1, rowCount: 1 }));
+      writePower(doc, ents, st.P); // hesapta girilen güç sembolde de durur: devre ve LENI aynı değeri kullanır
       const th = 0.18 / toM;
       const fo = (v, d) => fmtNumOut(v, d, { group: true }); // çizime yazılır → çıktı dili
       const text = [tOut('A={a} m²  Ē={e} lx (hedef {target})', { a: fo(res.A, 1), e: fo(res.Eavg, 0), target: st.E }), `${res.n} × ${fo(st.phi, 0)} lm / ${st.P > 0 ? fo(st.P, 0) : '—'} W  UF=${fo(st.UF, 4)} MF=${fo(st.MF, 4)}`, `${res.wpm2 == null ? '—' : fo(res.wpm2, 1)} W/m²`].join('\\P'), [cx, cy] = textSpot(ring, ...textBox(text, th)); // L biçimli odada da odanın içinde
       ents.push({ type: 'MTEXT', layer: 'E-HESAP', colorIndex: 256, insertionPoint: { x: cx, y: cy, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1, text });
       const ids = doc.addEntities(t('Aydınlatma: {n} armatür', { n: res.n }), ents, old?.changes);
       try { EXT.lightLabel?.(doc, ids.at(-1), ids.slice(0, -1), ring, { cmd: 'AYD', name: st.room || t('Oda') }); } catch (err) { console.warn('AYD', err); } // yazının dayandığı armatürler ve oda (staleLabels)
-      if (st.P > 0) { symPower[typeKey(ents[0]).key] = st.P; saveSymPower(); } // DEVRE bu gücü önerir
       renderLayers();
       toast(t('{n} armatür yerleştirildi — Ē ≈ {Eavg} lx', { n: res.n, Eavg: fmt(res.Eavg, 0) }) + (old ? t(' — kaldırılan eski armatür: {n}', { n: old.n }) : ''));
       if (old?.list) toast(t('AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}', { list: old.list }), true);
@@ -1518,7 +1518,7 @@ app.circuitAssign = async () => {
         const p = await editor.ask('point', t('DEVRE — {pano} panosunun yerini gösterin (pano sembolüne tıklarsanız sembol {pano} olarak etiketlenir)', { pano: res.pano }));
         if (!p) return;
         start = [p[0], p[1]];
-        pid = editor.hitTest(p[0], p[1], editor.tol(10), (it) => it.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano') ?? panelAt(doc, p[0], p[1]);
+        pid = panelAt(editor, p);
       } catch { return; }
     }
   }

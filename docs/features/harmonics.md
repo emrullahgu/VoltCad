@@ -6,6 +6,12 @@ PCC / bara için kararlı durum harmonik hesabı: yük spektrumlarının toplanm
 
 **Girdiler:** Un, f; Sk doğrudan ya da trafo Sn, uk ve şebeke S"kQ; R/X; devredeki Qc ve reaktör oranı p; yükler (I1 ya da P + cosφ1, adet, spektrum: tablo h = 2…50, CSV veya "ideal 6/12 darbe — teori"); IL; toplama yöntemi; PEC-R, PLL-R; kablo devresi. CSV: ilk sütun h, sonraki sütunlar yüklerin Ih/I1 [%] değerleri; isteğe bağlı başlık (yük adları) ve `I1` satırı (A); ayırıcı `;`, `,` ya da sekme (`;`/sekmede ondalık virgül). Açıkça 0 yazılan sütun harmoniksiz (doğrusal) yük olarak alınır; boş sütun alınmaz ve söylenir.
 
+## Komutlar
+
+| Komut | İş |
+|---|---|
+| `HARMONIK`, `HARMONICS`, `THD` | Harmonik analizi penceresini açar |
+
 ## Bağıntılar
 - X1 = Un²/Sk; trafodan X1 = uk·Un²/Sn + Un²/S"kQ; R1 = (R/X)·X1. Zs(h) = R1 + j·h·X1; kondansatör kolu Zb(h) = j·(h·XL − Xc/h), Xc = Un²/(Qc·(1−p)), XL = p·Xc; Z(h) = Zs·Zb/(Zs + Zb).
 - Paralel rezonans h_r = √(Xc/(X1 + XL)); p = 0 için √(Sk/Qc)<!-- geliştirici --> — `src/compensation.js` `resonance()` ile aynı sonuç (testte doğrulanır)<!-- /geliştirici -->. Filtreli kademe seri rezonansı h_s = 1/√p.

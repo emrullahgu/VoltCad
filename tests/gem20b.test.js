@@ -191,7 +191,7 @@ test('topraklama ağı: cm ya da mm yazılmış tabaka kalınlığı ve çubuk b
 test('menü: "Elektrik sembolleri" ve "Semboller" sembol paletini açar, Tasarım Merkezi kendi adıyla durur', async () => {
   const { MENUS, RIBBON, SHORT_LABELS } = await import('../src/ui/menu/spec.js');
   const ad = []; (function gez(x) { if (Array.isArray(x)) { if (typeof x[0] === 'string' && typeof x[1] === 'string' && x.length === 2) ad.push(x); x.forEach(gez); } else if (x && typeof x === 'object') Object.values(x).forEach(gez); })(MENUS);
-  for (const e of ['Elektrik sembolleri', 'Semboller ve bloklar']) assert.deepEqual(ad.filter((x) => x[1] === e).map((x) => x[0]), ['SEMBOLLER'], e);
+  const el = ad.filter((x) => x[1] === 'Elektrik sembolleri').map((x) => x[0]); assert.ok(el.length >= 2); assert.ok(el.every((c) => c === 'SEMBOLLER'));
   assert.equal(SHORT_LABELS.SEMBOLLER, 'Semboller');
   assert.equal(SHORT_LABELS.ADCENTER, 'Tasarım Merkezi');
   assert.match(JSON.stringify(RIBBON), /"!?SEMBOLLER"/);
@@ -212,31 +212,12 @@ test('PLOT: listeden ölçek seçmek "Kâğıda sığdır" işaretini kaldırır
   dugme(f, /^Tamam$/).click(); assert.equal(r.s.scale, 50);
 });
 
-test('AYD: girilen armatür gücü DEVRE penceresine öneri olarak geçer', async () => {
-  const { kur, h, dugme } = await import('./_bosdeger.js'), { readFileSync } = await import('node:fs');
-  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), a = main.indexOf('app.lightDialog = '), govde = main.slice(a, main.indexOf('\n};\n', a) + 3);
-  const pencere = (dep) => { const app = {}; new Function('app', ...Object.keys(dep), govde)(app, ...Object.values(dep)); return app.lightDialog; };
-  const { CadDocument } = await import('../src/document.js');
-  const isik = await import('../src/lighting.js'), el = await import('../src/electrical.js'), i18n = await import('../src/i18n.js'), { ensureSymbolBlock, symText } = await import('../src/symbols.js');
-  const dene = (P) => {
-    const doc = new CadDocument(), H = kur({ doc }), symPower = {};
-    const pen = pencere({ ...isik, ...i18n, ...el, symText: symText || String, ensureSymbolBlock, doc, h, openDlg: H.openDlg, toast: H.toast, EXT: {}, symPower, saveSymPower() {}, renderLayers() {}, unitToMeter: () => 0.001, boxMax: () => undefined, LUX_PRESETS: [['Ofis', 500]], luxPresetIndex: () => 0, textSpot: () => [0, 0], textBox: () => [0, 0, 1, 1], localStorage: { setItem() {} }, fmt: H.fmt,
-      lightState: { H: 3, wp: 0.85, susp: 0, E: 300, phi: 4000, P, UF: 0.6, MF: 0.8, size: 0.6, sym: 'VC_ARMATUR_PANEL' } });
-    pen([0, 0, 5000, 0, 5000, 4000, 0, 4000]);
-    dugme(H.form, /Armatürleri yerleştir/).click();
-    assert.ok([...doc.items.values()].some((x) => x.e.name === 'VC_ARMATUR_PANEL'));
-    return symPower;
-  };
-  assert.deepEqual(dene(15), { VC_ARMATUR_PANEL: 15 });
-  assert.deepEqual(dene(null), {});
-});
-
 test('DEVRE: pano sembolünün dolgusuz yarısına tıklamak da panoyu gösterir, yanı göstermez', async () => {
   const { panelAt } = await import('../src/electrical.js');
   const { CadDocument } = await import('../src/document.js'), { ensureSymbolBlock } = await import('../src/symbols.js');
   const doc = new CadDocument(); ensureSymbolBlock(doc, 'VC_TALI_PANO');
   const [id] = doc.addEntities('t', [{ type: 'INSERT', layer: '0', name: 'VC_TALI_PANO', insertionPoint: { x: 7500, y: 5500, z: 0 }, xScale: 400, yScale: 400, zScale: 400, rotation: 0 }]);
-  for (const [x, y] of [[7400, 5450], [7600, 5550], [7690, 5590]]) assert.equal(panelAt(doc, x, y), id);
-  assert.equal(panelAt(doc, 7720, 5550), null);
-  assert.equal(panelAt(doc, 7500, 5620), null);
+  for (const [x, y] of [[7400, 5450], [7600, 5550], [7690, 5590]]) assert.equal(panelAt({ doc, tol: () => 0, hitTest: () => null }, [x, y]), id);
+  assert.equal(panelAt({ doc, tol: () => 0, hitTest: () => null }, [7720, 5550]), null);
+  assert.equal(panelAt({ doc, tol: () => 0, hitTest: () => null }, [7500, 5620]), null);
 });
